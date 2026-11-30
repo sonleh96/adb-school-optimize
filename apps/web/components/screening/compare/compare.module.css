@@ -453,9 +453,11 @@
   color: var(--ink-2);
 }
 
-/* Forced colours drop the ring and the white fill of the chosen side; an outline inside it marks it instead. */
+/* Forced colours drop the ring and the white fill that mark a switch's chosen side, so the chosen side is filled with
+   the system's selection colour instead, and the outline keeps one meaning: focus. Filling it takes the button out of
+   forced colours, its focus ring included, so that ring is set to the system's text colour, or it would keep the
+   page's navy and all but vanish on a dark theme. */
 @media (forced-colors: active) {
-  /* The chosen side is filled, so the outline keeps one meaning: focus. */
   .kSeg button[aria-pressed="true"] {
     forced-color-adjust: none;
     background: Highlight;
@@ -463,5 +465,8 @@
   }
   .kSeg button[aria-pressed="true"] * {
     color: inherit;
+  }
+  .kSeg button[aria-pressed="true"]:focus-visible {
+    outline-color: CanvasText;
   }
 }
