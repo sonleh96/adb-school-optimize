@@ -134,7 +134,9 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-_OPENER = urllib.request.build_opener(_NoRedirect)
+# No proxy, whatever HTTP_PROXY, HTTPS_PROXY or ALL_PROXY say: over plain http to loopback, a proxy would receive
+# the request, key included, in clear text.
+_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect)
 
 
 def check_base_url(base_url: str) -> None:
@@ -213,7 +215,8 @@ class StagedArchive:
 
     body_path: Path
     files: list[tuple[Path, Path]] = field(default_factory=list)  # (temporary, final)
-    created_dir: Path | None = None
+    # The folders this load created, deepest first, removed again on refusal when they are empty.
+    created_dirs: list[Path] = field(default_factory=list)
 
     def commit(self) -> Path:
         for partial, final in self.files:
@@ -223,14 +226,13 @@ class StagedArchive:
     def discard(self) -> None:
         for partial, _ in self.files:
             partial.unlink(missing_ok=True)
-        if self.created_dir is not None and not any(self.created_dir.iterdir()):
-            self.created_dir.rmdir()
+        for folder in self.created_dirs:
+            if folder.is_dir() and not any(folder.iterdir()):
+                folder.rmdir()
 
 
 def stage_archive(archive_dir: Path, body: MosaicBody, crosswalk_sha256: str) -> StagedArchive:
     """Write the body and its metadata under temporary names. The name holds the hash, so a rerun rewrites equal bytes."""
-    created = None if archive_dir.exists() else archive_dir
-    archive_dir.mkdir(parents=True, exist_ok=True)
     body_path, meta_path = archive_paths(archive_dir, body)
     meta = {
         "release": body.release,
@@ -239,8 +241,13 @@ def stage_archive(archive_dir: Path, body: MosaicBody, crosswalk_sha256: str) ->
         "sha256": body.sha256,
         "crosswalk_sha256": crosswalk_sha256,
     }
-    staged = StagedArchive(body_path=body_path, created_dir=created)
+    staged = StagedArchive(body_path=body_path)
     try:
+        missing = archive_dir
+        while not missing.exists() and missing != missing.parent:
+            staged.created_dirs.append(missing)
+            missing = missing.parent
+        archive_dir.mkdir(parents=True, exist_ok=True)
         for path, content in (
             (body_path, body.body),
             (meta_path, (json.dumps(meta, indent=2) + "\n").encode()),
@@ -434,20 +441,26 @@ def crosswalk_sha256(rows: Sequence[tuple[str, str]]) -> str:
 def check_keys(
     dataset: MosaicDataset, crosswalk_ids: Sequence[str], body: MosaicBody, current_sha256: str
 ) -> None:
-    """The dataset's rows must be the crosswalk's schools exactly: a school missing either way refuses the load."""
+    """The dataset's rows must be the crosswalk's schools exactly: a school missing either way refuses the load.
+
+    A rebuild from an archive also needs the very crosswalk it was archived against, even a change of case, so the
+    rebuilt version's manifest is the original's.
+    """
+    if body.crosswalk_sha256 is not None and body.crosswalk_sha256 != current_sha256:
+        raise MosaicRefused(
+            f"the crosswalk changed since this body was archived: the archive was made against crosswalk "
+            f"{body.crosswalk_sha256}, and the database's crosswalk hashes to {current_sha256}. "
+            "Rebuild on a database holding that crosswalk, or load a new version from Mosaic."
+        )
     rows, crosswalk = set(dataset.values), set(crosswalk_ids)
     if rows != crosswalk:
         only_crosswalk, only_rows = sorted(crosswalk - rows), sorted(rows - crosswalk)
         message = (
             f"Mosaic's rows and the crosswalk differ: {len(only_crosswalk)} crosswalk school(s) have no row "
             f"{only_crosswalk[:5]}, and {len(only_rows)} row(s) name no crosswalk school {only_rows[:5]}. "
-            f"The database's crosswalk hashes to {current_sha256}"
+            f"The database's crosswalk hashes to {current_sha256}."
         )
-        if body.crosswalk_sha256 is not None:
-            message += f"; the archive was made against crosswalk {body.crosswalk_sha256}" + (
-                ", so the crosswalk changed since" if body.crosswalk_sha256 != current_sha256 else ""
-            )
-        raise MosaicRefused(message + ".")
+        raise MosaicRefused(message)
 
 
 def manifest_entry(body: MosaicBody, dataset: MosaicDataset, crosswalk: str) -> dict[str, str]:
