@@ -2813,10 +2813,11 @@ li:has(> .row[aria-pressed="true"]) + li > .row::before {
   }
 }
 
-/* Forced colours drop the ring and the white fill that mark a switch's chosen side, so an outline inside the button
-   marks it. The focus ring is an outline too, so it takes over while the chosen side has the keyboard. */
+/* Forced colours drop the ring and the white fill that mark a switch's chosen side, so the chosen side is filled with
+   the system's selection colour instead, and the outline keeps one meaning: focus. Filling it takes the button out of
+   forced colours, its focus ring included, so that ring is set to the system's text colour, or it would keep the
+   page's navy and all but vanish on a dark theme. */
 @media (forced-colors: active) {
-  /* The chosen side is filled, so the outline keeps one meaning: focus. */
   .ruleButton[aria-pressed="true"],
   .segmented button[aria-pressed="true"],
   .paneSwitch button[aria-pressed="true"] {
@@ -2828,5 +2829,10 @@ li:has(> .row[aria-pressed="true"]) + li > .row::before {
   .segmented button[aria-pressed="true"] *,
   .paneSwitch button[aria-pressed="true"] * {
     color: inherit;
+  }
+  .ruleButton[aria-pressed="true"]:focus-visible,
+  .segmented button[aria-pressed="true"]:focus-visible,
+  .paneSwitch button[aria-pressed="true"]:focus-visible {
+    outline-color: CanvasText;
   }
 }
