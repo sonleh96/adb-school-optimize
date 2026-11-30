@@ -2,9 +2,10 @@
  * "Why it sits here" laid out: the copy's reason sentence split around the sentences of the inputs that add most, so
  * each reason gets a number and a box, and the reasons that are parts of school need sit inside one school need box
  * with its other parts listed after them. The words are the copy's; this only finds where each reason sits in them.
- * The reasons are numbered in the order they are read, so a reader never meets 1, then 3, then 2. The copy puts the
- * group that holds the largest reason first and each group's reasons largest first, so 1 is always the largest; a
- * later number is not smaller than an earlier one when it sits in the other group.
+ * The reasons are numbered in the order they are read, so a reader never meets 1, then 3, then 2. A number says
+ * where a reason sits, not how much it adds. The copy puts the group that holds the largest reason first and each
+ * group's reasons largest first, so reason 1 is always the largest, and within one group a smaller number adds more;
+ * a reason in the second group can add more than one with a smaller number in the first.
  */
 export interface DriverLike<K extends string = string> {
   readonly key: K;
