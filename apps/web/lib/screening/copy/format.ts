@@ -65,14 +65,16 @@ export function formatPercent(fraction: number): string {
 
 /**
  * Display only: trims and collapses repeated spaces ("Alder Junior High  School"), and lowers the lone letter that
- * title-casing raised after an apostrophe ("Kareba'S" to "Kareba's", while "O'Kane" stays). Joins use school.id.
+ * title-casing raised after an apostrophe ("Kareba'S" to "Kareba's", while "O'Kane" stays). Only a lower-case letter
+ * before the apostrophe marks title-casing, so a name in capitals ("KAREBA'S") and an initial ("O'K") keep theirs.
+ * Joins use school.id.
  */
 export const cleanName = (name: string): string =>
   String(name)
     .trim()
     .replace(/\s+/g, " ")
     .replace(
-      /(\p{L}['’])(\p{Lu})(?!\p{L})/gu,
+      /(\p{Ll}['’])(\p{Lu})(?!\p{L})/gu,
       (_m, head: string, letter: string) => head + letter.toLowerCase()
     );
 
