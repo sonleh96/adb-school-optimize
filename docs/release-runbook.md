@@ -66,6 +66,20 @@ The web app deploys to production from `main`: Vercel builds every push to `main
    `NEXT_PUBLIC_API_BASE_URL` must stay a Production-only variable in Vercel: set for Preview, it sends the preview's browser straight to the production API and the check below proves nothing.
 8. Open `/screening` and `/explore` on the preview, confirm the list, the map and a school's card load, and confirm in the Cloud Run request logs that the preview's requests reached the tag's URL.
 
+### Permanent school IDs (migration 010)
+
+The release that adds `infra/sql/010_school_crosswalk.sql` keys every school by its permanent ID (`docs/school-crosswalk.md`).
+The web of that release works with the old API too, so merging it before the API release is safe.
+
+- Apply `010` in step 3 while `paper-2026-10-12` is still the only version loaded: it records the versions loaded at that moment as the ones whose old 32-character keys stay valid.
+- Then load the crosswalk from its copy outside the repository: `DATABASE_URL=... python -m app.ingestion.load_school_crosswalk <path>/school-crosswalk.csv`.
+  It refuses any file but the one pinned by SHA-256, and its last line must say that every school of `paper-2026-10-12` has an ID.
+- Only then move traffic to the new API (step 9).
+  Between applying `010` and loading the crosswalk, a new API answers 409 `school_ids_unresolved` on every screening read except `/rules` and `/input-versions`, and the web would wrongly tell readers the saved results are out of date; the old API is unaffected.
+  The tag check in step 6 fails in that state, so run it after the load.
+- Rollback: the previous API serves the old hash keys again, so a link or saved view shared with a `PNG-SEC` ID since the release opens no school until the new API is back.
+  Leave `010` and the loaded crosswalk in place.
+
 ### Cutover
 
 9. Release first the side that works with the other's old version.
