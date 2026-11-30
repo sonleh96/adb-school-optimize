@@ -23,7 +23,7 @@ from screening_db_factories import (
     AWKWARD_NAMES as AWK,
 )
 from screening_db_factories import awkward_number_records, record, write_persistence_files
-from screening_db_helpers import VERSION, load
+from screening_db_helpers import load
 
 API = "/api/v1/screening"
 CIRCULATED = "additive_u"
@@ -114,7 +114,6 @@ def test_the_bulk_inputs_name_the_version_and_its_hash_like_every_other_screenin
 def test_the_bulk_inputs_keep_every_value_exactly(api, connection):  # API12
     records = awkward_number_records()
     load(connection, records)
-    store.set_default_input_version(connection, VERSION)
     by_name = {r.school_name: r for r in records}
 
     bulk = api.get(f"{API}/inputs")

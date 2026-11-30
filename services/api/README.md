@@ -48,13 +48,18 @@ It needs only `DATABASE_URL`.
 - A version that exists with a different input hash is refused. Pick a new version id.
 - A stored run that no longer equals the engine's output is refused. Bump the engine package version when the method changed.
 - Schools are stored under the name exactly as the source has it. A name is linked to `schools.school_id` through `normalize_join_key` when the key is unique; otherwise `school_id` stays null and the name is listed in the output as unmatched or ambiguous. Load `schools` first, or rerun the command afterwards: the links converge.
-- A load never changes the default input version, the one the API serves when a request names none. After the first load into a new database, mark one:
+- The first version loaded into a database that holds none becomes the default input version, the one the API serves when a request names none.
+  The load says so in its output.
+  Once any version exists, a load never changes the default.
+  Move it with:
 
   ```bash
-  python -m app.ingestion.set_default_input_version paper-2026-10-12
+  python -m app.ingestion.set_default_input_version <input version>
   ```
 
-  It prints `default: <old> -> <new>`. Until a version is marked, a request that names no `input_version` gets 503 with `no_default_input_version`. `infra/sql/009_default_input_version.sql` marks the newest version of a database loaded before it.
+  It prints `default: <old> -> <new>`.
+  With versions loaded and none marked, a request that names no `input_version` gets 503 with `no_default_input_version`.
+  `infra/sql/009_default_input_version.sql` marks the newest version of a database loaded before it.
 
 To store the top-20 persistence numbers with the version, name each rule and the table of its experiment, as a path under the reference root:
 

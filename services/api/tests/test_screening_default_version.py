@@ -1,6 +1,6 @@
 """The default input version is a stored choice that only an operator moves (``009_default_input_version.sql``).
 
-Each test names the failure mode it guards, DB25 to DB30 in ``SCREENING_DB_FAILURE_MODES.md``.
+Each test names the failure mode it guards, DB25 to DB32 in ``SCREENING_DB_FAILURE_MODES.md``.
 The records are invented.
 """
 
@@ -47,7 +47,7 @@ def run_command(database_url: str, *args: str):
 
 
 def test_a_load_never_moves_the_default(api, connection):  # DB25
-    load_synthetic(connection, version="paper-v1")  # marked by the operator's step
+    load_synthetic(connection, version="paper-v1")  # the first version, so the default
     load(connection, other_records(), "mosaic-v2")  # a newer version
     load(connection, api_records(), "paper-v1")  # a rerun of the default
     load(connection, other_records(), "mosaic-v2")  # a rerun of the newer one
@@ -62,10 +62,56 @@ def test_a_load_never_moves_the_default(api, connection):  # DB25
     assert api.get(f"{API}/results").json()["run"]["input_version"] == "paper-v1"
 
 
-def test_a_first_load_does_not_mark_itself(connection):  # DB25
-    load(connection, api_records(), "paper-v1")
+def test_the_first_load_into_an_empty_database_becomes_the_default_and_no_later_load_moves_it(
+    connection,
+):  # DB31
+    first = load(connection, api_records(), "paper-v1")
+    assert first.default_set
+    assert "default input version: paper-v1 (the first version in this database)" in first.lines()
+    assert defaults(connection) == ["paper-v1"]
 
-    assert defaults(connection) == []
+    second = load(connection, other_records(), "mosaic-v2")
+    rerun = load(connection, api_records(), "paper-v1")
+    assert not second.default_set and not rerun.default_set
+    assert not any(line.startswith("default input version") for line in second.lines() + rerun.lines())
+    assert defaults(connection) == ["paper-v1"]
+
+
+def test_a_load_into_a_database_whose_default_was_cleared_does_not_mark_itself(connection):  # DB31
+    load(connection, api_records(), "paper-v1")
+    connection.execute("update screening_input_versions set is_default = false")
+
+    report = load(connection, other_records(), "mosaic-v2")
+
+    assert not report.default_set and defaults(connection) == []
+
+
+def test_two_first_loads_at_once_both_succeed_and_leave_exactly_one_default(database_url, connection):  # DB32
+    def first_load(version: str, records, start: threading.Barrier, outcomes: list) -> None:
+        try:
+            with psycopg.connect(database_url, autocommit=True) as own:
+                start.wait()
+                outcomes.append(load(own, records, version))
+        except Exception as error:  # reported by the assertion below
+            outcomes.append(error)
+
+    for _ in range(5):
+        connection.execute("delete from screening_input_versions")
+        start = threading.Barrier(2)
+        outcomes: list = []
+        threads = [
+            threading.Thread(target=first_load, args=(v, r, start, outcomes))
+            for v, r in (("paper-v1", api_records()), ("mosaic-v2", other_records()))
+        ]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+
+        assert [o for o in outcomes if isinstance(o, Exception)] == []
+        assert sorted(o.default_set for o in outcomes) == [False, True]
+        marked = next(o.input_version for o in outcomes if o.default_set)
+        assert defaults(connection) == [marked]
 
 
 def test_the_database_refuses_a_second_default(connection):  # DB26
@@ -147,7 +193,8 @@ def test_009_marks_the_newest_version_once_and_a_rerun_keeps_the_operators_choic
     connection_before_default_version,
 ):  # DB29
     connection = connection_before_default_version
-    load(connection, api_records(), "paper-v1")
+    # Before 009 there is no flag, so even the first load into the empty database marks nothing.
+    assert not load(connection, api_records(), "paper-v1").default_set
     load(connection, other_records(), "mosaic-v2")
     migration = DEFAULT_VERSION_MIGRATION.read_text(encoding="utf-8")
 
@@ -172,11 +219,8 @@ def test_009_on_a_database_with_no_version_marks_nothing(connection_before_defau
 
 
 def test_the_command_moves_the_default_and_prints_old_and_new(connection, database_url):  # DB30
-    load(connection, api_records(), "paper-v1")
+    load(connection, api_records(), "paper-v1")  # the first load marks itself
     load(connection, other_records(), "mosaic-v2")
-
-    first = run_command(database_url, "paper-v1")
-    assert (first.returncode, first.stdout) == (0, "default: none -> paper-v1\n"), first.stderr
 
     switched = run_command(database_url, "mosaic-v2")
     assert (switched.returncode, switched.stdout) == (0, "default: paper-v1 -> mosaic-v2\n"), switched.stderr
@@ -184,7 +228,11 @@ def test_the_command_moves_the_default_and_prints_old_and_new(connection, databa
 
     again = run_command(database_url, "mosaic-v2")
     assert (again.returncode, again.stdout) == (0, "default: mosaic-v2 -> mosaic-v2\n"), again.stderr
-    assert defaults(connection) == ["mosaic-v2"]
+
+    connection.execute("update screening_input_versions set is_default = false")
+    restored = run_command(database_url, "paper-v1")
+    assert (restored.returncode, restored.stdout) == (0, "default: none -> paper-v1\n"), restored.stderr
+    assert defaults(connection) == ["paper-v1"]
 
 
 def test_the_command_reports_a_missing_database_url_without_a_traceback():  # DB30

@@ -6,8 +6,9 @@ The web never calls Mosaic, and every list names the input version it came from.
 
 ## Which version readers see
 
-The API serves the input version an operator marked as the default whenever a request names none.
-Loading a version never moves that mark, so loading Mosaic's data cannot switch the live list by itself.
+The API serves the input version marked as the default whenever a request names none.
+The first version loaded into an empty database marks itself.
+After that, loading a version never moves the mark, so loading Mosaic's data cannot switch the live list by itself.
 Only this command moves it, in one transaction:
 
 ```bash
