@@ -72,12 +72,55 @@ def add_schools(connection: psycopg.Connection, records: tuple[SchoolRecord, ...
     return ids
 
 
+# Synthetic permanent IDs start here, well above any real school's.
+FIRST_SYNTHETIC_ID = 9001
+
+
+def add_crosswalk(connection: psycopg.Connection, names: Sequence[str]) -> dict[str, str]:
+    """Give each name a synthetic permanent ID from PNG-SEC-9001 up, unless it has one, and return name to ID.
+
+    The crosswalk stores each name with surrounding spaces trimmed, as the real one does, and still matches it.
+    """
+    keys = {}
+    for name in names:
+        found = connection.execute(
+            "select school_id from school_crosswalk where school_name = %s", (name.strip(" "),)
+        ).fetchone()
+        if found is None:
+            taken = connection.execute("select count(*) from school_crosswalk").fetchone()[0]
+            found = connection.execute(
+                "insert into school_crosswalk (school_id, school_name, longitude, latitude) "
+                "values (%s, %s, 147.0, -6.0) returning school_id",
+                (f"PNG-SEC-{FIRST_SYNTHETIC_ID + taken:04d}", name.strip(" ")),
+            ).fetchone()
+        keys[name] = found[0]
+    return keys
+
+
+def load_with_ids(
+    connection: psycopg.Connection,
+    records: tuple[SchoolRecord, ...],
+    version: str = VERSION,
+    persistence: Sequence[PersistenceSource] = (),
+):
+    """Load the records with ``load``, after giving each school a permanent ID, as the API needs to serve them."""
+    add_crosswalk(connection, [r.school_name for r in records])
+    return load(connection, records, version, persistence)
+
+
+def served_before_ids(connection: psycopg.Connection, version: str) -> None:
+    """Record ``version`` as served before permanent IDs, as 010 does for every version loaded when it is applied."""
+    connection.execute("insert into school_key_legacy_versions (input_version) values (%s)", (version,))
+
+
 @dataclass(frozen=True)
 class Loaded:
     records: tuple[SchoolRecord, ...]
     runs: dict[str, ScreeningRun]
     school_ids: dict[str, uuid.UUID]
     input_version: str
+    # Each school's permanent ID, the key the API answers with, by its exact name.
+    keys: dict[str, str]
 
 
 def load_synthetic(
@@ -86,14 +129,16 @@ def load_synthetic(
     version: str = VERSION,
     persistence: Sequence[PersistenceSource] = (),
 ) -> Loaded:
-    """Store schools, then load the records through the ingestion function. ``runs`` is the engine's own output.
+    """Store schools and their permanent IDs, then load the records through the ingestion function.
 
+    ``runs`` is the engine's own output.
     The first version loaded into the test's empty database becomes the default; a later one does not.
     """
     records = records or api_records()
     ids = add_schools(connection, records)
+    keys = add_crosswalk(connection, [r.school_name for r in records])
     load(connection, records, version, persistence)
-    return Loaded(records, screen_all(prepare(records)), ids, version)
+    return Loaded(records, screen_all(prepare(records)), ids, version, keys)
 
 
 def parse_csv_export(content: bytes) -> tuple[dict[str, str], list[dict[str, str]]]:
