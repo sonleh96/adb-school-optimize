@@ -25,7 +25,7 @@ import {
   WHOLE,
   percentOf,
   percentText,
-  roundedShares,
+  roundedGroups,
   scoreTreeOf,
   shareOf,
   writtenTotal,
@@ -131,6 +131,7 @@ export function ScoreTree({ copy, rule }: { copy: BoundCopy; rule: Rule }) {
       </figure>
     );
   const total = writtenTotal(tree.branches.map((branch) => branch.share));
+  const rounded = roundedGroups(tree);
   return (
     <figure className={styles.tree} data-region="score-tree" data-rule={rule.rule_id}>
       <figcaption className={styles.caption}>
@@ -151,9 +152,9 @@ export function ScoreTree({ copy, rule }: { copy: BoundCopy; rule: Rule }) {
           parts={tree.branches}
         />
       </div>
-      {roundedShares(tree) ? (
+      {rounded.length ? (
         <p className={styles.scaleNote} data-region="tree-rounded">
-          {SCORE_TREE.rounded}
+          {SCORE_TREE.rounded(rounded)}
         </p>
       ) : null}
       <p className={styles.scaleNote}>{SCORE_TREE.scale}</p>

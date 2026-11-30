@@ -45,9 +45,10 @@ const byName = (n: string, view: copy.CopyRuleId = S) =>
 const bound = copy.bindCopy({ view: S, inputs, lists }).copy;
 
 const near = (points: string) =>
-  `It only just cleared 8 in 10, by no more than ${points} runs in every 100, so another set of random runs could take it below.`;
+  `It only just cleared 8 in 10: at one size of change it stayed in the top 20 in no more than ${Number((80 + Number(points)).toFixed(1))}% of runs, so another set of random runs could take it under 8 in 10.`;
 const NEAR_WITH = near("0.6");
-const NEAR_WITHOUT = "It only just cleared 8 in 10, so another set of random runs could take it below.";
+const NEAR_WITHOUT =
+  "It only just cleared 8 in 10, so another set of random runs could take it under 8 in 10.";
 const FLAG = copy.STRINGS.persistentFlag;
 
 describe("the margin of the persistence test", () => {

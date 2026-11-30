@@ -51,7 +51,7 @@ describe("bindCopy", () => {
     );
     const flagged = bound.schools.find((s) => s.name === "Sample School 02");
     expect(bound.copy.persistenceNote(flagged as never, "additive_u")[1]).toContain(
-      "by no more than 0.6 runs in every 100"
+      "no more than 80.6% of runs"
     );
   });
 

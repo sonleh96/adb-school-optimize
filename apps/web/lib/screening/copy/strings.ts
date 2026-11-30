@@ -40,9 +40,9 @@ function marginPoints(se: number | undefined): number | null {
  */
 const PERSISTENT_FLAG: Readonly<Record<PersistenceRule, string>> = Object.freeze({
   additive_no_u:
-    "Often in the top 20 when the shares change. The paper reran this rule many times with the shares of its inputs changed at random, a little, moderately or a lot. At each size of change, this school stayed in the top 20 in at least 8 of every 10 runs.",
+    "Often in the top 20 when the shares of its inputs change. The paper reran this rule many times with those shares changed at random, a little, moderately or a lot. At each size of change, this school stayed in the top 20 in at least 8 of every 10 runs.",
   additive_u:
-    "Often in the top 20 when the shares change. The circulated paper reran this rule many times with the shares of its inputs, urgency among them, changed at random, a little, moderately or a lot. At each size of change, this school stayed in the top 20 in at least 8 of every 10 runs. It is not a result for the rule without urgency, which has its own test.",
+    "Often in the top 20 when the shares of its inputs change. The circulated paper reran this rule, which uses urgency, many times with those shares changed at random, a little, moderately or a lot. At each size of change, this school stayed in the top 20 in at least 8 of every 10 runs. It is not a result for the rule without urgency, which has its own test.",
 });
 
 /**
@@ -53,7 +53,7 @@ const PERSISTENT_FLAG: Readonly<Record<PersistenceRule, string>> = Object.freeze
  */
 export function persistentNearLine(margin?: number): string {
   const pts = marginPoints(margin);
-  return `It only just cleared 8 in 10${pts === null ? "" : `, by no more than ${pts} runs in every 100`}, so another set of random runs could take it below.`;
+  return `It only just cleared 8 in 10${pts === null ? "" : `: at one size of change it stayed in the top 20 in no more than ${Number((80 + pts).toFixed(1))}% of runs`}, so another set of random runs could take it under 8 in 10.`;
 }
 
 /* --------------------------------------------------------- fixed strings */

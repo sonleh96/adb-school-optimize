@@ -324,19 +324,22 @@ describe("the diagram of how much each part counts", () => {
       const off = shares.every((t) => t !== null) && shares.reduce((t, x) => t! + x!, 0) !== 1000;
       return off || parts.some((p) => p.parts.length > 0 && groupsOff(p.parts));
     };
-    const noted: Record<string, boolean> = {};
+    const noted: Record<string, boolean | string | null> = {};
     for (const id of RULE_IDS) {
       const { figure, items } = draw(id, PLAIN);
       if (items.length === 0) continue;
       const note = figure!.querySelector("[data-region=tree-rounded]");
       expect(note !== null, id).toBe(groupsOff(items));
-      if (note) expect(note.textContent).toBe(SCORE_TREE.rounded);
       noted[id] = note !== null;
+      if (note) noted[`${id} words`] = note.textContent;
     }
     // The two rules in nineteenths say it; the rules whose shares are whole percents do not.
+    // Each names the group that misses 100, so it is not read as about the last row's 100%.
     expect(noted).toMatchObject({
       additive_no_u: true,
+      "additive_no_u words": SCORE_TREE.rounded(["score"]),
       bottleneck_no_u: true,
+      "bottleneck_no_u words": SCORE_TREE.rounded(["combined"]),
       additive_u: false,
       bottleneck_u: false,
       benchmark: false,
