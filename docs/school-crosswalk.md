@@ -34,9 +34,11 @@ The file is UTF-8 CSV with LF line endings, one header row, and exactly these si
 
 - An ID never changes its school, and a school never changes its ID.
 - An ID is never removed or reused for another school.
-- A school's name spelling, coordinates, administrative code and Mosaic match may be corrected; the ID stays.
+- A school's name keeps its spelling: input versions find their school by name, so only its case and spacing may change.
+- Coordinates, the administrative code and the Mosaic match may be corrected; the ID stays.
 
 The loader refuses a file that breaks any of these, and writes nothing.
+It compares names with the database's own `normalize_join_key`.
 
 ## How a version's schools get their IDs
 
@@ -45,8 +47,11 @@ An input version's rows are matched to it by name through `normalize_join_key`, 
 The API refuses to serve a version where any school matches no ID or two schools match one, with 409 `school_ids_unresolved`.
 `screening_inputs` and stored runs are never changed.
 
-For one release cycle, `GET /inputs` also gives each school's `legacy_key`, the 32-character key it had before IDs, and `GET /schools/by-key/{key}` accepts either.
-The web rewrites an old key in a link or a saved view to the school's ID.
+Before IDs, a school's key was a 32-character hash of the input version and its name, and every link and saved view made then carries the hash for `paper-2026-10-12`.
+When `010` is applied it records the versions loaded at that moment in `school_key_legacy_versions`.
+For one release cycle, `GET /inputs` gives each school's old keys from those versions as `legacy_keys`, whatever version it serves, and `GET /schools/by-key/{key}` accepts them too.
+So an old link keeps opening its school after a newer version becomes the default.
+The web reads an old key in a link as the school's ID and writes the ID back to the address, and rewrites saved views in the browser's storage the same way, so they keep their school once `legacy_keys` is dropped.
 
 ## Loading it
 
