@@ -360,10 +360,10 @@ export const inputsResponse = obj({
     obj({
       school_key: SchoolKey,
       /**
-       * The key the school had before permanent IDs, a 32-character hash, so an older link or saved view still opens
-       * it. Served for one release cycle; an API from before IDs sends none.
+       * The keys the school had before permanent IDs, 32-character hashes, so an older link or saved view still opens
+       * it whatever version is served. Served for one release cycle; an API from before IDs sends none.
        */
-      legacy_key: tolerant(str),
+      legacy_keys: tolerant(list(str)),
       source_school_name: str,
       /** One entry per input field: a number, a text, or null when the reading is unknown. */
       inputs: dict(nullable(scalar)),
