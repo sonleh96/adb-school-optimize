@@ -28,7 +28,7 @@ Nothing in them is mocked: the application, its connection pool and the stored r
 | API19 | A spreadsheet reads a name as a formula. | An XLSX cell holding a school name that starts with `=` is stored as a formula. |
 | API20 | A top export drops range schools without saying so. | With `include_ranges` false or defaulted, interval schools that could reach `k` are missing and the method record does not say how many there are or that they are left out. |
 | API22 | The current run is chosen by chance, or a run cannot be pinned. | With two runs of one rule, the response follows insertion time or text order of the package version instead of the highest version; a request cannot name a package version; a pinned request is not cached as immutable. |
-| API21 | A school cannot be reached, or a link hides a school. | A school with no `schools` row has no detail route; the key differs between requests or equals another version's key; two schools linked to one `school_id` show only one of them. |
+| API21 | A school cannot be reached, or a link hides a school. | A school with no `schools` row has no detail route; the key differs between requests or between input versions, so a new version breaks every link; two schools linked to one `school_id` show only one of them. |
 | API23 | Control or invisible characters reach a filter or cause a server error. | A control character, a bidirectional control or other format character (Cf), or U+2028 or U+2029 in a query or path parameter is accepted or gives a 500, a letter with an accent is refused, or text stored with a control character makes the XLSX writer raise. |
 | API24 | A CSV text cell is read as a formula, or the exact name is lost. | A text cell of the CSV that starts with `=`, `+`, `-`, `@`, a tab or a carriage return (the school name, province, district or locality) has no apostrophe in front (also when whitespace or a line break comes first), a number is given one, the method record does not say so, the XLSX changes its exact name, or the XLSX turns a carriage return into a line feed. |
 | API29 | Excel mangles the CSV. | The file has no byte order mark so accents are misread, or a method-record line holds a comma and is split across columns. |
@@ -108,7 +108,7 @@ Nothing in them is mocked: the application, its connection pool and the stored r
 | `test_compare_lists_top_twenty_entrants_and_exits_with_both_ranks_and_scores` | API13 |
 | `test_the_current_run_is_the_highest_package_version_and_any_run_can_be_pinned` | API22 |
 | `test_every_school_has_a_key_and_a_detail_route_even_when_it_is_not_linked` | API21 |
-| `test_the_school_key_is_stable_per_version_and_differs_between_versions` | API21 |
+| `test_the_school_key_is_the_permanent_id_in_every_version` | API21 |
 | `test_the_route_on_a_school_id_returns_every_school_that_shares_the_link` | API21 |
 | `test_compare_labels_every_rank_with_its_scope_and_lists_the_schools_it_leaves_out` | API26 |
 | `test_stored_runs_with_fields_a_newer_engine_added_still_read_and_are_served_unchanged` | API30 |
