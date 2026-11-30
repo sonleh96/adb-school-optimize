@@ -22,7 +22,6 @@ from ..errors import ApiError
 from ..http_cache import (
     NO_STORE_CACHE_CONTROL,
     SCREENING_DEFAULT_CACHE_CONTROL,
-    SCREENING_IMMUTABLE_CACHE_CONTROL,
     SCREENING_PINNED_CACHE_CONTROL,
     conditional_json,
 )
@@ -87,10 +86,11 @@ from ..screening_queries import (
     SchoolRow,
     VersionEntry,
     current_runs,
+    legacy_school_ids,
     list_versions,
     read_identities,
     read_school_rows,
-    school_key,
+    resolve_school_ids,
 )
 
 # Characters that have no place in an id or a filter, because they break a spreadsheet or hide what a value says:
@@ -347,15 +347,12 @@ def _json(
     input_version: Text | None = None,
     package_version: Text | None = None,
     version: store.InputVersion | None = None,
-    immutable_when_pinned: bool = False,
-    depends_on_links: bool = False,
 ) -> Response:
     """A JSON response with the headers every screening route sends.
 
-    Naming the input version and the package version asks for one stored run, which never changes, so the response is
-    cached as immutable. A route whose body is built from the links to ``schools`` is the exception
-    (``depends_on_links``): a later load that links more schools, or a reload of ``schools``, changes it, so it is never
-    immutable, and a named input version gets the pinned lifetime like any other read of that version.
+    Nothing is cached as immutable: every body names schools by their crosswalk ID or carries their links to
+    ``schools``, and a later load or release can change either. A named input version gets the pinned lifetime,
+    with or without a package version.
     """
     headers = (
         {}
@@ -365,13 +362,7 @@ def _json(
             "X-Screening-Input-Sha256": version.input_sha256,
         }
     )
-    if (
-        input_version is not None
-        and not depends_on_links
-        and (package_version is not None or immutable_when_pinned)
-    ):
-        cache_control = SCREENING_IMMUTABLE_CACHE_CONTROL
-    elif input_version is not None:
+    if input_version is not None:
         cache_control = SCREENING_PINNED_CACHE_CONTROL
     else:
         cache_control = SCREENING_DEFAULT_CACHE_CONTROL
@@ -470,7 +461,6 @@ def get_results(
         input_version=input_version,
         package_version=package_version,
         version=version.version,
-        depends_on_links=True,
     )
 
 
@@ -481,30 +471,34 @@ def get_results(
 
 @router.get("/inputs", response_model=InputsResponse)
 def get_inputs(request: Request, input_version: Text | None = None):
-    """What ``/schools/by-key`` gives as ``inputs``, for every school at once.
+    """What ``/schools/by-key`` gives as ``inputs``, for every school at once, with each school's keys from before
+    permanent IDs (``legacy_keys``).
 
-    The body holds nothing that depends on the ``schools`` table, and a stored version is never changed,
-    so a request that names the version is cached as immutable.
+    The keys depend on ``school_crosswalk``, and ``legacy_keys`` will be dropped in a later release, so even a request
+    that names the version is never cached as immutable: it gets the pinned lifetime.
     """
     with get_db() as connection:
         version = _version(connection, input_version)
         name = version.version.input_version
         records = store.read_inputs(connection, name)
+        ids = resolve_school_ids(connection, name)
+        legacy: dict[str, list[str]] = {}
+        for old, school_id in sorted(legacy_school_ids(connection).items()):
+            legacy.setdefault(school_id, []).append(old)
     body = InputsResponse(
         input_version=name,
         input_sha256=version.version.input_sha256,
         schools=[
             InputSchoolOut(
-                school_key=school_key(name, r.school_name),
+                school_key=ids[r.school_name],
+                legacy_keys=legacy.get(ids[r.school_name], []),
                 source_school_name=r.school_name,
                 inputs={f.name: getattr(r, f.name) for f in fields(r)},
             )
             for r in records
         ],
     )
-    return _json(
-        request, body, input_version=input_version, version=version.version, immutable_when_pinned=True
-    )
+    return _json(request, body, input_version=input_version, version=version.version)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -615,11 +609,18 @@ def get_school_by_key(
     input_version: Text | None = None,
     package_version: Text | None = None,
 ):
-    """A school by the key that every row carries. It works for schools that are not linked to ``schools``."""
+    """A school by the key that every row carries, or by a key it had before permanent IDs (``legacy_keys``) in any
+    version served then, whatever version is asked for now.
+
+    It works for schools that are not linked to ``schools``."""
     with get_db() as connection:
         version = _version(connection, input_version)
         name = version.version.input_version
-        found = [i for i in read_identities(connection, name).values() if i.school_key == school_key]
+        identities = read_identities(connection, name).values()
+        found = [i for i in identities if i.school_key == school_key]
+        if not found:
+            wanted = legacy_school_ids(connection).get(school_key)
+            found = [i for i in identities if wanted is not None and i.school_key == wanted]
         if not found:
             raise _school_not_found(name, school_key=school_key)
         (detail,) = _school_details(connection, name, found, package_version)
@@ -630,7 +631,6 @@ def get_school_by_key(
         input_version=input_version,
         package_version=package_version,
         version=version.version,
-        depends_on_links=True,
     )
 
 
@@ -659,7 +659,6 @@ def get_schools_by_link(
         input_version=input_version,
         package_version=package_version,
         version=version.version,
-        depends_on_links=True,
     )
 
 
@@ -781,7 +780,6 @@ def get_compare(
         input_version=input_version,
         package_version=package_version,
         version=version.version,
-        depends_on_links=True,
     )
 
 

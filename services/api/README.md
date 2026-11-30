@@ -22,7 +22,8 @@ It reads the database and recomputes nothing: the runs are made by `packages/sch
 4. Install the API package dependencies: `pip install -e .`
 5. Run `python -m app.ingestion.load_core_data` to fill `schools`, whose ids and coordinates the screening API reads.
 6. Load a screening input version, as below.
-7. Start the API with `uvicorn app.main:app --reload`.
+7. Load the school crosswalk, kept outside the repository: `python -m app.ingestion.load_school_crosswalk <path>` ([docs/school-crosswalk.md](../../docs/school-crosswalk.md)).
+8. Start the API with `uvicorn app.main:app --reload`.
 
 ## Screening inputs and results
 
@@ -82,7 +83,7 @@ A set describes the one rule it is stored for. The two experiments answer differ
 - The receipt must list the persistent schools. The schools the file flags must be the schools the receipt names, under the same normalisation. A difference refuses the load and is reported by count.
 - The file's flag column must equal "at or above the threshold in every setting" for every row, and the flagged count must equal the receipt's. Otherwise the load is refused.
 - If the experiment counts the schools near the threshold in `threshold_adjacency.json`, the count must equal the one derived from the table with the rule's own band: one standard error for `additive_u` and two for `additive_no_u`.
-- Numbers are attached when a version is created and never later, because a response that names a version is cached as immutable. To add a set to a version that is already loaded, load a new input version. This holds for each rule's set.
+- Numbers are attached when a version is created and never later, because a stored version is frozen and clients cache responses that name it. To add a set to a version that is already loaded, load a new input version. This holds for each rule's set.
 - The flag itself is never stored. It is derived on read from the stored frequencies, so it cannot disagree with them.
 - A rerun with the same files changes nothing. A rerun whose file differs from the stored numbers of its rule is refused. Giving one rule twice is refused.
 - Engine versions: engine 0.1.0 stored the revised paper's rules with a provenance that no longer exists (`proposed_follow_up_pending_author_review`), and the circulated rules with their earlier roles. This API answers 409 `stale_run`, naming the rule, input version and package version, for any run whose stored provenance or policy role differs from the registry, and never 500. Run the loader again on the same input version: it stores the 0.2.0 runs beside the old ones (the inputs and persistence sets are untouched), and the API serves the highest package version. A request that pins the old package version stays refused.
@@ -100,8 +101,8 @@ Unknown rule, input version or school gives 404 in the API's `{"error": {code, m
 | `GET /rules` | The seven rules: id, label, provenance, policy role, score kind, formula, weights as fractions and floats, whether urgency enters, the input versions that have a run, and the experiment behind the persistence numbers of each input version. The input versions carry the persistence provenance of each rule that has a set. |
 | `GET /input-versions` | Stored versions, newest first, with the default an operator marked (see `set_default_input_version`). |
 | `GET /results?rule=&input_version=&package_version=&placement=lower\|upper&province=&district=` | Every school in the paper's order with the run manifest. `rule` defaults to the revised paper's main rule, `additive_no_u`; the circulated `additive_u` is asked for by name. |
-| `GET /inputs?input_version=` | The stored inputs of every school of a version, in the order supplied: `school_key`, `source_school_name` and `inputs` in the shape of the school detail's `inputs`. For a client that shows a list and needs raw readings without one request per school. |
-| `GET /schools/by-key/{school_key}?input_version=` | One school under all seven rules, with its stored raw inputs. Every school has a `school_key`, linked to `schools` or not. |
+| `GET /inputs?input_version=` | The stored inputs of every school of a version, in the order supplied: `school_key`, `legacy_keys` (the school's keys from before permanent IDs, for one release cycle), `source_school_name` and `inputs` in the shape of the school detail's `inputs`. For a client that shows a list and needs raw readings without one request per school. |
+| `GET /schools/by-key/{school_key}?input_version=` | One school under all seven rules, with its stored raw inputs. Every school has a `school_key`, linked to `schools` or not. The route also accepts a key from `legacy_keys`, whatever version is served. |
 | `GET /schools/{school_id}?input_version=` | Every school of the version linked to that `schools` row (normally one), each as above. |
 | `GET /compare?a=&b=&input_version=` | Common-cohort ranks under both rules (each with its scope and scope code), the pairwise metrics, top-20 entrants and exits, the schools left out with the reason, and the bounds of interval schools. |
 | `GET /exports/top.csv`, `top.xlsx` | The shortlist: `rule`, `k`, `include_ranges`, `province`, `district`, `input_version`. |
@@ -109,7 +110,7 @@ Unknown rule, input version or school gives 404 in the API's `{"error": {code, m
 
 Reading the list:
 
-- `school_key` is derived from the input version and the exact source name. It is the same on every request for a version and differs between versions.
+- `school_key` is the school's permanent ID from the school crosswalk (`PNG-SEC-` and four digits), the same in every input version ([docs/school-crosswalk.md](../../docs/school-crosswalk.md)). A version where a school matches no ID, or two schools match one, is answered with 409 `school_ids_unresolved`.
 - Complete schools come by point rank. Interval schools (a missing environmental input) sit at their lower-score position, or at their upper-score position with `placement=upper`, and each row says which. Queued schools come last, by province, district and name.
 - A rank is always paired with the scope label and count of its cohort. A point rank counts complete schools; a rank bound counts eligible schools. They are different scopes.
 - Every rank, the manifest and every scope in a comparison also carry a code beside the label: `complete_under_rule` for a point rank, `eligible` for rank bounds, `common_complete_cohort` for a compared rank. Branch on the code; the label is for reading, and its count comes from the same response.
@@ -117,8 +118,8 @@ Reading the list:
 - Filters only hide rows. Ranks, bounds and normalization anchors are those of the full run, and the response says so.
 - `display_order` is the row's place in the full unfiltered display, counting interval and queued schools. It is not a rank: it differs from the point rank wherever an interval school sits above a complete one, and it must not be quoted as a rank.
 - The default input version is the newest one. For each rule the current run is the one with the highest engine package version, not the latest stored. Every read accepts `package_version` to pin a run.
-- Cache policy: no `input_version` gives `private, max-age=60`; an `input_version` alone gives `max-age=300`; an `input_version` with a `package_version` names one stored run, but its body carries the links to `schools`, so it gets the same `max-age=300`. `/inputs` holds nothing that depends on `schools`, so naming the `input_version` alone makes it `immutable`. Every JSON response has a weak `ETag` and answers `If-None-Match` with 304.
-- The links to the `schools` table (`school_id`, coordinates) are the one part of a stored run that a later `load_screening_inputs` run may change, and every response that names a school carries them: `/results`, `/schools/by-key`, `/schools/{school_id}` and `/compare`. None of them is sent as `immutable`; naming the `input_version` gives them the `max-age=300` lifetime, with or without a `package_version`. `/inputs` holds nothing from `schools` and stays `immutable`.
+- Cache policy: no `input_version` gives `private, max-age=60`; an `input_version` alone gives `max-age=300`; an `input_version` with a `package_version` names one stored run, but its body carries the links to `schools`, so it gets the same `max-age=300`. `/inputs` carries the crosswalk's IDs and the keys from before them, which a later release drops, so naming the `input_version` gives it `max-age=300` as well. Every JSON response has a weak `ETag` and answers `If-None-Match` with 304.
+- The links to the `schools` table (`school_id`, coordinates) are the one part of a stored run that a later `load_screening_inputs` run may change, and every response that names a school carries them: `/results`, `/schools/by-key`, `/schools/{school_id}` and `/compare`. None of them is sent as `immutable`; naming the `input_version` gives them the `max-age=300` lifetime, with or without a `package_version`. Nor is `/inputs`.
 
 Exports:
 
@@ -127,7 +128,7 @@ Exports:
 - To rebuild the list, keep `row_kind=point`, sort by the record's `sort_columns` descending, then `source_school_name` ascending in code point order. The result is the order of `rank_point`.
 - Text parameters (`rule`, `input_version`, `package_version`, `province`, `district`, ids) are rejected with 422 when they contain a control character (Unicode category Cc), a format character (Cf: the bidirectional overrides, embeddings and isolates, zero-width marks, the byte order mark) or the line and paragraph separators U+2028 and U+2029. Accents, other scripts and the no-break space pass. Characters that XML cannot hold in stored text are written to the XLSX as Excel's escape, for example `_x0007_`; the CSV keeps them.
 - A rule that does not read urgency has no `U` key in the JSON and no `U` column in an export. Floats are written in full precision and unknown values are empty cells. Exports are sent with `Cache-Control: private, no-store` and `X-RISE-PNG-Decision-Use: research-prototype-only`.
-- In the CSV every text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return, ignoring any leading whitespace (spaces, line breaks, the no-break space), has an apostrophe in front, so that a spreadsheet application does not read it as a formula. That covers `source_school_name`, `display_name`, `province`, `district` and `locality`. Numbers are not touched, so a negative latitude stays a number. The method record says so (`csv_text_guard`). Join on `school_key`, which is derived from the exact name; a name that already starts with an apostrophe before one of those characters is ambiguous.
+- In the CSV every text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return, ignoring any leading whitespace (spaces, line breaks, the no-break space), has an apostrophe in front, so that a spreadsheet application does not read it as a formula. That covers `source_school_name`, `display_name`, `province`, `district` and `locality`. Numbers are not touched, so a negative latitude stays a number. The method record says so (`csv_text_guard`). Join on `school_key`, the school's permanent ID; a name that already starts with an apostrophe before one of those characters is ambiguous.
 - The XLSX stores every text cell as text and is not changed: its `source_school_name` is the exact name, and `display_name` follows it with the apostrophe when the name starts with one of those characters. Show `display_name` to people.
 
 Stored manifests and results are read with models that ignore fields they do not know, so an engine that stores more does not break reading. Response models are strict.
