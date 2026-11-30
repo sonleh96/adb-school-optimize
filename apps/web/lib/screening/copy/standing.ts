@@ -138,17 +138,17 @@ const PARTS: Readonly<Record<NeedKey, Part>> = {
     figure: (s) => points(s.need_parts?.service_deficit),
     shorter: "less",
     more: said(
-      "record power and water that add more to school need",
-      "records power and water that add more to school need"
+      "record power and water sources that add more to school need",
+      "records power and water sources that add more to school need"
     ),
     less: said(
-      "record power and water that add less to school need",
-      "records power and water that add less to school need"
+      "record power and water sources that add less to school need",
+      "records power and water sources that add less to school need"
     ),
     same: () => ({
       alone: said(
-        "record power and water that add the same to school need",
-        "records power and water that add the same to school need"
+        "record power and water sources that add the same to school need",
+        "records power and water sources that add the same to school need"
       ),
       after: said("score the same", "scores the same"),
     }),
