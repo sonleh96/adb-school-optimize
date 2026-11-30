@@ -39,7 +39,14 @@ const DATA_KEYS = new Set<StateKey>(["rule", "compare", "school", "hover", "prov
  */
 export function droppedKeys(q: string, known: Known): StateKey[] {
   const params = new URLSearchParams(q);
-  const loose: Known = { ...known, ruleIds: null, schoolKeys: null, places: null, localities: null };
+  const loose: Known = {
+    ...known,
+    ruleIds: null,
+    schoolKeys: null,
+    legacyKeys: null,
+    places: null,
+    localities: null,
+  };
   return (Object.keys(KEYS) as StateKey[]).filter((key) => {
     const value = params.get(key);
     if (value === null || !DATA_KEYS.has(key)) return false;

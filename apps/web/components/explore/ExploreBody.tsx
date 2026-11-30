@@ -1,10 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { PART_KEYS, partColumns } from "@/lib/explore/parts";
 import { type CopySchool, bindCopy, inList, isCopyRuleId } from "@/lib/screening/copy";
 import { EXPLORE } from "@/lib/screening/copy/explore";
+import { legacyKeysOf } from "@/lib/screening/school-ids";
 import type { InputsResponse, ResultsResponse, RulesResponse } from "@/lib/screening/types";
 
 import { type Marked, PartChart } from "./PartChart";
@@ -76,7 +77,16 @@ export function ExploreBody({
       return null;
     }
   }, [rule, inputs, results]);
-  const [marked, setMarked] = useState<string | null>(markedInAddress);
+  // A link from before permanent IDs marks the school by its old key: read it as the school's ID, and write that back.
+  const [marked, setMarked] = useState<string | null>(() => {
+    const id = markedInAddress();
+    return id ? (legacyKeysOf(inputs).get(id) ?? id) : null;
+  });
+  useEffect(() => {
+    if (marked !== markedInAddress()) writeMarked(marked);
+    // Only the first read can differ from the address; each later choice writes it itself.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const view = useMemo(() => {
     if (!bound) return null;
