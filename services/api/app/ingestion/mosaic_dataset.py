@@ -165,6 +165,13 @@ def fetch_body(base_url: str, release: str, api_key: str, timeout: float = 30.0)
     check_release_id(release)
     if not api_key:
         raise MosaicRefused("MOSAIC_API_KEY is not set")
+    # A key with a space, a line ending or another control character would be quoted whole by http.client's header
+    # check. It is refused here instead, and the message never repeats it.
+    if not all("\x21" <= ch <= "\x7e" for ch in api_key):
+        raise MosaicRefused(
+            "MOSAIC_API_KEY holds a space, a line ending or another character a key never has; "
+            "check the file it was read from (a Windows line ending adds one)"
+        )
     check_base_url(base_url)
     url = f"{base_url.rstrip('/')}/v1/datasets/{DATASET}?{urllib.parse.urlencode({'release': release})}"
     request = urllib.request.Request(
@@ -186,7 +193,8 @@ def fetch_body(base_url: str, release: str, api_key: str, timeout: float = 30.0)
             f"Mosaic's body for {url} ended early: {len(error.partial)} bytes of the {error.expected} more expected"
         ) from None
     except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError, ValueError) as error:
-        reason = getattr(error, "reason", error)
+        # Library errors can quote a request header; the key is cut from the text before it is shown.
+        reason = str(getattr(error, "reason", error)).replace(api_key, "<MOSAIC_API_KEY>")
         raise MosaicRefused(f"Mosaic could not be reached at {url}: {reason}") from None
 
 
