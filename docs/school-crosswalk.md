@@ -49,6 +49,7 @@ The API refuses to serve a version where any school matches no ID or two schools
 
 Before IDs, a school's key was a 32-character hash of the input version and its name, and every link and saved view made then carries the hash for `paper-2026-10-12`.
 When `010` is applied it records the versions loaded at that moment in `school_key_legacy_versions`.
+If `010` ran before `paper-2026-10-12` was loaded, add it by hand once it is: `insert into school_key_legacy_versions (input_version) values ('paper-2026-10-12') on conflict do nothing;` (see `docs/release-runbook.md`).
 For one release cycle, `GET /inputs` gives each school's old keys from those versions as `legacy_keys`, whatever version it serves, and `GET /schools/by-key/{key}` accepts them too.
 So an old link keeps opening its school after a newer version becomes the default.
 The web reads an old key in a link as the school's ID and writes the ID back to the address, and rewrites saved views in the browser's storage the same way, so they keep their school once `legacy_keys` is dropped.
