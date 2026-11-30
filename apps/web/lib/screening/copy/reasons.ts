@@ -355,8 +355,8 @@ export function topDrivers(school: CopySchool, ruleId: CopyRuleId): Driver[] {
   return picked.map((x) => ({ ...x, sentence: inputSentence(school, x.key) }));
 }
 
-// The card numbers the reasons in the order it shows them, and `drivers` come in that order. Reasons that add exactly
-// the same still get different numbers, so this says which they are, wherever they sit; null when no two are equal.
+// The card numbers the reasons in the order it shows them, and `drivers` come in that order. The numbers say nothing
+// of size past reason 1, so this only says which reasons add exactly the same, wherever they sit; null when none do.
 export function equalReasons(drivers: readonly { readonly value: number }[]): string | null {
   const groups: number[][] = [];
   drivers.forEach((d, i) => {
@@ -367,16 +367,7 @@ export function equalReasons(drivers: readonly { readonly value: number }[]): st
   const equal = groups.filter((g) => g.length > 1);
   if (equal.length === 0) return null;
   const [first, ...more] = equal.map((g) => joinList(g.map(String)));
-  const pairs = equal.every((g) => g.length === 2);
-  const order =
-    equal.length === 1
-      ? pairs
-        ? "neither comes before the other"
-        : "none comes before another"
-      : pairs
-        ? "neither of a pair comes before the other"
-        : "none comes before another it equals";
-  return `Reasons ${first} add exactly the same, ${more.map((g) => `and so do reasons ${g}, `).join("")}so ${order}.`;
+  return `Reasons ${first} add exactly the same to its score${more.map((g) => `, and so do reasons ${g}`).join("")}.`;
 }
 
 export function reasonSentence(school: CopySchool, ruleId: CopyRuleId, ruleNames?: RuleNames): string {
