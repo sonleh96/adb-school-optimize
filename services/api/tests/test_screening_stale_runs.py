@@ -11,11 +11,10 @@ import json
 from urllib.parse import quote
 
 import pytest
-from app.screening_queries import package_version_key, school_key
+from app.screening_queries import package_version_key
 from school_scoring.screening import PACKAGE_VERSION, RULES
-from screening_api_helpers import api_records, load_synthetic
+from screening_api_helpers import api_records, load_synthetic, load_with_ids
 from screening_db_factories import AWKWARD_NAMES as AWK
-from screening_db_helpers import load
 
 API = "/api/v1/screening"
 OLD_VERSION = "0.1.0"
@@ -72,7 +71,7 @@ def test_a_stale_run_answers_409_and_names_itself_never_500(old_database, api, r
 
 
 def test_every_route_that_reads_a_run_refuses_a_stale_one_clearly(old_database, api):  # API40
-    key = quote(school_key(old_database.input_version, AWK[7]), safe="")
+    key = quote(old_database.keys[AWK[7]], safe="")
     requests = [
         ("/results", {"rule": "additive_no_u"}),
         ("/compare", {"a": "additive_u", "b": "benchmark"}),
@@ -96,7 +95,7 @@ def test_a_run_whose_rule_metadata_is_unchanged_is_still_served(old_database, ap
 def test_loading_the_version_again_stores_the_current_runs_and_the_api_serves_them(
     old_database, api, connection
 ):  # API41
-    report = load(connection, api_records(), old_database.input_version)
+    report = load_with_ids(connection, api_records(), old_database.input_version)
 
     assert sorted(report.runs_created) == sorted(RULES) and report.runs_unchanged == ()
     versions = {
@@ -119,13 +118,13 @@ def test_loading_the_version_again_stores_the_current_runs_and_the_api_serves_th
     assert [r for r, (_, role) in roles.items() if role == "primary"] == ["additive_no_u"]
     assert api.get(f"{API}/exports/top.csv", params={"rule": "additive_no_u"}).status_code == 200
     assert api.get(f"{API}/compare", params={"a": "additive_u", "b": "additive_no_u"}).status_code == 200
-    detail = api.get(f"{API}/schools/by-key/{quote(school_key(old_database.input_version, AWK[7]), safe='')}")
+    detail = api.get(f"{API}/schools/by-key/{quote(old_database.keys[AWK[7]], safe='')}")
     assert detail.status_code == 200
     assert {e["run"]["package_version"] for e in detail.json()["rules"]} == {PACKAGE_VERSION}
 
 
 def test_the_old_run_can_still_be_pinned_and_is_refused_by_name(old_database, api, connection):  # API41
-    load(connection, api_records(), old_database.input_version)
+    load_with_ids(connection, api_records(), old_database.input_version)
 
     pinned = api.get(f"{API}/results", params={"rule": "additive_no_u", "package_version": OLD_VERSION})
 
