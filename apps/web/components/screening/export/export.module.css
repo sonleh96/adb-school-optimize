@@ -444,8 +444,13 @@
 
 /* Forced colours drop the ring and the white fill of the chosen side; an outline inside it marks it instead. */
 @media (forced-colors: active) {
-  .seg button[aria-pressed="true"]:not(:focus-visible) {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
+  /* The chosen side is filled, so the outline keeps one meaning: focus. */
+  .seg button[aria-pressed="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .seg button[aria-pressed="true"] * {
+    color: inherit;
   }
 }
