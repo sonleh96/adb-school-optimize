@@ -15,7 +15,7 @@ from school_scoring.screening import PACKAGE_VERSION, RULES, pairwise_metrics
 from screening_api_helpers import api_records, load_synthetic, parse_csv_export
 from screening_db_factories import AWKWARD_NAMES as AWK
 from screening_db_factories import record
-from screening_db_helpers import load
+from screening_db_helpers import VERSION, load
 
 RULE_IDS = list(RULES)
 URGENCY_OMITTED = [r for r in RULES if not RULES[r].uses_urgency]
@@ -110,13 +110,18 @@ def test_rules_list_the_registry_with_weights_as_fractions_and_floats(api, loade
     assert all(r["available_input_versions"] == [loaded.input_version] for r in rules.values())
 
 
-def test_the_default_input_version_is_the_latest_and_is_marked(api, connection):  # API14
+def test_the_default_input_version_is_the_marked_one_not_the_latest(api, connection):  # API14
     first = load_synthetic(connection, version="paper-v1")
     changed = tuple(
         replace(r, aqi_p95_selected=55.0) if r.school_name == AWK[0] else r for r in first.records
     )
     load(connection, changed, "paper-v2")
 
+    # Loading a newer version leaves the default where the operator put it.
+    assert fetch(api, "/api/v1/screening/input-versions")["default_input_version"] == "paper-v1"
+    assert fetch(api, "/api/v1/screening/results")["run"]["input_version"] == "paper-v1"
+
+    store.set_default_input_version(connection, "paper-v2")
     listing = fetch(api, "/api/v1/screening/input-versions")
     assert listing["default_input_version"] == "paper-v2"
     assert [(v["input_version"], v["is_default"]) for v in listing["input_versions"]] == [
@@ -794,6 +799,7 @@ def test_the_route_by_link_is_never_cached_as_immutable_because_the_links_change
 def test_every_school_has_a_key_and_a_detail_route_even_when_it_is_not_linked(api, connection):  # API21
     records = api_records()
     load(connection, records)  # no rows in `schools`: nothing is linked
+    store.set_default_input_version(connection, VERSION)
 
     rows = fetch(api, "/api/v1/screening/results")["rows"]
     keys = [r["school"]["school_key"] for r in rows]
