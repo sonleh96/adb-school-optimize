@@ -10,11 +10,9 @@ import jwt
 import pytest
 from app import screening_store as store
 from app.main import app
-from app.screening_queries import school_key
 from app.settings import get_settings
-from screening_api_helpers import load_synthetic
+from screening_api_helpers import load_synthetic, load_with_ids
 from screening_db_factories import AWKWARD_NAMES as AWK
-from screening_db_helpers import load
 
 SCREENING_PATHS = {
     "/api/v1/screening/rules",
@@ -87,7 +85,7 @@ def test_every_screening_route_rejects_an_unauthenticated_request(api, monkeypat
 
 def json_urls(loaded) -> list[str]:
     school = loaded.school_ids[AWK[7]]
-    key = school_key(loaded.input_version, AWK[7])
+    key = loaded.keys[AWK[7]]
     return [
         "/api/v1/screening/rules",
         "/api/v1/screening/input-versions",
@@ -146,7 +144,7 @@ def test_the_validator_follows_the_rule_the_placement_the_filter_and_the_input_v
     changed = tuple(
         replace(r, aqi_p95_selected=55.0) if r.school_name == AWK[0] else r for r in loaded.records
     )
-    load(connection, changed, "synthetic-v2")
+    load_with_ids(connection, changed, "synthetic-v2")
     store.set_default_input_version(connection, "synthetic-v2")
 
     new = api.get(base)
