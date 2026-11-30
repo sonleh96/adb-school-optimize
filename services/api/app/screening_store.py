@@ -413,3 +413,34 @@ def read_persistence(
                 ] = row["lower_top20_frequency"]
         result[rule] = Persistence(found, {name: tuple(values) for name, values in by_school.items()})
     return result
+
+
+# ---------------------------------------------------------------------------------------------
+# Provenance of Mosaic-supplied values (infra/sql/011_input_provenance.sql).
+# ---------------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Provenance:
+    """What Mosaic said about one input value: one school, one of the six Mosaic fields."""
+
+    school_id: str
+    field_name: str
+    source_column: str
+    status: str
+    confidence_level: str
+    reason_code: str
+    source_ids: tuple[str, ...]
+
+
+def read_provenance(connection: psycopg.Connection, input_version: str) -> tuple[Provenance, ...]:
+    """The provenance rows of a version, by school ID and field. Empty for a version loaded only from files."""
+    rows = _select(
+        connection,
+        sql.SQL(
+            "select school_id, field_name, source_column, status, confidence_level, reason_code, source_ids "
+            'from screening_input_provenance where input_version = %s order by school_id collate "C", field_name'
+        ),
+        (input_version,),
+    )
+    return tuple(Provenance(**{**row, "source_ids": tuple(row["source_ids"])}) for row in rows)

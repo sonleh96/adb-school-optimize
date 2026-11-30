@@ -3,6 +3,7 @@
     python -m app.ingestion.load_screening_inputs --input-version <id> \
         --reference-root <methodology dir> --datasets-root <datasets dir> [--description <text>] \
         [--persistence <rule>=<path under the reference root>]... [--persistence-sha256 <rule>=<hash>]...
+        [--mosaic-release <release id> --archive-dir <dir> | --from-archive <archived body>]
 
 The three source tables go through the engine's input contract (``assemble_frame``, ``parse_records``),
 the records are stored as one input version, and all registered rules are run and stored.
@@ -20,6 +21,14 @@ urgency) and ``additive_no_u`` (the revised paper's experiment, without it) are 
 Each file is checked against its own experiment's record: its recorded hash, its receipt and its named persistent list.
 Its school names are joined to the version's schools through ``normalize_join_key``.
 A name that matches no school or several refuses the whole load, and a stored set that differs from the file is never overwritten.
+
+``--mosaic-release <id>`` takes the six fields Mosaic supplies from its ``school`` dataset of that exact release
+instead (``mosaic_dataset``), with ``MOSAIC_API_URL`` and the key in ``MOSAIC_API_KEY``. Every other field still
+comes from the raw school table and EXP-15; EXP-20 is not read. The schools are matched to the dataset's rows through
+the crosswalk's permanent IDs. The body goes to ``--archive-dir`` under a temporary name and is renamed into place
+only once the load commits, so a refused load leaves nothing there; ``--from-archive <path>`` rebuilds the same version
+from that file with no network. ``source_manifest`` records the release, the dataset version, the ETag, the body's
+SHA-256 and the crosswalk's, and ``screening_input_provenance`` what Mosaic said about each value.
 """
 
 from __future__ import annotations
@@ -32,6 +41,7 @@ import json
 import math
 import re
 import sys
+import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path, PurePosixPath
@@ -58,6 +68,7 @@ from school_scoring.screening import (
 
 from .. import screening_store as store
 from ..settings import get_settings
+from . import mosaic_dataset as mosaic
 
 # Where each source table of the study lives, relative to the root named by ``root``.
 SOURCE_FILES: tuple[tuple[Table, str, str], ...] = (
@@ -74,6 +85,10 @@ SOURCE_FILES: tuple[tuple[Table, str, str], ...] = (
     ),
 )
 
+
+# A version built from Mosaic's dataset reads only the raw table and EXP-15 (decision 3 of docs/mosaic-input.md):
+# Mosaic replaces EXP-20 and the three Mosaic-supplied columns of the other two.
+APP_FILES = tuple(entry for entry in SOURCE_FILES if entry[0] is not Table.ENVIRONMENT_FEATURES)
 
 # Every source table lists the schools under this column; the engine joins the tables on it.
 KEY_COLUMN = INPUT_CONTRACT[0].source_column
@@ -99,6 +114,10 @@ class PersistenceConflict(ScreeningLoadError):
     """The stored persistence numbers of a version differ from the file."""
 
 
+class ProvenanceConflict(ScreeningLoadError):
+    """The stored provenance of a version differs from what the dataset says now."""
+
+
 @dataclass(frozen=True)
 class LoadReport:
     input_version: str
@@ -115,6 +134,8 @@ class LoadReport:
     persistence: dict[str, str] = field(default_factory=dict)
     # True when this load was the first version in the database and marked itself as the default.
     default_set: bool = False
+    # The default after the load, when the database has the flag (009) and a version carries it.
+    default_input_version: str | None = None
 
     def lines(self) -> list[str]:
         state = "created" if self.version_created else "already present with identical inputs"
@@ -130,17 +151,19 @@ class LoadReport:
         lines += [f"persistence {rule_id}: {state}" for rule_id, state in self.persistence.items()]
         if self.default_set:
             lines.append(f"default input version: {self.input_version} (the first version in this database)")
+        else:
+            lines.append(f"default: unchanged ({self.default_input_version or 'none set'})")
         return lines
 
 
 def read_source_tables(
-    reference_root: Path, datasets_root: Path
+    reference_root: Path, datasets_root: Path, files: Sequence[tuple[Table, str, str]] = SOURCE_FILES
 ) -> tuple[dict[Table, pd.DataFrame], list[dict[str, str]]]:
     """Read the study's source tables and describe each by its relative path and SHA-256."""
     roots = {"reference": Path(reference_root), "datasets": Path(datasets_root)}
     tables: dict[Table, pd.DataFrame] = {}
     manifest = []
-    for table, root, relative in SOURCE_FILES:
+    for table, root, relative in files:
         path = roots[root] / relative
         if not path.is_file():
             raise ScreeningLoadError(f"source table not found: {root} root / {relative}")
@@ -161,6 +184,101 @@ def read_source_tables(
             }
         )
     return tables, manifest
+
+
+# ---------------------------------------------------------------------------------------------
+# A version built from Mosaic's school dataset: the app's own columns from its files, Mosaic's six from the dataset.
+# ---------------------------------------------------------------------------------------------
+
+_CROSSWALK_IDS = """
+select n.name, c.school_id
+from unnest(%(names)s::text[]) with ordinality as n(name, position)
+left join school_crosswalk c on c.school_name_norm = normalize_join_key(n.name)
+order by n.position
+"""
+
+
+def crosswalk_ids(
+    connection: psycopg.Connection, names: Sequence[str]
+) -> tuple[dict[str, str], list[str], str]:
+    """Each school name's permanent ID, matched as the API matches it, every ID the crosswalk holds, and its hash.
+
+    A name with no ID, or two names with one, refuses the load: Mosaic's values would land on a guessed school.
+    """
+    ids = dict(_fetch(connection, _CROSSWALK_IDS, {"names": list(names)}))
+    unmatched = [name for name, school_id in ids.items() if school_id is None]
+    owners: dict[str, list[str]] = {}
+    for name, school_id in ids.items():
+        if school_id is not None:
+            owners.setdefault(school_id, []).append(name)
+    shared = {school_id: listed for school_id, listed in owners.items() if len(listed) > 1}
+    if unmatched or shared:
+        raise ScreeningLoadError(
+            f"the crosswalk does not give every school one permanent ID: {len(unmatched)} name(s) have none "
+            f"{unmatched[:5]!r}, and {len(shared)} ID(s) are shared {list(shared)[:5]}. "
+            "Load the school crosswalk that covers these files. Nothing was loaded."
+        )
+    rows = _fetch(connection, "select school_id, school_name from school_crosswalk", ())
+    return ids, [row[0] for row in rows], mosaic.crosswalk_sha256(rows)
+
+
+def mosaic_records(
+    tables: Mapping[Table, pd.DataFrame], dataset: mosaic.MosaicDataset, ids: Mapping[str, str]
+) -> tuple[tuple[SchoolRecord, ...], tuple[store.Provenance, ...]]:
+    """The engine's records, in the raw table's order, with Mosaic's six fields, and what Mosaic said of each."""
+    names = tables[Table.RAW_SCHOOLS][KEY_COLUMN].tolist()
+    columns: dict[str, list[Any]] = {}
+    for input_field in INPUT_CONTRACT:
+        if input_field.name in mosaic.MOSAIC_FIELDS:
+            columns[input_field.name] = [dataset.values[ids[name]][input_field.name].value for name in names]
+            continue
+        table = tables[input_field.source_table]
+        if table[KEY_COLUMN].tolist() != names:
+            raise ScreeningLoadError(
+                f"{input_field.source_table.value} lists different schools or a different order"
+            )
+        if input_field.source_column not in table.columns:
+            raise ScreeningLoadError(
+                f"{input_field.source_table.value} has no column {input_field.source_column!r}"
+            )
+        columns[input_field.name] = table[input_field.source_column].tolist()
+    # object dtype, so a column that is all None stays None rather than becoming NaN or a boolean column.
+    records = parse_records(
+        pd.DataFrame({name: pd.Series(values, dtype=object) for name, values in columns.items()})
+    )
+    column_of = {c.field: c.column for c in mosaic.SCORED_COLUMNS}
+    provenance = tuple(
+        store.Provenance(
+            school_id=ids[name],
+            field_name=field_name,
+            source_column=column_of[field_name],
+            status=value.status,
+            confidence_level=value.confidence_level,
+            reason_code=value.reason_code,
+            source_ids=dataset.sources[field_name],
+        )
+        for name in names
+        for field_name, value in dataset.values[ids[name]].items()
+    )
+    return records, provenance
+
+
+def build_mosaic_version(
+    connection: psycopg.Connection,
+    reference_root: Path,
+    datasets_root: Path,
+    body: mosaic.MosaicBody,
+) -> tuple[tuple[SchoolRecord, ...], list[dict[str, str]], tuple[store.Provenance, ...]]:
+    """Records, manifest and provenance of a version from the app's files and one Mosaic body. Writes nothing."""
+    dataset = mosaic.parse_dataset(body)
+    tables, manifest = read_source_tables(reference_root, datasets_root, APP_FILES)
+    names = tables[Table.RAW_SCHOOLS][KEY_COLUMN].tolist()
+    if not all(isinstance(name, str) for name in names):
+        raise ScreeningLoadError(f"{Table.RAW_SCHOOLS.value} has a school with no name")
+    ids, every_id, crosswalk = crosswalk_ids(connection, names)
+    mosaic.check_keys(dataset, every_id, body, crosswalk)
+    records, provenance = mosaic_records(tables, dataset, ids)
+    return records, [*manifest, mosaic.manifest_entry(body, dataset, crosswalk)], provenance
 
 
 # ---------------------------------------------------------------------------------------------
@@ -773,6 +891,58 @@ def _store_persistence(
     return f"created ({len(expected.frequencies)} schools, sha256 {source.source_sha256})"
 
 
+def _has_provenance_table(connection: psycopg.Connection) -> bool:
+    """Whether 011 is applied. Before it, a version from the study's files still loads; a Mosaic version cannot."""
+    return _fetch(connection, "select to_regclass('screening_input_provenance') is not null", ())[0][0]
+
+
+def _insert_provenance(
+    connection: psycopg.Connection, input_version: str, provenance: Sequence[store.Provenance]
+) -> None:
+    if not provenance:
+        return
+    if not _has_provenance_table(connection):
+        raise ScreeningLoadError(
+            "a Mosaic version needs infra/sql/011_input_provenance.sql applied first. Nothing was loaded."
+        )
+    with connection.cursor() as cursor:
+        cursor.executemany(
+            "insert into screening_input_provenance (input_version, school_id, field_name, source_column, status, "
+            "confidence_level, reason_code, source_ids) values (%s, %s, %s, %s, %s, %s, %s, %s)",
+            [
+                (
+                    input_version,
+                    p.school_id,
+                    p.field_name,
+                    p.source_column,
+                    p.status,
+                    p.confidence_level,
+                    p.reason_code,
+                    list(p.source_ids),
+                )
+                for p in provenance
+            ],
+        )
+
+
+def _check_stored_provenance(
+    connection: psycopg.Connection, input_version: str, provenance: Sequence[store.Provenance]
+) -> None:
+    """Equal values can come with a different status or confidence; a stored version keeps what it was loaded with."""
+    if not _has_provenance_table(connection):
+        if provenance:
+            raise ScreeningLoadError(
+                "a Mosaic version needs infra/sql/011_input_provenance.sql applied first. Nothing was loaded."
+            )
+        return
+    stored = store.read_provenance(connection, input_version)
+    if len(stored) != len(provenance) or set(stored) != set(provenance):
+        raise ProvenanceConflict(
+            f"input version {input_version!r} holds {len(stored)} provenance row(s) that differ from the "
+            f"{len(provenance)} supplied. A stored version is never overwritten; use a new version id."
+        )
+
+
 def load_screening(
     connection: psycopg.Connection,
     *,
@@ -781,11 +951,13 @@ def load_screening(
     source_manifest: Sequence[Mapping[str, str]],
     description: str | None = None,
     persistence: Sequence[PersistenceSource] = (),
+    provenance: Sequence[store.Provenance] = (),
 ) -> LoadReport:
     """Store the records as ``input_version`` and every rule's run on them, atomically and idempotently.
 
     With ``persistence`` the top-20 persistence numbers of each rule named are stored with the version in the same
     transaction. A rule may be named once.
+    With ``provenance`` what Mosaic said about each of its values is stored too; a rerun must supply the same rows.
     """
     if not records:
         raise ScreeningLoadError("no records to load: the source tables list no schools")
@@ -809,6 +981,12 @@ def load_screening(
                 f"but these inputs hash to {input_sha256}. Use a new version id; a version is never overwritten."
             )
         default_set = False
+        has_default = _fetch(
+            connection,
+            "select exists (select 1 from information_schema.columns where table_schema = current_schema() "
+            "and table_name = 'screening_input_versions' and column_name = 'is_default')",
+            (),
+        )[0][0]
         if existing is None:
             # The switch's lock, so that two first loads at once cannot both find the store empty.
             connection.execute(
@@ -816,16 +994,9 @@ def load_screening(
             )
             first = not _fetch(connection, "select exists (select 1 from screening_input_versions)", ())[0][0]
             _insert_version(connection, input_version, description, source_manifest, input_sha256, records)
+            _insert_provenance(connection, input_version, provenance)
             # Before 009 there is no flag to set; 009 marks the newest version when it is applied.
-            if (
-                first
-                and _fetch(
-                    connection,
-                    "select exists (select 1 from information_schema.columns where table_schema = current_schema() "
-                    "and table_name = 'screening_input_versions' and column_name = 'is_default')",
-                    (),
-                )[0][0]
-            ):
+            if first and has_default:
                 connection.execute(
                     "update screening_input_versions set is_default = true where input_version = %s",
                     (input_version,),
@@ -833,6 +1004,7 @@ def load_screening(
                 default_set = True
         else:
             _check_stored_inputs(connection, input_version, records, input_sha256)
+            _check_stored_provenance(connection, input_version, provenance)
 
         created, unchanged = [], []
         for rule_id, run in runs.items():
@@ -849,6 +1021,7 @@ def load_screening(
             source.rule_id: _store_persistence(connection, input_version, source, existing is None)
             for source in persistence
         }
+        default_now = store.get_default_input_version(connection) if has_default else None
     return LoadReport(
         input_version=input_version,
         version_created=existing is None,
@@ -862,6 +1035,7 @@ def load_screening(
         links_changed=changed,
         persistence=persistence_state,
         default_set=default_set,
+        default_input_version=default_now,
     )
 
 
@@ -904,6 +1078,22 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="SHA-256 that the file of a rule must have, for an experiment that records no hash; the load is "
         "refused otherwise.",
     )
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument(
+        "--mosaic-release",
+        metavar="RELEASE_ID",
+        help="Take Mosaic's six fields from its school dataset of this exact release, such as PNG-2025.2, "
+        "fetched from MOSAIC_API_URL with MOSAIC_API_KEY. Needs --archive-dir.",
+    )
+    source.add_argument(
+        "--from-archive",
+        type=Path,
+        metavar="PATH",
+        help="Take Mosaic's six fields from a body an earlier --mosaic-release load archived, with no network.",
+    )
+    parser.add_argument(
+        "--archive-dir", type=Path, help="Folder where --mosaic-release writes the body Mosaic sent."
+    )
     args = parser.parse_args(argv)
 
     input_version = args.input_version
@@ -919,33 +1109,90 @@ def main(argv: Sequence[str] | None = None) -> int:
     if pins.keys() - files.keys():
         print("error: --persistence-sha256 needs --persistence for the same rule", file=sys.stderr)
         return 2
-    database_url = get_settings().database_url
+    from_mosaic = args.mosaic_release is not None or args.from_archive is not None
+    if args.mosaic_release is not None and args.archive_dir is None:
+        print(
+            "error: --mosaic-release needs --archive-dir, so the version can be rebuilt offline",
+            file=sys.stderr,
+        )
+        return 2
+    if args.archive_dir is not None and args.mosaic_release is None:
+        print("error: --archive-dir is only for --mosaic-release", file=sys.stderr)
+        return 2
+    if from_mosaic and files:
+        # The experiments drew their persistence numbers from the paper's inputs, not from Mosaic's.
+        print(
+            "error: --persistence describes the paper's inputs and cannot go with a Mosaic version",
+            file=sys.stderr,
+        )
+        return 2
+    settings = get_settings()
+    database_url = settings.database_url
     if not database_url:
         print("error: DATABASE_URL is not set", file=sys.stderr)
         return 2
+    notes: list[str] = []
     try:
-        tables, source_manifest = read_source_tables(args.reference_root, args.datasets_root)
-        records = parse_records(assemble_frame(tables))
+        body = None
+        if args.mosaic_release is not None:
+            mosaic.check_release_id(args.mosaic_release)
+            started = time.monotonic()
+            body = mosaic.fetch_body(
+                settings.mosaic_api_url or "", args.mosaic_release, settings.mosaic_api_key or ""
+            )
+            fetched = time.monotonic() - started
+            notes.append(
+                f"mosaic: release {body.release}, {len(body.body)} bytes, sha256 {body.sha256}, "
+                f"fetched in {fetched:.2f} s"
+            )
+        elif args.from_archive is not None:
+            body = mosaic.read_archive(args.from_archive)
+            notes.append(
+                f"mosaic: release {body.release}, sha256 {body.sha256}, rebuilt from {args.from_archive}"
+            )
         persistence = [
             read_persistence_source(args.reference_root, path, rule_id, pins.get(rule_id))
             for rule_id, path in files.items()
         ]
         with psycopg.connect(database_url) as connection:
-            report = load_screening(
-                connection,
-                input_version=input_version,
-                records=records,
-                source_manifest=source_manifest,
-                description=args.description,
-                persistence=persistence,
-            )
-    except (ScreeningLoadError, InputContractError) as error:
+            provenance: tuple[store.Provenance, ...] = ()
+            staged = None
+            if body is not None:
+                records, source_manifest, provenance = build_mosaic_version(
+                    connection, args.reference_root, args.datasets_root, body
+                )
+                if args.archive_dir is not None:
+                    staged = mosaic.stage_archive(
+                        args.archive_dir, body, source_manifest[-1]["crosswalk_sha256"]
+                    )
+            else:
+                tables, source_manifest = read_source_tables(args.reference_root, args.datasets_root)
+                records = parse_records(assemble_frame(tables))
+            try:
+                report = load_screening(
+                    connection,
+                    input_version=input_version,
+                    records=records,
+                    source_manifest=source_manifest,
+                    description=args.description,
+                    persistence=persistence,
+                    provenance=provenance,
+                )
+                # The reads before the load opened the transaction, so this is the real commit; the archive follows it.
+                connection.commit()
+            except BaseException:
+                if staged is not None:
+                    staged.discard()
+                raise
+            if staged is not None:
+                notes.append(f"mosaic: archived to {staged.commit()}")
+    except (ScreeningLoadError, InputContractError, mosaic.MosaicRefused) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     except psycopg.Error as error:
         print(f"error: database: {error}", file=sys.stderr)
         return 1
-    print("\n".join(report.lines()))
+    print("\n".join([*notes, *report.lines()]))
     return 0
 
 

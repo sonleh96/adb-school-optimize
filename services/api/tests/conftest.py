@@ -147,6 +147,12 @@ def connection_before_crosswalk(migrated_template):
     yield from _connection_before("010_school_crosswalk.sql", "pre10")
 
 
+@pytest.fixture
+def connection_before_provenance(migrated_template):
+    """A fresh database with the migrations before 011 applied; the test applies 011 itself."""
+    yield from _connection_before("011_input_provenance.sql", "pre11")
+
+
 # ---------------------------------------------------------------------------------------------
 # The real application on a real, migrated database, for the screening API tests.
 # The app opens its own connection pool from DATABASE_URL, exactly as it does when deployed.
