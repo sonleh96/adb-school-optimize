@@ -18,6 +18,7 @@ M10. A Mosaic version still reads EXP-20, or EXP-15's Mosaic-supplied column (de
 M11. A value the contract forbids loads: a value on a status that carries none, a status Mosaic does not have, or a
      measured value with no number.
 M12. Provenance is not stored, or a rerun whose statuses changed under equal values passes as identical.
+M13. A load from the study's files fails on a database where 011 is not applied yet, the first time or again.
 """
 
 from __future__ import annotations
@@ -40,7 +41,7 @@ from app.ingestion.load_screening_inputs import SOURCE_FILES
 from school_scoring.screening import Table
 from screening_api_helpers import add_crosswalk
 from screening_db_factories import record, write_source_files
-from screening_db_helpers import rows, scalar
+from screening_db_helpers import SQL_DIR, apply_migrations, load, rows, scalar
 
 API_ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = Path(__file__).parent / "fixtures" / "mosaic_school_dataset.json"
@@ -510,3 +511,19 @@ def test_a_mosaic_load_reports_the_default_unchanged(connection, database_url, a
     assert f"input version {VERSION}: created (4 records" in result.stdout
     assert "default: unchanged (paper-v1)" in result.stdout
     assert store.get_default_input_version(connection) == "paper-v1"
+
+
+# M13 ------------------------------------------------------------------------------------------
+
+
+def test_a_file_load_works_before_011_and_after_it(connection_before_provenance):
+    connection = connection_before_provenance
+    records = tuple(record(name) for name in NAMES)
+
+    first = load(connection, records, "paper-v1")
+    again = load(connection, records, "paper-v1")
+    apply_migrations(connection, [SQL_DIR / "011_input_provenance.sql"])
+    after = load(connection, records, "paper-v1")
+
+    assert first.version_created and not again.version_created and not after.version_created
+    assert store.read_provenance(connection, "paper-v1") == ()

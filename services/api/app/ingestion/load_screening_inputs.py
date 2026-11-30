@@ -889,9 +889,20 @@ def _store_persistence(
     return f"created ({len(expected.frequencies)} schools, sha256 {source.source_sha256})"
 
 
+def _has_provenance_table(connection: psycopg.Connection) -> bool:
+    """Whether 011 is applied. Before it, a version from the study's files still loads; a Mosaic version cannot."""
+    return _fetch(connection, "select to_regclass('screening_input_provenance') is not null", ())[0][0]
+
+
 def _insert_provenance(
     connection: psycopg.Connection, input_version: str, provenance: Sequence[store.Provenance]
 ) -> None:
+    if not provenance:
+        return
+    if not _has_provenance_table(connection):
+        raise ScreeningLoadError(
+            "a Mosaic version needs infra/sql/011_input_provenance.sql applied first. Nothing was loaded."
+        )
     with connection.cursor() as cursor:
         cursor.executemany(
             "insert into screening_input_provenance (input_version, school_id, field_name, source_column, status, "
@@ -916,6 +927,12 @@ def _check_stored_provenance(
     connection: psycopg.Connection, input_version: str, provenance: Sequence[store.Provenance]
 ) -> None:
     """Equal values can come with a different status or confidence; a stored version keeps what it was loaded with."""
+    if not _has_provenance_table(connection):
+        if provenance:
+            raise ScreeningLoadError(
+                "a Mosaic version needs infra/sql/011_input_provenance.sql applied first. Nothing was loaded."
+            )
+        return
     stored = store.read_provenance(connection, input_version)
     if len(stored) != len(provenance) or set(stored) != set(provenance):
         raise ProvenanceConflict(
