@@ -15,6 +15,8 @@
  * 10. A list whose figures are all equal reads as more or less.                      -> "says a list of equal ..."
  * 11. A line implies the school's condition or need, does not say "record", or keeps the scale's name.
  *                                                                                    -> "never words ..."
+ * 12. The own record said before a part's line gives a category the scale does not hold as if it did, or drops a
+ *     part's own words.                                                              -> "says the school's own record ..."
  * The expected lines are written out by hand from the figures each test sets.
  */
 import { describe, expect, it } from "vitest";
@@ -24,6 +26,8 @@ import {
   type CopyRuleId,
   type CopySchool,
   type NeedKey,
+  inputSentence,
+  partOwnSentence,
   partStanding,
   schoolsFromLists,
 } from "@/lib/screening/copy";
@@ -397,5 +401,23 @@ describe("comparing a part of school need with the list", () => {
         BANNED.some((b) => b.pattern.test(slip)),
         slip
       ).toBe(true);
+  });
+});
+
+describe("the school's own record, said before a part's line", () => {
+  it("says the school's own record in a few words, and a remoteness category off the scale as the record has it", () => {
+    expect(partOwnSentence(school({ id: "s1", locality: " Moderately Accessible " }), "locality")).toBe(
+      "It is listed as moderately accessible."
+    );
+    // Off the scale and blank: the reason sentence says so, never "It is listed as island".
+    for (const locality of ["Island", null]) {
+      const s = school({ id: "s1", locality });
+      expect(partOwnSentence(s, "locality")).toBe(inputSentence(s, "locality"));
+      expect(partOwnSentence(s, "locality")).not.toMatch(/^It is listed as/);
+    }
+    const s = school({ id: "s1", condition: { classrooms_total: 10, classrooms_permanent: 2 } });
+    for (const key of ["classrooms", "housing", "facilities", "services"] as const)
+      expect(partOwnSentence(s, key), key).toBe(inputSentence(s, key));
+    expect(textProblems(partOwnSentence(s, "locality"))).toEqual([]);
   });
 });

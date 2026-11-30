@@ -410,7 +410,9 @@ function WhyItSitsHere({
                   <b>{needValue === null ? STRINGS.cannotWorkOut : f3(needValue)}</b>
                 </div>
                 {/* Each part keeps its bar; in place of its value, a line says how its record compares with the
-                    rest of the list, with the part's strip at its right. The value itself is in the method details. */}
+                    rest of the list, with the part's strip at its right. A part that is not one of the reasons says
+                    its own record first, so the comparison has a figure to start from. The value itself is in the
+                    method details. */}
                 <ul className={styles.needParts}>
                   {block.parts.map((part) => {
                     const key = part.key as NeedKey;
@@ -434,6 +436,11 @@ function WhyItSitsHere({
                         ) : standing ? (
                           <span className={styles.needStanding} data-region="need-standing">
                             {strip ? <PartStripFigure strip={strip} /> : null}
+                            {part.sentence ? null : (
+                              <span className={styles.needOwn} data-region="need-own">
+                                {copy.partOwnSentence(school, key)}{" "}
+                              </span>
+                            )}
                             {standing}
                           </span>
                         ) : null}

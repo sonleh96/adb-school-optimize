@@ -1955,6 +1955,12 @@ li:has(> .row[aria-pressed="true"]) + li > .row::before {
   line-height: 17px;
   text-wrap: pretty;
 }
+/* A part that is not one of the reasons says its own record on a line of its own, above its comparison. */
+.needOwn {
+  display: block;
+  margin-bottom: 1px;
+  color: var(--ink-2);
+}
 .needParts li[data-on] .needStanding {
   color: var(--ink-2);
 }

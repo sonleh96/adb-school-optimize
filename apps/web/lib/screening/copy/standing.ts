@@ -21,9 +21,11 @@
  * whose own figure is not recorded, gets no line. Another school whose figure is not recorded is still one of the list:
  * it counts in the whole and in no group, so a share never reads larger than it is.
  */
-import { capitalise } from "./format";
+import { REMOTENESS_CATEGORIES } from "./definitions";
+import { capitalise, isBlank } from "./format";
 import { FACILITIES } from "./inputs";
 import type { CopyCondition, CopyRuleId, CopySchool, NeedKey } from "./model";
+import { inputSentence, norm } from "./reasons";
 
 /** Below this many other schools, a group is said as a count; from it, as a share of the list. */
 const COUNT_BELOW = 20;
@@ -250,4 +252,16 @@ export function partStanding(
   const level =
     10 * groups.same >= SAME_FROM * (others + 1) ? `; ${clause(then(groups.same, others), same.after)}` : "";
   return `${first}${level}.`;
+}
+
+/**
+ * The school's own record for the part `key`, said before the part's comparison line when the part is not one of the
+ * card's reasons, so the line has a figure to start from. It is the reason sentence, except that remoteness leaves
+ * out the six-step scale, which the part's help names.
+ */
+export function partOwnSentence(school: CopySchool, key: NeedKey): string {
+  const category = isBlank(school.locality) ? null : norm(school.locality);
+  if (key === "locality" && category !== null && REMOTENESS_CATEGORIES.includes(category))
+    return `It is listed as ${category}.`;
+  return inputSentence(school, key);
 }
