@@ -5,6 +5,7 @@
  *  2. A name part that starts after an apostrophe (O'Kane) is lowered  -> "keeps a name part..."
  *  3. The typographic apostrophe is missed                            -> "lowers the letter..."
  *  4. The spaces the name is shown with change                        -> "still trims..."
+ *  5. A name already in capitals loses its last capital ("KAREBA'S")  -> "leaves a name in capitals..."
  */
 import { describe, expect, it } from "vitest";
 
@@ -20,6 +21,11 @@ describe("a school name shown on screen", () => {
   it("keeps a name part that starts after an apostrophe", () => {
     expect(cleanName("O'Kane Memorial School")).toBe("O'Kane Memorial School");
     expect(cleanName("D’Arcy Kila High School")).toBe("D’Arcy Kila High School");
+  });
+
+  it("leaves a name in capitals as it is, and a lone capital after one", () => {
+    expect(cleanName("KAREBA'S SECONDARY")).toBe("KAREBA'S SECONDARY");
+    expect(cleanName("Saint O'K Day School")).toBe("Saint O'K Day School");
   });
 
   it("still trims and joins its spaces", () => {

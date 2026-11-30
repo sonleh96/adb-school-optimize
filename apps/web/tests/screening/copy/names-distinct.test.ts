@@ -129,12 +129,23 @@ describe("naming every school of a long list that is not frozen", () => {
     school({ id: `s${i}`, name: `School ${i}`, district: "North", province: "Highlands" })
   );
 
-  // Rebuilding the index on every call costs one name clean per school per call: 36 million for this list, which
-  // takes several seconds. Keeping it between calls takes well under one.
+  // Rebuilding the index on every call cleans every school's name on every call: 36 million cleans for this list.
+  // Each name here counts the times it is read as text, so the test counts the work, not the clock, and cannot fail
+  // on a busy machine. Kept between calls, the index reads each name twice when it is built, and each call reads the
+  // name of the school asked about twice: 4 reads a school, against 12,000 a school when it is rebuilt each time.
   it("keeps the index between calls instead of rebuilding it for each school", () => {
-    const started = performance.now();
-    for (const s of long) distinctName(s, long);
-    expect(performance.now() - started).toBeLessThan(1500);
+    let reads = 0;
+    const counted = long.map((s) => ({
+      ...s,
+      name: {
+        toString: () => {
+          reads += 1;
+          return s.name as string;
+        },
+      } as unknown as string,
+    }));
+    for (const s of counted) distinctName(s, counted);
+    expect(reads).toBeLessThan(10 * counted.length);
   });
 
   it("still sees a school renamed or added after the index was kept", () => {
