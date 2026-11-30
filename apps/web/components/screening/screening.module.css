@@ -1036,9 +1036,10 @@
   grid-template-columns: minmax(0, 1fr) 8px;
 }
 /* A range is one phrase, "1st to 9th", so its column grows to hold it on one line rather than stack its best rank
-   alone on top, where a reader takes it for a single place. */
+   alone on top, where a reader takes it for a single place. It never shrinks below a point row's column, so a short
+   range does not pull its name left of the names around it. */
 .row[data-cohort="interval"] {
-  grid-template-columns: auto minmax(0, 1fr) 8px;
+  grid-template-columns: minmax(46px, auto) minmax(0, 1fr) 8px;
 }
 li + li > .row::before {
   content: "";

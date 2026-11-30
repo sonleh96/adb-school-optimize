@@ -5,6 +5,8 @@
  *     the 9th row for a second first place                              -> "a range row's first line says the range..."
  *  2. On a 320 px phone the buttons beside the scope line run into the list's padding
  *                                                                         -> "the buttons over the list fit..."
+ *  3. A short range's place column is narrower than a point row's, so its name starts left of the names around it
+ *                                                                         -> "a range row's name starts no further left..."
  */
 import type { Page } from "@playwright/test";
 
@@ -42,6 +44,23 @@ for (const size of SIZES) {
         expect(p!.x).toBeGreaterThanOrEqual(row!.x);
         expect(p!.x + p!.width).toBeLessThanOrEqual(row!.x + row!.width);
       }
+    });
+
+    test(`a range row's name starts no further left than a point row's, at ${size.width}`, async ({
+      page,
+    }) => {
+      await openWorkspace(page);
+      const list = page.locator("[data-region=ranked-list]");
+      await expect(rangePlaces(page).first()).toBeAttached();
+      const starts = await list.evaluate((el) =>
+        [...el.querySelectorAll("button[data-cohort]")].map((row) => ({
+          range: row.getAttribute("data-cohort") === "interval",
+          x: (row.querySelector("[class*=rowText]") as HTMLElement).getBoundingClientRect().x,
+        }))
+      );
+      const pointX = starts.find((row) => !row.range)!.x;
+      expect(starts.filter((row) => !row.range).every((row) => row.x === pointX)).toBe(true);
+      for (const row of starts.filter((row) => row.range)) expect(row.x).toBeGreaterThanOrEqual(pointX);
     });
 
     test(`the buttons over the list fit inside its padding, at ${size.width}`, async ({ page }) => {
