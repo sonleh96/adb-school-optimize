@@ -89,6 +89,44 @@ The web of that release works with the old API too, so merging it before the API
   Nothing is lost for good, and they open again once the new API is back.
   Leave `010` and the loaded crosswalk in place.
 
+### Load a Mosaic input version
+
+A Mosaic version takes the six inputs Mosaic supplies from its `school` dataset, and every other column from the raw school table and EXP-15, as decision 3 of [Mosaic as the source of the scoring inputs](mosaic-input.md) says.
+It needs migrations `009`, `010` and `011` applied and the crosswalk loaded, since the loader matches each school to its dataset row by permanent ID.
+The load adds a version and never moves the default, so readers keep seeing `paper-2026-10-12` until someone runs `set_default_input_version`.
+
+1. Set `MOSAIC_API_URL` to the Mosaic service and `MOSAIC_API_KEY` to a key that holds the `research` tier.
+   Keep the key in the shell environment or a local `.env` that git ignores, never on the command line.
+2. Load with an exact release ID and a folder for the archive:
+
+   ```bash
+   python -m app.ingestion.load_screening_inputs \
+     --input-version mosaic-png-2025-2 \
+     --mosaic-release PNG-2025.2 \
+     --archive-dir <archive dir> \
+     --reference-root <methodology dir> \
+     --datasets-root <datasets dir>
+   ```
+
+   The output names the release, the body's size and SHA-256 and the archived file, then `input version mosaic-png-2025-2: created (...)` and `default: unchanged (paper-2026-10-12)`.
+3. Check the manifest: `select source_manifest from screening_input_versions where input_version = 'mosaic-png-2025-2'` lists the raw table, EXP-15, and a `mosaic school dataset` entry with the release, the dataset version, the ETag and the body's SHA-256.
+4. Keep the archived body and its `.meta.json` beside the crosswalk's copy.
+
+The loader refuses, and writes nothing, when:
+
+- the release is a selector such as `PNG-latest` rather than an exact ID;
+- the key lacks a tier, so Mosaic withholds a scored column or the rows;
+- the dataset's rows and the crosswalk's IDs differ in either direction;
+- a column declares a unit the loader does not know, or a value carries a status Mosaic's contract does not have.
+
+Emissions arrive in kg and the loader stores tonnes.
+A `none_found` value becomes the field's declared value, which is 0 for emissions, land cover and conflict.
+`not_recorded`, `not_applicable`, `missing` and `failed` become a missing input, as a blank in the study's files does.
+`screening_input_provenance` keeps each value's status, confidence, reason code and source IDs.
+
+If Mosaic is down, rebuild the same version from the archive with no network: replace `--mosaic-release` and `--archive-dir` with `--from-archive <archive dir>/school-PNG-2025.2-<hash>.json`.
+The rebuilt version has the same input SHA-256 and the same manifest, and a rerun into a database that holds it reports `already present with identical inputs`.
+
 ### Cutover
 
 9. Release first the side that works with the other's old version.

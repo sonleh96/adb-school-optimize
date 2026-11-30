@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 
@@ -62,6 +62,9 @@ class Settings:
     supabase_jwt_audience: str
     auth_allowed_email_domains_raw: str | None
     auth_allowed_emails_raw: str | None
+    # Mosaic's query service, read only by the screening loader's --mosaic-release. Never the browser's.
+    mosaic_api_url: str | None = None
+    mosaic_api_key: str | None = field(default=None, repr=False)
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -80,6 +83,8 @@ class Settings:
             supabase_jwt_audience=os.getenv("SUPABASE_JWT_AUDIENCE", "authenticated"),
             auth_allowed_email_domains_raw=os.getenv("AUTH_ALLOWED_EMAIL_DOMAINS"),
             auth_allowed_emails_raw=os.getenv("AUTH_ALLOWED_EMAILS"),
+            mosaic_api_url=os.getenv("MOSAIC_API_URL"),
+            mosaic_api_key=os.getenv("MOSAIC_API_KEY"),
         )
 
     def validate_database(self) -> None:
