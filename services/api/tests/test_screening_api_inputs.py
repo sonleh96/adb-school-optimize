@@ -16,7 +16,7 @@ from school_scoring.screening import (
     rank_bounds_scope,
     screen_all,
 )
-from screening_api_helpers import api_records, load_synthetic, load_with_ids
+from screening_api_helpers import api_records, load_synthetic, load_with_ids, served_before_ids
 from screening_db_factories import (
     AWKWARD_NAMES as AWK,
 )
@@ -28,8 +28,8 @@ REVISED = "additive_no_u"
 # The two rules that can have persistence numbers, and every other rule, which never carries them.
 PERSISTENCE_RULES = [CIRCULATED, REVISED]
 OTHER_RULES = [r for r in RULES if r not in PERSISTENCE_RULES]
-IMMUTABLE = "private, max-age=31536000, immutable"
 DEFAULT = "private, max-age=60, stale-while-revalidate=120"
+PINNED = "private, max-age=300, stale-while-revalidate=600"
 
 # Spelled the way a person would; the stored names keep their own spelling. 0.8 is exactly the threshold.
 EXPERIMENT_ROWS = {
@@ -96,7 +96,7 @@ def test_the_bulk_inputs_equal_the_per_school_detail_for_every_school(api, loade
         detail = fetch(api, f"{API}/schools/by-key/{quote(school['school_key'], safe='')}")
         assert school["inputs"] == detail["inputs"], stored.school_name
         assert school["inputs"] == {f.name: getattr(stored, f.name) for f in fields(stored)}
-        assert set(school) == {"school_key", "legacy_key", "source_school_name", "inputs"}
+        assert set(school) == {"school_key", "legacy_keys", "source_school_name", "inputs"}
 
 
 def test_the_bulk_inputs_name_the_version_and_its_hash_like_every_other_screening_route(api, loaded):  # API31
@@ -135,6 +135,7 @@ def test_the_default_is_the_latest_version_and_a_named_version_gives_its_own_sch
     api, connection
 ):  # API14, API31
     first = load_synthetic(connection, version="paper-v1")
+    served_before_ids(connection, "paper-v1")
     changed = tuple(
         replace(r, aqi_p95_selected=55.0) if r.school_name == AWK[0] else r for r in first.records
     )
@@ -147,9 +148,11 @@ def test_the_default_is_the_latest_version_and_a_named_version_gives_its_own_sch
     assert default["input_sha256"] != old["input_sha256"]
     assert default["schools"][0]["inputs"]["aqi_p95_selected"] == 55.0
     assert old["schools"][0]["inputs"]["aqi_p95_selected"] == first.records[0].aqi_p95_selected
-    # A school's key is its permanent ID in every version; only the key it had before IDs names its version.
+    # A school's key is its permanent ID in every version, and the key it had before IDs, which names the version
+    # served then, is listed whichever version is asked for, so an old link resolves after the default moves on.
     assert default["schools"][0]["school_key"] == old["schools"][0]["school_key"]
-    assert default["schools"][0]["legacy_key"] != old["schools"][0]["legacy_key"]
+    assert default["schools"][0]["legacy_keys"] == old["schools"][0]["legacy_keys"]
+    assert len(default["schools"][0]["legacy_keys"]) == 1
 
 
 def test_an_unknown_version_is_a_404_in_the_error_envelope_and_nothing_loaded_is_too(
@@ -166,19 +169,20 @@ def test_an_unknown_version_is_a_404_in_the_error_envelope_and_nothing_loaded_is
     assert "etag" not in unknown.headers and "cache-control" not in unknown.headers
 
 
-def test_a_request_that_names_the_version_is_immutable_and_the_default_is_not(api, loaded):  # API10, API31
+def test_the_inputs_are_never_cached_as_immutable_even_when_the_version_is_named(api, loaded):  # API10, API31
+    # The body carries the crosswalk's IDs and the keys from before them, which a later release drops.
     default = api.get(f"{API}/inputs")
     named = api.get(f"{API}/inputs", params={"input_version": loaded.input_version})
 
     assert default.headers["cache-control"] == DEFAULT
-    assert named.headers["cache-control"] == IMMUTABLE
+    assert named.headers["cache-control"] == PINNED
     assert named.headers["etag"] == default.headers["etag"] and named.content == default.content
     again = api.get(
         f"{API}/inputs",
         params={"input_version": loaded.input_version},
         headers={"If-None-Match": named.headers["etag"]},
     )
-    assert again.status_code == 304 and again.headers["cache-control"] == IMMUTABLE
+    assert again.status_code == 304 and again.headers["cache-control"] == PINNED
 
 
 def test_the_validator_changes_with_the_input_version(api, connection):  # API10

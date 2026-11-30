@@ -22,4 +22,23 @@ create table if not exists school_crosswalk (
 alter table public.school_crosswalk enable row level security;
 revoke all privileges on table public.school_crosswalk from anon, authenticated;
 
+-- The input versions that were served before permanent IDs, whose links and saved views carry the old key: a hash
+-- of the version and the school's name. The API maps those keys to IDs whatever version it serves.
+-- Filled once, when the table is created, with every version loaded at that moment. A version loaded later never
+-- had old keys, so applying this file again adds nothing.
+do $$
+begin
+    if to_regclass('public.school_key_legacy_versions') is null then
+        create table public.school_key_legacy_versions (
+            input_version text primary key references screening_input_versions (input_version) on delete cascade
+        );
+        insert into public.school_key_legacy_versions (input_version)
+        select input_version from screening_input_versions;
+    end if;
+end
+$$;
+
+alter table public.school_key_legacy_versions enable row level security;
+revoke all privileges on table public.school_key_legacy_versions from anon, authenticated;
+
 commit;

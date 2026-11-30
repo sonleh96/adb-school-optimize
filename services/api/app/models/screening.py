@@ -464,12 +464,12 @@ class LinkedSchoolsResponse(Out):
 class InputSchoolOut(Out):
     """A school's key and exact name, with its stored inputs in the shape of ``SchoolDetailOut.inputs``.
 
-    ``legacy_key`` is the key the school had before permanent IDs, for one release cycle, so a client can open an
-    older link or saved view on the school's ID.
+    ``legacy_keys`` are the keys the school had before permanent IDs, one per version served then, whatever version
+    this is, so a client can open an older link or saved view on the school's ID. Kept for one release cycle.
     """
 
     school_key: str
-    legacy_key: str
+    legacy_keys: list[str]
     source_school_name: str
     inputs: dict[str, float | str | None]
 

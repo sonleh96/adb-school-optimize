@@ -28,12 +28,25 @@ class VersionEntry:
 
 
 def legacy_school_key(input_version: str, source_school_name: str) -> str:
-    """The key a school had before permanent IDs: derived from the input version and the exact name.
-
-    Links and saved views made before then carry it, so ``/inputs`` still states it beside each school's ID.
-    """
+    """The key a school had before permanent IDs: derived from the input version and the exact name."""
     digest = hashlib.sha256(f"{input_version}\x00{source_school_name}".encode()).hexdigest()
     return digest[:32]
+
+
+def legacy_school_ids(connection: psycopg.Connection) -> dict[str, str]:
+    """Each key from before permanent IDs, to its school's ID.
+
+    The keys are those of the versions served before IDs (``school_key_legacy_versions``), because links and saved
+    views made then carry them. They map to the ID whatever version is served now, so an old link keeps opening its
+    school after the default version changes. A name with no ID has no entry.
+    """
+    with connection.cursor(row_factory=tuple_row) as cursor:
+        cursor.execute(
+            "select i.input_version, i.source_school_name, c.school_id from school_key_legacy_versions v "
+            "join screening_inputs i using (input_version) "
+            "join school_crosswalk c on c.school_name_norm = i.source_school_name_norm"
+        )
+        return {legacy_school_key(version, name): school_id for version, name, school_id in cursor.fetchall()}
 
 
 class UnresolvedSchoolIds(ApiError):
@@ -77,7 +90,6 @@ def resolve_school_ids(connection: psycopg.Connection, input_version: str) -> di
 @dataclass(frozen=True)
 class SchoolIdentity:
     school_key: str
-    legacy_key: str
     school_id: uuid.UUID | None
     source_school_name: str
     province: str | None
@@ -157,7 +169,6 @@ def read_identities(connection: psycopg.Connection, input_version: str) -> dict[
         return {
             row["source_school_name"]: SchoolIdentity(
                 ids[row["source_school_name"]],
-                legacy_school_key(input_version, row["source_school_name"]),
                 **row,
             )
             for row in cursor.fetchall()

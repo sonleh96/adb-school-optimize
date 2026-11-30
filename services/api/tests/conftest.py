@@ -134,6 +134,12 @@ def connection_before_per_rule_persistence(migrated_template):
     yield from _connection_before("007_screening_persistence_per_rule.sql", "pre7")
 
 
+@pytest.fixture
+def connection_before_crosswalk(migrated_template):
+    """A fresh database with the migrations before 010 applied; the test applies 010 itself."""
+    yield from _connection_before("010_school_crosswalk.sql", "pre10")
+
+
 # ---------------------------------------------------------------------------------------------
 # The real application on a real, migrated database, for the screening API tests.
 # The app opens its own connection pool from DATABASE_URL, exactly as it does when deployed.

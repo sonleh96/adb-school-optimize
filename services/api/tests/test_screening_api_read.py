@@ -762,9 +762,9 @@ def test_no_route_that_carries_the_links_is_cached_as_immutable(api, loaded):  #
         assert revalidated.status_code == 304 and "immutable" not in revalidated.headers["cache-control"], (
             name
         )
-    # The bulk inputs hold nothing from `schools`, so they stay immutable.
+    # The bulk inputs carry the crosswalk's IDs and the keys from before them, which a later release drops.
     inputs = api.get(f"{base}/inputs", params={"input_version": loaded.input_version})
-    assert inputs.headers["cache-control"] == "private, max-age=31536000, immutable"
+    assert inputs.headers["cache-control"] == "private, max-age=300, stale-while-revalidate=600"
 
 
 def test_the_route_by_link_is_never_cached_as_immutable_because_the_links_change(api, loaded):  # API38

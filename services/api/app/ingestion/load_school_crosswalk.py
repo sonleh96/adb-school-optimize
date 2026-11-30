@@ -5,10 +5,11 @@
 The file is kept outside the repository (docs/school-crosswalk.md). The repository holds only its SHA-256, pinned
 here, and a file with any other hash is refused before a row is read.
 
-An ID is permanent: the load is refused when the file would give an existing ID another school (a different name
-under ``normalize_join_key``), give an existing school another ID, or leave out an ID that is loaded. Anything else
-about a school (the spelling of its name, its coordinates, its administrative code, its Mosaic match) is updated.
-Everything is written in one transaction, and loading the same file again changes nothing.
+An ID is permanent, and input versions find their schools by name, so the load is refused when the file gives an
+existing ID a name that differs under ``normalize_join_key`` (a respelling, not only a change of case or spacing),
+gives two IDs one name, or leaves out an ID that is loaded. These checks run in the database, with the same
+``normalize_join_key`` the reads use. Coordinates, the administrative code, the Mosaic match, and a name's case and
+spacing are updated. Everything is written in one transaction, and loading the same file again changes nothing.
 """
 
 from __future__ import annotations
@@ -49,11 +50,6 @@ class CrosswalkRow:
     latitude: float
     admin2_code: str | None
     mosaic_entity_id: str | None
-
-
-def normalize_join_key(value: str) -> str:
-    """``normalize_join_key`` of infra/sql/001_core_schema.sql, for checks made before the database sees a row."""
-    return re.sub(r"\s+", " ", value.lower().strip(" "))
 
 
 @dataclass
@@ -109,7 +105,6 @@ def parse_crosswalk(
         raise CrosswalkRefused(f"the header must be {','.join(COLUMNS)}, not {','.join(header or ())}")
     rows: list[CrosswalkRow] = []
     ids: dict[str, int] = {}
-    names: dict[str, str] = {}
     for line, cells in enumerate(reader, start=2):
         if len(cells) != len(COLUMNS):
             raise CrosswalkRefused(f"line {line}: {len(cells)} cells, not {len(COLUMNS)}")
@@ -122,10 +117,7 @@ def parse_crosswalk(
             raise CrosswalkRefused(f"line {line}: {school_id} is also on line {ids[school_id]}")
         if not name.strip():
             raise CrosswalkRefused(f"line {line}: {school_id} has no name")
-        key = normalize_join_key(name)
-        if key in names:
-            raise CrosswalkRefused(f"line {line}: {school_id} has the same name as {names[key]}")
-        ids[school_id], names[key] = line, school_id
+        ids[school_id] = line
         rows.append(
             CrosswalkRow(
                 school_id,
@@ -141,18 +133,41 @@ def parse_crosswalk(
     return digest, tuple(rows)
 
 
-def _check_permanence(loaded: dict[str, str], rows: Sequence[CrosswalkRow]) -> None:
-    """Refuse a file that drops an ID or gives one another school. ``loaded``: ID to name.
+def _check_permanence(cursor: psycopg.Cursor, rows: Sequence[CrosswalkRow]) -> None:
+    """Refuse a file that gives two IDs one name, drops an ID, or gives one another school's name.
 
-    With every loaded ID kept on its own name, and each name once in the file, no school can get a second ID.
+    The file's rows go to a temporary table first, so names are compared by the database's ``normalize_join_key``.
     """
-    by_id = {row.school_id: normalize_join_key(row.school_name) for row in rows}
-    missing = sorted(loaded.keys() - by_id.keys())
+    cursor.execute(
+        "create temporary table crosswalk_incoming (school_id text primary key, school_name text not null) "
+        "on commit drop"
+    )
+    with cursor.copy("copy crosswalk_incoming (school_id, school_name) from stdin") as copy:
+        for row in rows:
+            copy.write_row((row.school_id, row.school_name))
+    cursor.execute(
+        "select min(school_id), max(school_id) from crosswalk_incoming "
+        "group by normalize_join_key(school_name) having count(*) > 1 order by 1 limit 1"
+    )
+    shared = cursor.fetchone()
+    if shared:
+        raise CrosswalkRefused(f"{shared[1]} has the same name as {shared[0]}")
+    cursor.execute(
+        "select count(*), min(school_id) from school_crosswalk c "
+        "where not exists (select from crosswalk_incoming i where i.school_id = c.school_id)"
+    )
+    missing, first = cursor.fetchone()
     if missing:
-        raise CrosswalkRefused(f"{len(missing)} loaded IDs are not in the file, starting with {missing[0]}")
-    for school_id, name in sorted(loaded.items()):
-        if by_id[school_id] != normalize_join_key(name):
-            raise CrosswalkRefused(f"the file gives {school_id} another school's name")
+        raise CrosswalkRefused(f"{missing} loaded IDs are not in the file, starting with {first}")
+    cursor.execute(
+        "select min(c.school_id) from school_crosswalk c join crosswalk_incoming i using (school_id) "
+        "where c.school_name_norm is distinct from normalize_join_key(i.school_name)"
+    )
+    (renamed,) = cursor.fetchone()
+    if renamed:
+        raise CrosswalkRefused(
+            f"the file gives {renamed} another school's name; a name may change only in case and spacing"
+        )
 
 
 def load_school_crosswalk(
@@ -168,7 +183,7 @@ def load_school_crosswalk(
             "select school_id, school_name, longitude, latitude, admin2_code, mosaic_entity_id from school_crosswalk"
         )
         current = {row[0]: CrosswalkRow(*row) for row in cursor.fetchall()}
-        _check_permanence({school_id: row.school_name for school_id, row in current.items()}, rows)
+        _check_permanence(cursor, rows)
         for row in rows:
             before = current.get(row.school_id)
             if before == row:
