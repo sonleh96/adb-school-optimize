@@ -31,6 +31,7 @@ import {
   useScreeningRules,
 } from "@/lib/screening/hooks";
 import { PRIMARY_RULE, RULE_PAIR, SENSITIVITY_RULE, inRulePair } from "@/lib/screening/rule-pair";
+import { legacyKeysOf } from "@/lib/screening/school-ids";
 import type { Placement, ResultsResponse, RuleId } from "@/lib/screening/types";
 import { shownRule } from "@/lib/screening/workspace/state";
 
@@ -158,6 +159,11 @@ export function useScreeningData(): ScreeningData {
   useEffect(() => {
     if (schoolKeys) store.setKnown({ schoolKeys });
   }, [store, schoolKeys]);
+  // An old school key in the address or a saved view is read as the school's ID once the inputs say whose it is.
+  const legacyKeys = useMemo(() => (inputs.data ? legacyKeysOf(inputs.data) : null), [inputs.data]);
+  useEffect(() => {
+    if (legacyKeys) store.setKnown({ legacyKeys });
+  }, [store, legacyKeys]);
 
   const pairCompare = pair ? (isMainPair ? mainCompare.data : otherCompare.data) : mainCompare.data;
   const ruleNames = state.analyst ? "lettered" : "plain";

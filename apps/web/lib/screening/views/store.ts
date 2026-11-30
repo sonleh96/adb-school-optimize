@@ -6,7 +6,17 @@
  * earlier, so neither tab's save overwrites the other's, and a view is removed by what it is, not by where it sat.
  * A write in another tab reaches this one through the browser's `storage` event, so its rail shows the change.
  */
-import { type Entry, VIEWS_KEY, parseEntries, serialise, withRemoved, withSaved } from "./views";
+import type { SchoolKey } from "../types";
+
+import {
+  type Entry,
+  VIEWS_KEY,
+  parseEntries,
+  serialise,
+  withRemoved,
+  withSaved,
+  withSchoolIdsKept,
+} from "./views";
 
 type Storage = Pick<globalThis.Storage, "getItem" | "setItem" | "removeItem">;
 /** Where the browser announces another tab's writes: the window. */
@@ -23,6 +33,8 @@ export interface ViewsStore {
   remove(entry: Entry): void;
   /** Back to the seeds alone. */
   reset(): void;
+  /** Writes each view's school key from before permanent IDs as its ID. Writes nothing when no view holds one. */
+  keepSchoolIds(legacyKeys: ReadonlyMap<string, SchoolKey>): void;
 }
 
 export function createViewsStore(storage: Storage | null, events: StorageEvents | null = null): ViewsStore {
@@ -77,6 +89,11 @@ export function createViewsStore(storage: Storage | null, events: StorageEvents 
     save: (name, q) => commit((current) => withSaved(current, name, q)),
     remove: (entry) => commit((current) => withRemoved(current, entry)),
     reset: () => commit(() => null),
+    keepSchoolIds(legacyKeys) {
+      const current = read();
+      if (withSchoolIdsKept(current, legacyKeys) === current) return;
+      commit((latest) => withSchoolIdsKept(latest, legacyKeys));
+    },
   };
 }
 

@@ -10,7 +10,8 @@ import { useEffect, useMemo, useSyncExternalStore } from "react";
 import type { BoundCopy, CopySchool } from "@/lib/screening/copy";
 import { SENSITIVITY_RULE } from "@/lib/screening/rule-pair";
 import { rolesOf } from "@/lib/screening/guide/roles";
-import { useScreeningRules } from "@/lib/screening/hooks";
+import { useScreeningInputs, useScreeningRules } from "@/lib/screening/hooks";
+import { legacyKeysOf } from "@/lib/screening/school-ids";
 import { seedsOf } from "@/lib/screening/views/seeds";
 import { type ViewsStore, viewsStore } from "@/lib/screening/views/store";
 import { type SavedView, resolve } from "@/lib/screening/views/views";
@@ -42,6 +43,13 @@ export function useSavedViews(copy: BoundCopy, schools: readonly CopySchool[] | 
     () => (roles && rules ? resolve(entries, seedsOf(roles, urgencyRule)) : null),
     [roles, rules, entries, urgencyRule]
   );
+  // A view saved before permanent IDs keeps the school's old key; once the inputs say whose it is, the ID is kept
+  // instead, so the view still opens its school after the old keys stop being served. The page already reads these
+  // inputs, so this asks the API for nothing more.
+  const inputs = useScreeningInputs(true).data;
+  useEffect(() => {
+    if (inputs) store.keepSchoolIds(legacyKeysOf(inputs));
+  }, [store, inputs]);
   useEffect(() => {
     if (!TEST_HOOKS) return;
     window.__screeningViews = {

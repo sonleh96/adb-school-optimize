@@ -9,7 +9,6 @@ from urllib.parse import quote
 import pytest
 from app import screening_store as store
 from app.ingestion.load_screening_inputs import read_persistence_source
-from app.screening_queries import school_key
 from school_scoring.screening import (
     RULES,
     Cohort,
@@ -18,12 +17,11 @@ from school_scoring.screening import (
     rank_bounds_scope,
     screen_all,
 )
-from screening_api_helpers import api_records, load_synthetic
+from screening_api_helpers import api_records, load_synthetic, load_with_ids, served_before_ids
 from screening_db_factories import (
     AWKWARD_NAMES as AWK,
 )
 from screening_db_factories import awkward_number_records, record, write_persistence_files
-from screening_db_helpers import load
 
 API = "/api/v1/screening"
 CIRCULATED = "additive_u"
@@ -31,8 +29,8 @@ REVISED = "additive_no_u"
 # The two rules that can have persistence numbers, and every other rule, which never carries them.
 PERSISTENCE_RULES = [CIRCULATED, REVISED]
 OTHER_RULES = [r for r in RULES if r not in PERSISTENCE_RULES]
-IMMUTABLE = "private, max-age=31536000, immutable"
 DEFAULT = "private, max-age=60, stale-while-revalidate=120"
+PINNED = "private, max-age=300, stale-while-revalidate=600"
 
 # Spelled the way a person would; the stored names keep their own spelling. 0.8 is exactly the threshold.
 EXPERIMENT_ROWS = {
@@ -95,11 +93,11 @@ def test_the_bulk_inputs_equal_the_per_school_detail_for_every_school(api, loade
     assert len(bulk["schools"]) == len(loaded.records)
     for school, stored in zip(bulk["schools"], loaded.records, strict=True):  # in the order supplied
         assert school["source_school_name"] == stored.school_name
-        assert school["school_key"] == school_key(loaded.input_version, stored.school_name)
+        assert school["school_key"] == loaded.keys[stored.school_name]
         detail = fetch(api, f"{API}/schools/by-key/{quote(school['school_key'], safe='')}")
         assert school["inputs"] == detail["inputs"], stored.school_name
         assert school["inputs"] == {f.name: getattr(stored, f.name) for f in fields(stored)}
-        assert set(school) == {"school_key", "source_school_name", "inputs"}
+        assert set(school) == {"school_key", "legacy_keys", "source_school_name", "inputs"}
 
 
 def test_the_bulk_inputs_name_the_version_and_its_hash_like_every_other_screening_route(api, loaded):  # API31
@@ -113,7 +111,7 @@ def test_the_bulk_inputs_name_the_version_and_its_hash_like_every_other_screenin
 
 def test_the_bulk_inputs_keep_every_value_exactly(api, connection):  # API12
     records = awkward_number_records()
-    load(connection, records)
+    load_with_ids(connection, records)
     by_name = {r.school_name: r for r in records}
 
     bulk = api.get(f"{API}/inputs")
@@ -138,10 +136,11 @@ def test_the_default_is_the_marked_version_and_a_named_version_gives_its_own_sch
     api, connection
 ):  # API14, API31
     first = load_synthetic(connection, version="paper-v1")
+    served_before_ids(connection, "paper-v1")
     changed = tuple(
         replace(r, aqi_p95_selected=55.0) if r.school_name == AWK[0] else r for r in first.records
     )
-    load(connection, changed, "paper-v2")
+    load_with_ids(connection, changed, "paper-v2")
     store.set_default_input_version(connection, "paper-v2")
 
     default = fetch(api, f"{API}/inputs")
@@ -151,8 +150,11 @@ def test_the_default_is_the_marked_version_and_a_named_version_gives_its_own_sch
     assert default["input_sha256"] != old["input_sha256"]
     assert default["schools"][0]["inputs"]["aqi_p95_selected"] == 55.0
     assert old["schools"][0]["inputs"]["aqi_p95_selected"] == first.records[0].aqi_p95_selected
-    # A school's key differs between versions, because the key names its version.
-    assert default["schools"][0]["school_key"] != old["schools"][0]["school_key"]
+    # A school's key is its permanent ID in every version, and the key it had before IDs, which names the version
+    # served then, is listed whichever version is asked for, so an old link resolves after the default moves on.
+    assert default["schools"][0]["school_key"] == old["schools"][0]["school_key"]
+    assert default["schools"][0]["legacy_keys"] == old["schools"][0]["legacy_keys"]
+    assert len(default["schools"][0]["legacy_keys"]) == 1
 
 
 def test_an_unknown_version_is_a_404_in_the_error_envelope_and_nothing_loaded_is_too(
@@ -169,19 +171,20 @@ def test_an_unknown_version_is_a_404_in_the_error_envelope_and_nothing_loaded_is
     assert "etag" not in unknown.headers and "cache-control" not in unknown.headers
 
 
-def test_a_request_that_names_the_version_is_immutable_and_the_default_is_not(api, loaded):  # API10, API31
+def test_the_inputs_are_never_cached_as_immutable_even_when_the_version_is_named(api, loaded):  # API10, API31
+    # The body carries the crosswalk's IDs and the keys from before them, which a later release drops.
     default = api.get(f"{API}/inputs")
     named = api.get(f"{API}/inputs", params={"input_version": loaded.input_version})
 
     assert default.headers["cache-control"] == DEFAULT
-    assert named.headers["cache-control"] == IMMUTABLE
+    assert named.headers["cache-control"] == PINNED
     assert named.headers["etag"] == default.headers["etag"] and named.content == default.content
     again = api.get(
         f"{API}/inputs",
         params={"input_version": loaded.input_version},
         headers={"If-None-Match": named.headers["etag"]},
     )
-    assert again.status_code == 304 and again.headers["cache-control"] == IMMUTABLE
+    assert again.status_code == 304 and again.headers["cache-control"] == PINNED
 
 
 def test_the_validator_changes_with_the_input_version(api, connection):  # API10
@@ -189,7 +192,7 @@ def test_the_validator_changes_with_the_input_version(api, connection):  # API10
     changed = tuple(
         replace(r, aqi_p95_selected=55.0) if r.school_name == AWK[0] else r for r in first.records
     )
-    load(connection, changed, "paper-v2")
+    load_with_ids(connection, changed, "paper-v2")
 
     tags = {
         v: api.get(f"{API}/inputs", params={"input_version": v}).headers["etag"]
@@ -240,7 +243,7 @@ def test_a_range_school_has_two_different_scopes_and_the_codes_say_which_is_whic
 
 
 def test_the_school_detail_carries_the_codes_for_every_rule(api, loaded):  # API32
-    key = quote(school_key(loaded.input_version, AWK[7]), safe="")
+    key = quote(loaded.keys[AWK[7]], safe="")
     detail = fetch(api, f"{API}/schools/by-key/{key}")
 
     assert len(detail["rules"]) == len(RULES)
@@ -279,7 +282,7 @@ def label_of(code: str, label: str) -> bool:
 
 
 def test_every_route_that_serves_a_scope_label_serves_its_code_and_the_two_agree(api, loaded):  # API32
-    key = quote(school_key(loaded.input_version, AWK[7]), safe="")
+    key = quote(loaded.keys[AWK[7]], safe="")
     bodies = {
         **{f"results/{r}": fetch(api, f"{API}/results", rule=r) for r in RULES},
         "results/upper": fetch(api, f"{API}/results", rule=CIRCULATED, placement="upper"),
@@ -411,8 +414,8 @@ def test_no_other_rule_carries_the_flag_or_the_provenance_at_all(api, loaded):  
 
 
 def test_the_school_detail_flags_the_entry_of_each_rule_with_that_rules_own_numbers(api, loaded):  # API34
-    detail = fetch(api, f"{API}/schools/by-key/{quote(school_key(loaded.input_version, AWK[8]), safe='')}")
-    absent = fetch(api, f"{API}/schools/by-key/{quote(school_key(loaded.input_version, AWK[0]), safe='')}")
+    detail = fetch(api, f"{API}/schools/by-key/{quote(loaded.keys[AWK[8]], safe='')}")
+    absent = fetch(api, f"{API}/schools/by-key/{quote(loaded.keys[AWK[0]], safe='')}")
 
     flagged = {e["rule"]["rule_id"]: e for e in detail["rules"] if "persistent_candidate" in e}
     assert sorted(flagged) == sorted(PERSISTENCE_RULES)
@@ -551,7 +554,7 @@ def test_a_persistent_school_is_threshold_adjacent_under_the_revised_rule_inside
 def test_the_detail_carries_the_margin_fields_on_the_entries_of_the_two_rules_only(
     api, loaded_with_margins
 ):  # API36, API34
-    key = quote(school_key(loaded_with_margins.input_version, AWK[2]), safe="")
+    key = quote(loaded_with_margins.keys[AWK[2]], safe="")
     detail = fetch(api, f"{API}/schools/by-key/{key}")
 
     entries = {e["rule"]["rule_id"]: e for e in detail["rules"]}
@@ -619,7 +622,7 @@ def test_each_entry_serves_the_stored_frequencies_in_the_sets_setting_order(
     for frequencies in served.values():
         assert [f["setting_id"] for f in frequencies] == order
     for name, frequencies in stored.items():
-        by_key = fetch(api, f"{API}/schools/by-key/{quote(school_key(loaded.input_version, name), safe='')}")
+        by_key = fetch(api, f"{API}/schools/by-key/{quote(loaded.keys[name], safe='')}")
         by_link = fetch(api, f"{API}/schools/{loaded.school_ids[name]}")["schools"]
         for detail in (by_key, *by_link):
             entry = next(e for e in detail["rules"] if e["rule"]["rule_id"] == rule_id)
@@ -642,7 +645,7 @@ def test_only_the_two_rules_carry_the_frequencies_and_a_school_outside_the_exper
         else:
             assert all("top20_frequencies" not in r for r in rows.values()), rule_id
     for name in (outside, AWK[7]):
-        detail = fetch(api, f"{API}/schools/by-key/{quote(school_key(loaded.input_version, name), safe='')}")
+        detail = fetch(api, f"{API}/schools/by-key/{quote(loaded.keys[name], safe='')}")
         carrying = {e["rule"]["rule_id"] for e in detail["rules"] if "top20_frequencies" in e}
         assert sorted(carrying) == sorted(PERSISTENCE_RULES), name
         assert "top20_frequencies" not in json.dumps(detail["inputs"]) + json.dumps(detail["school"])
@@ -718,7 +721,7 @@ def test_a_version_with_one_set_serves_only_that_rules_provenance(api, connectio
 
 def test_another_versions_numbers_are_not_lent_to_a_version_without_them(api, connection, tmp_path):  # API33
     load_synthetic(connection, version="with", persistence=both_sets(tmp_path / "reference"))
-    load(connection, api_records(), "without")
+    load_with_ids(connection, api_records(), "without")
     store.set_default_input_version(connection, "without")
 
     for rule_id in PERSISTENCE_RULES:
