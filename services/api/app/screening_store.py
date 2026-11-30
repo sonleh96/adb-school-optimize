@@ -157,6 +157,44 @@ def get_input_version(connection: psycopg.Connection, input_version: str) -> Inp
     return InputVersion(**rows[0]) if rows else None
 
 
+# The advisory lock that orders every change of the default: a switch, and a first load into an empty database.
+DEFAULT_LOCK_KEY = "screening-default-input-version"
+
+
+class UnknownInputVersion(LookupError):
+    """No input version has this id. Nothing was changed."""
+
+
+def get_default_input_version(connection: psycopg.Connection) -> str | None:
+    """The version marked as default by ``infra/sql/009_default_input_version.sql`` or the last switch, if any."""
+    rows = _select(connection, sql.SQL("select input_version from screening_input_versions where is_default"))
+    return rows[0]["input_version"] if rows else None
+
+
+def set_default_input_version(connection: psycopg.Connection, input_version: str) -> tuple[str | None, str]:
+    """Make ``input_version`` the default in one transaction and return the old and the new default.
+
+    An unknown id raises ``UnknownInputVersion`` and leaves the default where it was.
+    Two switches at once queue on a lock, so exactly one version ends as the default: the one asked for last.
+    """
+    with connection.transaction():
+        connection.execute("select pg_advisory_xact_lock(hashtextextended(%s, 0))", (DEFAULT_LOCK_KEY,))
+        if get_input_version(connection, input_version) is None:
+            raise UnknownInputVersion(input_version)
+        old = get_default_input_version(connection)
+        # Two statements, because the unique index is checked row by row: setting the new row before clearing
+        # the old one would briefly hold two defaults and fail.
+        connection.execute(
+            "update screening_input_versions set is_default = false where is_default and input_version <> %s",
+            (input_version,),
+        )
+        connection.execute(
+            "update screening_input_versions set is_default = true where input_version = %s and not is_default",
+            (input_version,),
+        )
+    return old, input_version
+
+
 def read_inputs(connection: psycopg.Connection, input_version: str) -> tuple[SchoolRecord, ...]:
     """The stored records of a version, in the order they were supplied."""
     query = sql.SQL(

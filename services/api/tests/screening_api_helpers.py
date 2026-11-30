@@ -86,7 +86,10 @@ def load_synthetic(
     version: str = VERSION,
     persistence: Sequence[PersistenceSource] = (),
 ) -> Loaded:
-    """Store schools, then load the records through the ingestion function. ``runs`` is the engine's own output."""
+    """Store schools, then load the records through the ingestion function. ``runs`` is the engine's own output.
+
+    The first version loaded into the test's empty database becomes the default; a later one does not.
+    """
     records = records or api_records()
     ids = add_schools(connection, records)
     load(connection, records, version, persistence)
