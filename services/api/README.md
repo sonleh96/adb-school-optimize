@@ -22,7 +22,8 @@ It reads the database and recomputes nothing: the runs are made by `packages/sch
 4. Install the API package dependencies: `pip install -e .`
 5. Run `python -m app.ingestion.load_core_data` to fill `schools`, whose ids and coordinates the screening API reads.
 6. Load a screening input version, as below.
-7. Start the API with `uvicorn app.main:app --reload`.
+7. Load the school crosswalk, kept outside the repository: `python -m app.ingestion.load_school_crosswalk <path>` ([docs/school-crosswalk.md](../../docs/school-crosswalk.md)).
+8. Start the API with `uvicorn app.main:app --reload`.
 
 ## Screening inputs and results
 
@@ -88,8 +89,8 @@ Unknown rule, input version or school gives 404 in the API's `{"error": {code, m
 | `GET /rules` | The seven rules: id, label, provenance, policy role, score kind, formula, weights as fractions and floats, whether urgency enters, the input versions that have a run, and the experiment behind the persistence numbers of each input version. The input versions carry the persistence provenance of each rule that has a set. |
 | `GET /input-versions` | Stored versions, newest first, with the default marked. |
 | `GET /results?rule=&input_version=&package_version=&placement=lower\|upper&province=&district=` | Every school in the paper's order with the run manifest. `rule` defaults to the revised paper's main rule, `additive_no_u`; the circulated `additive_u` is asked for by name. |
-| `GET /inputs?input_version=` | The stored inputs of every school of a version, in the order supplied: `school_key`, `source_school_name` and `inputs` in the shape of the school detail's `inputs`. For a client that shows a list and needs raw readings without one request per school. |
-| `GET /schools/by-key/{school_key}?input_version=` | One school under all seven rules, with its stored raw inputs. Every school has a `school_key`, linked to `schools` or not. |
+| `GET /inputs?input_version=` | The stored inputs of every school of a version, in the order supplied: `school_key`, `legacy_key` (the key before permanent IDs, for one release cycle), `source_school_name` and `inputs` in the shape of the school detail's `inputs`. For a client that shows a list and needs raw readings without one request per school. |
+| `GET /schools/by-key/{school_key}?input_version=` | One school under all seven rules, with its stored raw inputs. Every school has a `school_key`, linked to `schools` or not. The route also accepts a `legacy_key`. |
 | `GET /schools/{school_id}?input_version=` | Every school of the version linked to that `schools` row (normally one), each as above. |
 | `GET /compare?a=&b=&input_version=` | Common-cohort ranks under both rules (each with its scope and scope code), the pairwise metrics, top-20 entrants and exits, the schools left out with the reason, and the bounds of interval schools. |
 | `GET /exports/top.csv`, `top.xlsx` | The shortlist: `rule`, `k`, `include_ranges`, `province`, `district`, `input_version`. |
@@ -97,7 +98,7 @@ Unknown rule, input version or school gives 404 in the API's `{"error": {code, m
 
 Reading the list:
 
-- `school_key` is derived from the input version and the exact source name. It is the same on every request for a version and differs between versions.
+- `school_key` is the school's permanent ID from the school crosswalk (`PNG-SEC-` and four digits), the same in every input version ([docs/school-crosswalk.md](../../docs/school-crosswalk.md)). A version where a school matches no ID, or two schools match one, is answered with 409 `school_ids_unresolved`.
 - Complete schools come by point rank. Interval schools (a missing environmental input) sit at their lower-score position, or at their upper-score position with `placement=upper`, and each row says which. Queued schools come last, by province, district and name.
 - A rank is always paired with the scope label and count of its cohort. A point rank counts complete schools; a rank bound counts eligible schools. They are different scopes.
 - Every rank, the manifest and every scope in a comparison also carry a code beside the label: `complete_under_rule` for a point rank, `eligible` for rank bounds, `common_complete_cohort` for a compared rank. Branch on the code; the label is for reading, and its count comes from the same response.
@@ -115,7 +116,7 @@ Exports:
 - To rebuild the list, keep `row_kind=point`, sort by the record's `sort_columns` descending, then `source_school_name` ascending in code point order. The result is the order of `rank_point`.
 - Text parameters (`rule`, `input_version`, `package_version`, `province`, `district`, ids) are rejected with 422 when they contain a control character (Unicode category Cc), a format character (Cf: the bidirectional overrides, embeddings and isolates, zero-width marks, the byte order mark) or the line and paragraph separators U+2028 and U+2029. Accents, other scripts and the no-break space pass. Characters that XML cannot hold in stored text are written to the XLSX as Excel's escape, for example `_x0007_`; the CSV keeps them.
 - A rule that does not read urgency has no `U` key in the JSON and no `U` column in an export. Floats are written in full precision and unknown values are empty cells. Exports are sent with `Cache-Control: private, no-store` and `X-RISE-PNG-Decision-Use: research-prototype-only`.
-- In the CSV every text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return, ignoring any leading whitespace (spaces, line breaks, the no-break space), has an apostrophe in front, so that a spreadsheet application does not read it as a formula. That covers `source_school_name`, `display_name`, `province`, `district` and `locality`. Numbers are not touched, so a negative latitude stays a number. The method record says so (`csv_text_guard`). Join on `school_key`, which is derived from the exact name; a name that already starts with an apostrophe before one of those characters is ambiguous.
+- In the CSV every text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return, ignoring any leading whitespace (spaces, line breaks, the no-break space), has an apostrophe in front, so that a spreadsheet application does not read it as a formula. That covers `source_school_name`, `display_name`, `province`, `district` and `locality`. Numbers are not touched, so a negative latitude stays a number. The method record says so (`csv_text_guard`). Join on `school_key`, the school's permanent ID; a name that already starts with an apostrophe before one of those characters is ambiguous.
 - The XLSX stores every text cell as text and is not changed: its `source_school_name` is the exact name, and `display_name` follows it with the apostrophe when the name starts with one of those characters. Show `display_name` to people.
 
 Stored manifests and results are read with models that ignore fields they do not know, so an engine that stores more does not break reading. Response models are strict.

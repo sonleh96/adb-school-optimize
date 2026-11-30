@@ -87,10 +87,11 @@ from ..screening_queries import (
     SchoolRow,
     VersionEntry,
     current_runs,
+    legacy_school_key,
     list_versions,
     read_identities,
     read_school_rows,
-    school_key,
+    resolve_school_ids,
 )
 
 # Characters that have no place in an id or a filter, because they break a spreadsheet or hide what a value says:
@@ -213,7 +214,9 @@ def _filters(province: str | None, district: str | None) -> Filters:
 
 
 def _identity_out(identity: SchoolIdentity) -> SchoolIdentityOut:
-    return SchoolIdentityOut(**asdict(identity))
+    fields_out = asdict(identity)
+    del fields_out["legacy_key"]
+    return SchoolIdentityOut(**fields_out)
 
 
 def _run_out(run: store.StoredRun) -> RunOut:
@@ -478,12 +481,14 @@ def get_inputs(request: Request, input_version: Text | None = None):
         version = _version(connection, input_version)
         name = version.version.input_version
         records = store.read_inputs(connection, name)
+        ids = resolve_school_ids(connection, name)
     body = InputsResponse(
         input_version=name,
         input_sha256=version.version.input_sha256,
         schools=[
             InputSchoolOut(
-                school_key=school_key(name, r.school_name),
+                school_key=ids[r.school_name],
+                legacy_key=legacy_school_key(name, r.school_name),
                 source_school_name=r.school_name,
                 inputs={f.name: getattr(r, f.name) for f in fields(r)},
             )
@@ -603,11 +608,17 @@ def get_school_by_key(
     input_version: Text | None = None,
     package_version: Text | None = None,
 ):
-    """A school by the key that every row carries. It works for schools that are not linked to ``schools``."""
+    """A school by the key that every row carries, or by the key it had before permanent IDs (``legacy_key``).
+
+    It works for schools that are not linked to ``schools``."""
     with get_db() as connection:
         version = _version(connection, input_version)
         name = version.version.input_version
-        found = [i for i in read_identities(connection, name).values() if i.school_key == school_key]
+        found = [
+            i
+            for i in read_identities(connection, name).values()
+            if school_key in (i.school_key, i.legacy_key)
+        ]
         if not found:
             raise _school_not_found(name, school_key=school_key)
         (detail,) = _school_details(connection, name, found, package_version)

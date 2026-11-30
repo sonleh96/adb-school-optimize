@@ -10,12 +10,10 @@ from urllib.parse import quote
 
 import pytest
 from app import screening_store as store
-from app.screening_queries import school_key
 from school_scoring.screening import PACKAGE_VERSION, RULES, pairwise_metrics
-from screening_api_helpers import api_records, load_synthetic, parse_csv_export
+from screening_api_helpers import api_records, load_synthetic, load_with_ids, parse_csv_export
 from screening_db_factories import AWKWARD_NAMES as AWK
 from screening_db_factories import record
-from screening_db_helpers import load
 
 RULE_IDS = list(RULES)
 URGENCY_OMITTED = [r for r in RULES if not RULES[r].uses_urgency]
@@ -115,7 +113,7 @@ def test_the_default_input_version_is_the_latest_and_is_marked(api, connection):
     changed = tuple(
         replace(r, aqi_p95_selected=55.0) if r.school_name == AWK[0] else r for r in first.records
     )
-    load(connection, changed, "paper-v2")
+    load_with_ids(connection, changed, "paper-v2")
 
     listing = fetch(api, "/api/v1/screening/input-versions")
     assert listing["default_input_version"] == "paper-v2"
@@ -748,7 +746,7 @@ def test_the_current_run_is_the_highest_package_version_and_any_run_can_be_pinne
 
 def test_no_route_that_carries_the_links_is_cached_as_immutable(api, loaded):  # API38
     both = {"input_version": loaded.input_version, "package_version": PACKAGE_VERSION}
-    key = quote(school_key(loaded.input_version, AWK[7]), safe="")
+    key = quote(loaded.keys[AWK[7]], safe="")
     base = "/api/v1/screening"
     routes = {
         "results": (f"{base}/results", {**both, "rule": "additive_u"}),
@@ -793,11 +791,11 @@ def test_the_route_by_link_is_never_cached_as_immutable_because_the_links_change
 
 def test_every_school_has_a_key_and_a_detail_route_even_when_it_is_not_linked(api, connection):  # API21
     records = api_records()
-    load(connection, records)  # no rows in `schools`: nothing is linked
+    load_with_ids(connection, records)  # no rows in `schools`: nothing is linked
 
     rows = fetch(api, "/api/v1/screening/results")["rows"]
     keys = [r["school"]["school_key"] for r in rows]
-    assert len(set(keys)) == len(rows) == 15 and all(re.fullmatch(r"[0-9a-f]{32}", k) for k in keys)
+    assert len(set(keys)) == len(rows) == 15 and all(re.fullmatch(r"PNG-SEC-[0-9]{4}", k) for k in keys)
     assert {r["school"]["school_id"] for r in rows} == {None}
 
     by_name = {r["school"]["source_school_name"]: r["school"]["school_key"] for r in rows}
@@ -818,9 +816,9 @@ def test_every_school_has_a_key_and_a_detail_route_even_when_it_is_not_linked(ap
     assert queued["rules"][0]["result"]["cohort"] == "verification_queue"
 
 
-def test_the_school_key_is_stable_per_version_and_differs_between_versions(api, connection):  # API21
+def test_the_school_key_is_the_permanent_id_in_every_version(api, connection):  # API21
     first = load_synthetic(connection, version="paper-v1")
-    load(
+    load_with_ids(
         connection, tuple(reversed(first.records)), "paper-v2"
     )  # same schools in another order: another input hash
 
@@ -830,12 +828,11 @@ def test_the_school_key_is_stable_per_version_and_differs_between_versions(api, 
 
     v1, v2 = keys("paper-v1"), keys("paper-v2")
     assert keys("paper-v1") == v1  # stable across requests
-    assert v1.keys() == v2.keys() and all(v1[n] != v2[n] for n in v1)
-    # A key belongs to its version.
-    ok = api.get(f"/api/v1/screening/schools/by-key/{v1[AWK[7]]}", params={"input_version": "paper-v1"})
-    wrong = api.get(f"/api/v1/screening/schools/by-key/{v1[AWK[7]]}", params={"input_version": "paper-v2"})
-    assert ok.status_code == 200 and wrong.status_code == 404
-    assert wrong.json()["error"]["code"] == "school_not_found"
+    # Another version, or another record order, keys every school by the same ID.
+    assert v1 == v2 == first.keys
+    for version in ("paper-v1", "paper-v2"):
+        detail = fetch(api, f"/api/v1/screening/schools/by-key/{v1[AWK[7]]}", input_version=version)
+        assert detail["school"]["source_school_name"] == AWK[7]
     assert api.get("/api/v1/screening/schools/by-key/0123").status_code == 404
 
 

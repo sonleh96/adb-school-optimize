@@ -3,6 +3,7 @@
 Nothing here recomputes a score.
 A school's identity is the source name, byte for byte, with the province, district and locality of the input version,
 and the coordinates of the matching row of ``schools`` when the ingestion linked one.
+Its key is its permanent ID from ``school_crosswalk``, the same in every input version.
 """
 
 from __future__ import annotations
@@ -14,9 +15,10 @@ from dataclasses import dataclass
 from typing import Any
 
 import psycopg
-from psycopg.rows import dict_row
+from psycopg.rows import dict_row, tuple_row
 
 from . import screening_store as store
+from .errors import ApiError
 
 
 @dataclass(frozen=True)
@@ -25,18 +27,57 @@ class VersionEntry:
     rules_available: tuple[str, ...]
 
 
-def school_key(input_version: str, source_school_name: str) -> str:
-    """A key every school has, linked to ``schools`` or not: it is derived from the input version and the exact name.
+def legacy_school_key(input_version: str, source_school_name: str) -> str:
+    """The key a school had before permanent IDs: derived from the input version and the exact name.
 
-    It is stable across runs and record order, differs between input versions, and is safe in a URL.
+    Links and saved views made before then carry it, so ``/inputs`` still states it beside each school's ID.
     """
     digest = hashlib.sha256(f"{input_version}\x00{source_school_name}".encode()).hexdigest()
     return digest[:32]
 
 
+class UnresolvedSchoolIds(ApiError):
+    """An input version some of whose schools have no permanent ID, or share one. Serving it would key a school
+    by a guess, so none of it is served."""
+
+    def __init__(self, input_version: str, unmatched: int, shared: int) -> None:
+        super().__init__(
+            f"Input version {input_version!r} has {unmatched} schools with no permanent ID and {shared} that share "
+            "one. Load the school crosswalk that covers it.",
+            status_code=409,
+            code="school_ids_unresolved",
+            details={"input_version": input_version, "unmatched": unmatched, "shared": shared},
+        )
+        self.unmatched = unmatched
+        self.shared = shared
+
+
+def resolve_school_ids(connection: psycopg.Connection, input_version: str) -> dict[str, str]:
+    """Each school name of a version, as stored, to its permanent ID, matched through ``normalize_join_key``.
+
+    The crosswalk holds each normalized name once, so a name matches one ID or none. A version where a name matches
+    none, or two names match one ID, is refused whole with ``UnresolvedSchoolIds``.
+    """
+    with connection.cursor(row_factory=tuple_row) as cursor:
+        cursor.execute(
+            "select i.source_school_name, c.school_id from screening_inputs i "
+            "left join school_crosswalk c on c.school_name_norm = i.source_school_name_norm "
+            "where i.input_version = %s",
+            (input_version,),
+        )
+        found = dict(cursor.fetchall())
+    ids = [school_id for school_id in found.values() if school_id is not None]
+    unmatched = len(found) - len(ids)
+    shared = len(ids) - len(set(ids))
+    if unmatched or shared:
+        raise UnresolvedSchoolIds(input_version, unmatched, shared)
+    return found
+
+
 @dataclass(frozen=True)
 class SchoolIdentity:
     school_key: str
+    legacy_key: str
     school_id: uuid.UUID | None
     source_school_name: str
     province: str | None
@@ -105,6 +146,7 @@ def current_runs(
 
 
 def read_identities(connection: psycopg.Connection, input_version: str) -> dict[str, SchoolIdentity]:
+    ids = resolve_school_ids(connection, input_version)
     with connection.cursor(row_factory=dict_row) as cursor:
         cursor.execute(
             "select i.source_school_name, i.school_id, i.province, i.district, i.locality, s.latitude, s.longitude "
@@ -114,7 +156,9 @@ def read_identities(connection: psycopg.Connection, input_version: str) -> dict[
         )
         return {
             row["source_school_name"]: SchoolIdentity(
-                school_key(input_version, row["source_school_name"]), **row
+                ids[row["source_school_name"]],
+                legacy_school_key(input_version, row["source_school_name"]),
+                **row,
             )
             for row in cursor.fetchall()
         }
