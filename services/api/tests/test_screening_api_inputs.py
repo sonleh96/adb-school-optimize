@@ -7,6 +7,7 @@ from dataclasses import fields, replace
 from urllib.parse import quote
 
 import pytest
+from app import screening_store as store
 from app.ingestion.load_screening_inputs import read_persistence_source
 from app.screening_queries import school_key
 from school_scoring.screening import (
@@ -133,7 +134,7 @@ def test_the_bulk_inputs_keep_every_value_exactly(api, connection):  # API12
     assert [s["source_school_name"] for s in schools if s["source_school_name"].endswith(" ")] == [AWK[1]]
 
 
-def test_the_default_is_the_latest_version_and_a_named_version_gives_its_own_schools(
+def test_the_default_is_the_marked_version_and_a_named_version_gives_its_own_schools(
     api, connection
 ):  # API14, API31
     first = load_synthetic(connection, version="paper-v1")
@@ -141,6 +142,7 @@ def test_the_default_is_the_latest_version_and_a_named_version_gives_its_own_sch
         replace(r, aqi_p95_selected=55.0) if r.school_name == AWK[0] else r for r in first.records
     )
     load(connection, changed, "paper-v2")
+    store.set_default_input_version(connection, "paper-v2")
 
     default = fetch(api, f"{API}/inputs")
     old = fetch(api, f"{API}/inputs", input_version="paper-v1")
@@ -716,7 +718,8 @@ def test_a_version_with_one_set_serves_only_that_rules_provenance(api, connectio
 
 def test_another_versions_numbers_are_not_lent_to_a_version_without_them(api, connection, tmp_path):  # API33
     load_synthetic(connection, version="with", persistence=both_sets(tmp_path / "reference"))
-    load(connection, api_records(), "without")  # loaded last, so it is the default
+    load(connection, api_records(), "without")
+    store.set_default_input_version(connection, "without")
 
     for rule_id in PERSISTENCE_RULES:
         default = fetch(api, f"{API}/results", rule=rule_id)
