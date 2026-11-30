@@ -110,13 +110,18 @@ def test_rules_list_the_registry_with_weights_as_fractions_and_floats(api, loade
     assert all(r["available_input_versions"] == [loaded.input_version] for r in rules.values())
 
 
-def test_the_default_input_version_is_the_latest_and_is_marked(api, connection):  # API14
+def test_the_default_input_version_is_the_marked_one_not_the_latest(api, connection):  # API14
     first = load_synthetic(connection, version="paper-v1")
     changed = tuple(
         replace(r, aqi_p95_selected=55.0) if r.school_name == AWK[0] else r for r in first.records
     )
     load(connection, changed, "paper-v2")
 
+    # Loading a newer version leaves the default where the operator put it.
+    assert fetch(api, "/api/v1/screening/input-versions")["default_input_version"] == "paper-v1"
+    assert fetch(api, "/api/v1/screening/results")["run"]["input_version"] == "paper-v1"
+
+    store.set_default_input_version(connection, "paper-v2")
     listing = fetch(api, "/api/v1/screening/input-versions")
     assert listing["default_input_version"] == "paper-v2"
     assert [(v["input_version"], v["is_default"]) for v in listing["input_versions"]] == [

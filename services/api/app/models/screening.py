@@ -166,7 +166,10 @@ class RulesResponse(Out):
 
 
 class InputVersionsResponse(Out):
-    default_input_version: str | None
+    default_input_version: str | None = Field(
+        description="The version an operator marked as the default, served when a request names none. "
+        "Null when nothing is loaded or no version is marked; loading a version never changes it."
+    )
     input_versions: list[InputVersionOut]
 
 
