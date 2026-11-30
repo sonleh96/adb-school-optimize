@@ -45,10 +45,9 @@ const byName = (n: string, view: copy.CopyRuleId = S) =>
 const bound = copy.bindCopy({ view: S, inputs, lists }).copy;
 
 const near = (points: string) =>
-  `In that test it stayed in the top 20 only just often enough to be flagged, within ${points} percentage points of the line, so another round of random changes to the shares could take the flag away.`;
+  `It only just cleared 8 in 10, by no more than ${points} runs in every 100, so another set of random runs could take it below.`;
 const NEAR_WITH = near("0.6");
-const NEAR_WITHOUT =
-  "In that test it stayed in the top 20 only just often enough to be flagged, so another round of random changes to the shares could take the flag away.";
+const NEAR_WITHOUT = "It only just cleared 8 in 10, so another set of random runs could take it below.";
 const FLAG = copy.STRINGS.persistentFlag;
 
 describe("the margin of the persistence test", () => {
@@ -240,12 +239,12 @@ describe("each rule's flag shows under its own rule only", () => {
         for (const s of [one, three]) expect(bound.persistenceNote(s, r), r).toEqual([]);
   });
 
-  it("words the fresh run and the circulated experiment differently, and relabels neither", () => {
-    expect(FLAG[S0]).toMatch(/fresh run for this rule, not a measure of what the urgency rating changes/);
+  it("words the main rule's test and the circulated experiment differently, and relabels neither", () => {
+    // The circulated experiment names itself and urgency among the inputs it changed; the main rule's names neither.
     expect(FLAG[S]).toMatch(/circulated/);
-    expect(FLAG[S]).toMatch(/not a result for the rule without urgency/);
-    expect(FLAG[S0]).not.toMatch(/circulated|proposed|redone/);
-    expect(FLAG[S]).not.toMatch(/fresh|proposed|redone/);
+    expect(FLAG[S]).toMatch(/urgency/);
+    expect(FLAG[S0]).not.toMatch(/circulated|urgency|proposed|redone/);
+    expect(FLAG[S]).not.toMatch(/proposed|redone/);
     for (const t of [FLAG[S0], FLAG[S], NEAR_WITH, NEAR_WITHOUT]) expect(textProblems(t), t).toEqual([]);
   });
 
