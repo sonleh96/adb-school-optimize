@@ -692,8 +692,8 @@ def _store_persistence(
 ) -> str:
     """Store the persistence numbers of one rule on a version, or confirm that the stored ones equal the file.
 
-    Numbers are attached when the version is created, never later: a response that names an input version is
-    cached as immutable, and numbers attached afterwards would change what clients already hold.
+    Numbers are attached when the version is created, never later: a stored version is frozen, and numbers attached
+    afterwards would change what clients already hold for it.
     """
     school_of = _join_persistence_names(connection, input_version, source)
     _check_against_receipt(connection, input_version, source, school_of)
@@ -721,7 +721,7 @@ def _store_persistence(
     if not version_created:
         raise PersistenceConflict(
             f"input version {input_version!r} was loaded without persistence numbers for {rule_id}, and responses that name a "
-            "version are cached as immutable, so numbers are not attached to it later. "
+            "version are cached and a stored version is frozen, so numbers are not attached to it later. "
             "Load a new input version with the persistence file."
         )
 

@@ -10,6 +10,8 @@
  *  6. An API from before IDs sends no old keys, and its own 32-character keys stop opening schools.
  *  7. A saved view keeps its old key in storage, so it loses its school once the old keys stop being served; or the
  *     rewrite touches storage when there is nothing to rewrite, or rewrites a key nobody names.
+ *  8. Storage that refuses the write (blocked or full) makes the rewrite throw and break the page, or loses the other
+ *     views for the visit.
  */
 import { describe, expect, it } from "vitest";
 
@@ -173,6 +175,29 @@ describe("the saved views kept in the browser", () => {
       { seed: "top" },
       { name: "Board", q: `rule=additive_no_u&school=${A}&view=queue` },
       { name: "Other", q: `rule=additive_u&school=${UNKNOWN_OLD}` },
+    ]);
+  });
+
+  it("survive storage that refuses the write: no throw, and every view stays for the visit", () => {
+    const text = kept([
+      { seed: "top" },
+      { name: "Board", q: `rule=additive_no_u&school=${OLD_A}` },
+      { name: "Other", q: `rule=additive_u&view=queue` },
+    ]);
+    const full = {
+      getItem: (key: string) => (key === VIEWS_KEY ? text : null),
+      setItem: () => {
+        throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+      },
+      removeItem: () => {},
+    };
+    const store = createViewsStore(full);
+
+    expect(() => store.keepSchoolIds(legacyKeys)).not.toThrow();
+    expect(store.entries()).toEqual([
+      { seed: "top" },
+      { name: "Board", q: `rule=additive_no_u&school=${A}` },
+      { name: "Other", q: `rule=additive_u&view=queue` },
     ]);
   });
 

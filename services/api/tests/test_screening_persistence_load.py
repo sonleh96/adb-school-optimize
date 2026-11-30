@@ -157,7 +157,7 @@ def test_a_rerun_whose_file_differs_is_refused_and_leaves_the_stored_numbers(con
 
 
 def test_numbers_cannot_be_attached_to_a_version_that_was_loaded_without_them(connection, reference):  # PE19
-    # A pinned response is cached as immutable. Attaching numbers later would change the list and the detail of a
+    # A stored version is frozen and clients cache it. Attaching numbers later would change the list and the detail of a
     # version that clients already hold, so the load is refused and the operator loads a new version.
     load(connection, mixed_records())
     before = snapshot(connection)
@@ -530,7 +530,7 @@ def test_a_rerun_with_both_files_changes_nothing_and_a_changed_file_of_one_rule_
 def test_a_set_cannot_be_attached_later_to_a_version_that_has_the_other_rules_set(
     connection, reference
 ):  # PE24
-    # The first load carried the circulated experiment only. A response naming that version is cached as immutable,
+    # The first load carried the circulated experiment only. A stored version is frozen,
     # so the revised experiment's numbers are not added to it.
     first = source(reference)
     load(connection, mixed_records(), persistence=[first])

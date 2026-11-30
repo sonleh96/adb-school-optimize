@@ -72,12 +72,17 @@ The release that adds `infra/sql/010_school_crosswalk.sql` keys every school by 
 The web of that release works with the old API too, so merging it before the API release is safe.
 
 - Apply `010` in step 3 while `paper-2026-10-12` is still the only version loaded: it records the versions loaded at that moment as the ones whose old 32-character keys stay valid.
+  Applying it again never adds a version, so if `010` ran before the paper version was loaded (a database rebuilt from migrations, a staging copy, a restore that replays files), no old link opens its school.
+  Repair it once the paper version is loaded: `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "insert into school_key_legacy_versions (input_version) values ('paper-2026-10-12') on conflict do nothing"`.
+  The row goes with the version if `paper-2026-10-12` is ever deleted, and reloading the version does not bring it back, so run the same insert after a reload.
 - Then load the crosswalk from its copy outside the repository: `DATABASE_URL=... python -m app.ingestion.load_school_crosswalk <path>/school-crosswalk.csv`.
   It refuses any file but the one pinned by SHA-256, and its last line must say that every school of `paper-2026-10-12` has an ID.
 - Only then move traffic to the new API (step 9).
   Between applying `010` and loading the crosswalk, a new API answers 409 `school_ids_unresolved` on every screening read except `/rules` and `/input-versions`, and the web would wrongly tell readers the saved results are out of date; the old API is unaffected.
   The tag check in step 6 fails in that state, so run it after the load.
 - Rollback: the previous API serves the old hash keys again, so a link or saved view shared with a `PNG-SEC` ID since the release opens no school until the new API is back.
+  That includes saved views from before the release: the new web rewrites them to `PNG-SEC` IDs in every browser that opened the page since the release.
+  Nothing is lost for good, and they open again once the new API is back.
   Leave `010` and the loaded crosswalk in place.
 
 ### Cutover

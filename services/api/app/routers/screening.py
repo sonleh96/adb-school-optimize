@@ -22,7 +22,6 @@ from ..errors import ApiError
 from ..http_cache import (
     NO_STORE_CACHE_CONTROL,
     SCREENING_DEFAULT_CACHE_CONTROL,
-    SCREENING_IMMUTABLE_CACHE_CONTROL,
     SCREENING_PINNED_CACHE_CONTROL,
     conditional_json,
 )
@@ -336,14 +335,12 @@ def _json(
     input_version: Text | None = None,
     package_version: Text | None = None,
     version: store.InputVersion | None = None,
-    depends_on_links: bool = False,
 ) -> Response:
     """A JSON response with the headers every screening route sends.
 
-    Naming the input version and the package version asks for one stored run, which never changes, so the response is
-    cached as immutable. A route whose body is built from the links to ``schools`` is the exception
-    (``depends_on_links``): a later load that links more schools, or a reload of ``schools``, changes it, so it is never
-    immutable, and a named input version gets the pinned lifetime like any other read of that version.
+    Nothing is cached as immutable: every body names schools by their crosswalk ID or carries their links to
+    ``schools``, and a later load or release can change either. A named input version gets the pinned lifetime,
+    with or without a package version.
     """
     headers = (
         {}
@@ -353,9 +350,7 @@ def _json(
             "X-Screening-Input-Sha256": version.input_sha256,
         }
     )
-    if input_version is not None and not depends_on_links and package_version is not None:
-        cache_control = SCREENING_IMMUTABLE_CACHE_CONTROL
-    elif input_version is not None:
+    if input_version is not None:
         cache_control = SCREENING_PINNED_CACHE_CONTROL
     else:
         cache_control = SCREENING_DEFAULT_CACHE_CONTROL
@@ -454,7 +449,6 @@ def get_results(
         input_version=input_version,
         package_version=package_version,
         version=version.version,
-        depends_on_links=True,
     )
 
 
@@ -625,7 +619,6 @@ def get_school_by_key(
         input_version=input_version,
         package_version=package_version,
         version=version.version,
-        depends_on_links=True,
     )
 
 
@@ -654,7 +647,6 @@ def get_schools_by_link(
         input_version=input_version,
         package_version=package_version,
         version=version.version,
-        depends_on_links=True,
     )
 
 
@@ -776,7 +768,6 @@ def get_compare(
         input_version=input_version,
         package_version=package_version,
         version=version.version,
-        depends_on_links=True,
     )
 
 
