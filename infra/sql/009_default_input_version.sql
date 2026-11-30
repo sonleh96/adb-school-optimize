@@ -1,7 +1,8 @@
 -- The default input version becomes a stored choice.
 -- Before this file the API served the newest loaded version to any caller that named none,
 -- so loading a new version switched every reader's list at once.
--- Now one row carries is_default, and only set_default_input_version moves it; a load never does.
+-- Now one row carries is_default. A load sets it only when it is the first version in a database that holds none;
+-- otherwise only set_default_input_version moves it.
 --
 -- Re-runnable: the column and the index are "if not exists", and a version is marked only when none is.
 -- A second apply therefore keeps the default an operator chose, even when it is not the newest version.
@@ -23,6 +24,6 @@ where input_version = (
     )
     and not exists (select 1 from screening_input_versions where is_default);
 
-comment on column screening_input_versions.is_default is 'The version the API serves when a request names none. At most one row is true. Only set_default_input_version changes it; a load never does.';
+comment on column screening_input_versions.is_default is 'The version the API serves when a request names none. At most one row is true. Only set_default_input_version moves it; a load sets it only when it is the first version in an empty database.';
 
 commit;
