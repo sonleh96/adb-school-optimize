@@ -687,8 +687,8 @@ test("each rule's persistence test shows in the method card under its own rule, 
     "Persistent candidate: certain top-20 membership in at least 80% of 5,000 Dirichlet weight draws in each of the three concentration settings (20/15, 40/35 and 100/80), drawn fresh over the six components this rule uses. It is a revised sensitivity result, not an isolated estimate of what urgency changes.";
   const CIRCULATED =
     "Persistent candidate: certain top-20 membership in at least 80% of 5,000 Dirichlet weight draws in each of the three concentration settings (20/15, 40/35 and 100/80) of the circulated, urgency-included experiment. The count belongs to that experiment and is not a result for the rule without urgency.";
-  const near = (points: string) =>
-    `It only just cleared 8 in 10: at one size of change it stayed in the top 20 in no more than ${Number((80 + Number(points)).toFixed(1))}% of runs, so another set of random runs could take it under 8 in 10.`;
+  const near = (ceiling: string) =>
+    `It only just cleared 8 in 10: at one size of change it stayed in the top 20 in no more than ${ceiling}% of runs, so another set of random runs could take it under 8 in 10.`;
   const flags = card(page).locator("[data-persistence]");
 
   // Under the main rule: School 02 is flagged and clear of its two-standard-error band, School 06 is inside it.
@@ -696,12 +696,12 @@ test("each rule's persistence test shows in the method card under its own rule, 
   await methodRow(page, "Sample School 02").click();
   await expect(flags).toHaveText([REVISED]);
   await methodRow(page, "Sample School 06").click();
-  await expect(flags).toHaveText([`${REVISED} ${near("1.1")}`]);
+  await expect(flags).toHaveText([`${REVISED} ${near("81.2")}`]);
 
   // Under the rule with urgency, the circulated experiment's own words, and School 02 inside its one-error band.
   await page.locator("[data-region=rule-switch] [data-rule=additive_u]").click();
   await methodRow(page, "Sample School 02").click();
-  await expect(flags).toHaveText([`${CIRCULATED} ${near("0.6")}`]);
+  await expect(flags).toHaveText([`${CIRCULATED} ${near("80.6")}`]);
   await expect(flags.filter({ hasText: "drawn fresh" })).toHaveCount(0);
   await methodRow(page, "Sample School 08").click();
   await expect(card(page).locator("[data-region=inspector-place]")).toBeVisible();
