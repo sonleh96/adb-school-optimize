@@ -117,7 +117,7 @@ Nothing in them is mocked: the application, its connection pool and the stored r
 | `test_the_bulk_inputs_keep_every_value_exactly` | API12, API31 |
 | `test_the_default_is_the_latest_version_and_a_named_version_gives_its_own_schools` | API14, API31 |
 | `test_an_unknown_version_is_a_404_in_the_error_envelope_and_nothing_loaded_is_too` | API11 |
-| `test_a_request_that_names_the_version_is_immutable_and_the_default_is_not` | API10, API31 |
+| `test_the_inputs_are_never_cached_as_immutable_even_when_the_version_is_named` | API10, API31 |
 | `test_the_validator_changes_with_the_input_version` | API10 |
 | `test_every_rank_carries_a_scope_code_that_matches_its_label_and_count` | API32 |
 | `test_a_range_school_has_two_different_scopes_and_the_codes_say_which_is_which` | API32 |

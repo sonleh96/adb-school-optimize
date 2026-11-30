@@ -7,7 +7,10 @@ The ways this can fail, one test or more each:
   4. A reload renumbers a school, gives an ID another school, or drops an ID, and old links open another school.
   5. A changed crosswalk file loads without refusal.
   6. Loading the same file again changes something, or a correction that keeps every ID is refused.
-  7. A link made before IDs, with the 32-character key, no longer opens its school.
+  7. A link made before IDs, with the 32-character key, no longer opens its school, in particular once a newer
+     version is the default, or a version loaded after IDs is given old keys no link ever carried.
+  8. A name respelled in the crosswalk, or two names equal only to the database's normalize_join_key, gets through
+     the loader's checks and fails later, or as a raw database error.
 """
 
 from __future__ import annotations
@@ -22,10 +25,10 @@ from app.ingestion.load_school_crosswalk import (
     load_school_crosswalk,
     main,
 )
-from screening_api_helpers import api_records, load_synthetic
+from screening_api_helpers import api_records, load_synthetic, load_with_ids, served_before_ids
 from screening_db_factories import AWKWARD_NAMES as AWK
 from screening_db_factories import record
-from screening_db_helpers import load
+from screening_db_helpers import SQL_DIR, apply_migrations, load, rows
 
 API = "/api/v1/screening"
 HEADER = "school_id,school_name,lon,lat,admin2_code,mosaic_entity_id\n"
@@ -194,15 +197,75 @@ def test_a_malformed_row_is_refused(connection, tmp_path, bad):
 # 7. -----------------------------------------------------------------------------------------
 
 
-def test_a_key_made_before_ids_still_opens_its_school(api, connection):
+# The key the API answered with for AWK[7] before permanent IDs, in version "synthetic-v1".
+OLD_KEY = "521c380ccd4eb8405e00621adc037ddb"
+
+
+def test_a_key_made_before_ids_opens_its_school_after_a_newer_version_becomes_the_default(api, connection):
     loaded = load_synthetic(connection, api_records())
-    # The key the API answered with for this school before permanent IDs, in version "synthetic-v1".
-    old = "521c380ccd4eb8405e00621adc037ddb"
+    served_before_ids(connection, loaded.input_version)
+    load_with_ids(connection, api_records(), "synthetic-v2")  # loaded later, so it is the default now
+    assert api.get(f"{API}/rules").json()["input_versions"][0]["input_version"] == "synthetic-v2"
 
-    inputs = api.get(f"{API}/inputs").json()["schools"]
-    detail = api.get(f"{API}/schools/by-key/{old}").json()
+    inputs = api.get(f"{API}/inputs").json()
+    detail = api.get(f"{API}/schools/by-key/{OLD_KEY}").json()
 
-    assert next(s for s in inputs if s["source_school_name"] == AWK[7])["legacy_key"] == old
+    assert inputs["input_version"] == "synthetic-v2"
+    assert next(s for s in inputs["schools"] if s["source_school_name"] == AWK[7])["legacy_keys"] == [OLD_KEY]
+    assert detail["input_version"] == "synthetic-v2"
     assert detail["school"]["school_key"] == loaded.keys[AWK[7]]
     assert detail["school"]["source_school_name"] == AWK[7]
-    assert "legacy_key" not in detail["school"]
+    # The version that was served then still opens it too.
+    pinned = api.get(f"{API}/schools/by-key/{OLD_KEY}", params={"input_version": "synthetic-v1"}).json()
+    assert pinned["school"]["school_key"] == loaded.keys[AWK[7]]
+
+
+def test_a_version_loaded_after_ids_gives_no_old_keys(api, connection):
+    load_synthetic(connection, api_records())  # never recorded as served before IDs
+
+    inputs = api.get(f"{API}/inputs").json()["schools"]
+
+    assert {tuple(s["legacy_keys"]) for s in inputs} == {()}
+    assert api.get(f"{API}/schools/by-key/{OLD_KEY}").status_code == 404
+
+
+def test_010_records_the_versions_loaded_before_it_and_no_later_one(connection_before_crosswalk):
+    connection = connection_before_crosswalk
+    load(connection, (record("Before School"),), "served-before")
+    migration = SQL_DIR / "010_school_crosswalk.sql"
+
+    apply_migrations(connection, [migration])
+    load(connection, (record("After School"),), "loaded-after")
+    apply_migrations(connection, [migration])  # applied again, as an operator might
+
+    assert rows(connection, "select input_version from school_key_legacy_versions") == [
+        {"input_version": "served-before"}
+    ]
+
+
+# 8. -----------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("rows_", "reason"),
+    [
+        ([("PNG-SEC-9001", "Alpha Schol"), ("PNG-SEC-9002", "Beta School")], "case and spacing"),
+        # Two IDs whose names differ only by a tab: one name to normalize_join_key, refused before the unique index.
+        (
+            [
+                ("PNG-SEC-9001", "Alpha School"),
+                ("PNG-SEC-9002", "Beta School"),
+                ("PNG-SEC-9003", "beta\tSchool"),
+            ],
+            "same name",
+        ),
+    ],
+    ids=["respelled", "same-name-in-sql"],
+)
+def test_the_loader_refuses_by_the_databases_own_name_rule(connection, tmp_path, rows_, reason):
+    path, sha = write_crosswalk(tmp_path / "a.csv", ONE_TWO)
+    load_school_crosswalk(connection, path, sha)
+    path, sha = write_crosswalk(tmp_path / "b.csv", rows_)
+
+    with pytest.raises(CrosswalkRefused, match=reason):
+        load_school_crosswalk(connection, path, sha)

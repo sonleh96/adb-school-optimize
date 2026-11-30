@@ -108,6 +108,11 @@ def load_with_ids(
     return load(connection, records, version, persistence)
 
 
+def served_before_ids(connection: psycopg.Connection, version: str) -> None:
+    """Record ``version`` as served before permanent IDs, as 010 does for every version loaded when it is applied."""
+    connection.execute("insert into school_key_legacy_versions (input_version) values (%s)", (version,))
+
+
 @dataclass(frozen=True)
 class Loaded:
     records: tuple[SchoolRecord, ...]
