@@ -19,6 +19,12 @@ M11. A value the contract forbids loads: a value on a status that carries none, 
      measured value with no number.
 M12. Provenance is not stored, or a rerun whose statuses changed under equal values passes as identical.
 M13. A load from the study's files fails on a database where 011 is not applied yet, the first time or again.
+M14. A redirect carries the key to another server.
+M15. The key goes over plain http to another host, or a malformed MOSAIC_API_URL ends in a traceback.
+M16. A refused load leaves an archive behind.
+M17. A truncated or non-JSON body ends in a traceback or loads.
+M18. An archived body edited after the load rebuilds a version.
+M19. A rebuild refused because the crosswalk changed does not say so, or the manifest does not record the crosswalk.
 """
 
 from __future__ import annotations
@@ -83,18 +89,30 @@ def value_of(body: dict, key: str, column: str) -> dict:
 class FakeMosaic:
     """Mosaic's dataset route on a local port: the body for the one release it holds, 404 for anything else."""
 
-    def __init__(self, body: dict) -> None:
-        self.body = json.dumps(body).encode()
+    def __init__(
+        self,
+        body: dict,
+        *,
+        redirect_to: str | None = None,
+        raw: bytes | None = None,
+        length: int | None = None,
+    ) -> None:
+        self.body = json.dumps(body).encode() if raw is None else raw
         self.requests: list[tuple[str, str | None]] = []
         outer = self
 
         class Handler(http.server.BaseHTTPRequestHandler):
             def do_GET(self) -> None:
                 outer.requests.append((self.path, self.headers.get("Authorization")))
-                if self.path == f"/v1/datasets/school?release={RELEASE}":
+                if redirect_to is not None:
+                    self.send_response(302)
+                    self.send_header("Location", redirect_to + self.path)
+                    self.end_headers()
+                elif self.path == f"/v1/datasets/school?release={RELEASE}":
                     self.send_response(200)
                     self.send_header("Content-Type", "application/json")
                     self.send_header("ETag", ETAG)
+                    self.send_header("Content-Length", str(len(outer.body) if length is None else length))
                     self.end_headers()
                     self.wfile.write(outer.body)
                 else:
@@ -106,7 +124,8 @@ class FakeMosaic:
                 pass
 
         self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
+        self.port = self.server.server_address[1]
+        self.url = f"http://127.0.0.1:{self.port}"
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
 
     def __enter__(self) -> FakeMosaic:
@@ -119,8 +138,8 @@ class FakeMosaic:
 
 
 @contextmanager
-def mosaic_serving(body: dict | None = None):
-    with FakeMosaic(fixture_body() if body is None else body) as server:
+def mosaic_serving(body: dict | None = None, **options):
+    with FakeMosaic(fixture_body() if body is None else body, **options) as server:
         yield server
 
 
@@ -323,6 +342,7 @@ def test_rows_and_crosswalk_must_be_the_same_schools(
     assert result.returncode == 1
     assert expected in result.stderr
     assert versions(connection) == 0
+    assert not (tmp_path / "archive").exists()
 
 
 # M7 -------------------------------------------------------------------------------------------
@@ -420,6 +440,9 @@ def test_a_mosaic_version_reads_only_the_apps_own_columns(connection, database_u
         "dataset_version": "1.0.0",
         "etag": ETAG,
         "sha256": body_sha256,
+        "crosswalk_sha256": mosaic.crosswalk_sha256(
+            [(r["school_id"], r["school_name"]) for r in rows(connection, "select * from school_crosswalk")]
+        ),
     }
 
 
@@ -527,3 +550,142 @@ def test_a_file_load_works_before_011_and_after_it(connection_before_provenance)
 
     assert first.version_created and not again.version_created and not after.version_created
     assert store.read_provenance(connection, "paper-v1") == ()
+
+
+# M14 ------------------------------------------------------------------------------------------
+
+
+def test_a_redirect_is_refused_and_the_key_never_reaches_its_target(
+    connection, database_url, app_files, tmp_path
+):
+    # Another host name for the same machine: urllib's default handler would send the key on to it.
+    with (
+        mosaic_serving() as target,
+        mosaic_serving(redirect_to=f"http://localhost:{target.port}") as server,
+    ):
+        result = load_live(database_url, app_files, tmp_path / "archive", server)
+
+    assert result.returncode == 1
+    assert "Mosaic answered 302, a redirect to localhost" in result.stderr
+    assert server.requests == [(f"/v1/datasets/school?release={RELEASE}", f"Bearer {KEY}")]
+    assert target.requests == []
+    assert KEY not in result.stdout + result.stderr
+    assert versions(connection) == 0
+    assert not (tmp_path / "archive").exists()
+
+
+# M15 ------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("url", "refusal"),
+    [
+        ("http://mosaic.example.invalid", "MOSAIC_API_URL uses http to mosaic.example.invalid"),
+        ("mosaic.example.invalid", "MOSAIC_API_URL must be an https URL with a host"),
+        ("https://", "MOSAIC_API_URL must be an https URL with a host"),
+        ("ftp://127.0.0.1", "MOSAIC_API_URL must be an https URL with a host"),
+    ],
+)
+def test_the_key_goes_only_over_https_or_to_loopback(
+    connection, database_url, app_files, tmp_path, url, refusal
+):
+    result = run(
+        database_url,
+        *app_files,
+        "--input-version",
+        VERSION,
+        "--mosaic-release",
+        RELEASE,
+        "--archive-dir",
+        str(tmp_path / "archive"),
+        url=url,
+    )
+
+    assert result.returncode == 1
+    assert refusal in result.stderr
+    assert "Traceback" not in result.stderr
+    assert versions(connection) == 0
+    assert not (tmp_path / "archive").exists()
+
+
+# M16 ------------------------------------------------------------------------------------------
+
+
+def test_a_load_refused_in_the_database_leaves_no_archive(connection, database_url, app_files, tmp_path):
+    # The same version id already holds other inputs, so the load is refused inside its transaction.
+    other = tmp_path / "other"
+    write_source_files(tuple(record(name) for name in NAMES), other / "reference", other / "datasets")
+    assert (
+        run(database_url, other / "reference", other / "datasets", "--input-version", VERSION).returncode == 0
+    )
+
+    with mosaic_serving() as server:
+        result = load_live(database_url, app_files, tmp_path / "archive", server)
+
+    assert result.returncode == 1
+    assert "already exists with input hash" in result.stderr
+    assert not (tmp_path / "archive").exists()
+
+
+# M17 ------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("options", "refusal"),
+    [
+        ({"raw": b'{"answers": [', "length": None}, "Mosaic's body is not JSON"),
+        ({"raw": b'{"answers": []}', "length": 4096}, "ended early"),
+    ],
+)
+def test_a_broken_body_is_refused_cleanly(connection, database_url, app_files, tmp_path, options, refusal):
+    with mosaic_serving(**options) as server:
+        result = load_live(database_url, app_files, tmp_path / "archive", server)
+
+    assert result.returncode == 1
+    assert refusal in result.stderr
+    assert "Traceback" not in result.stderr
+    assert versions(connection) == 0
+    assert not (tmp_path / "archive").exists()
+
+
+# M18 ------------------------------------------------------------------------------------------
+
+
+def test_an_archive_edited_after_the_load_is_refused(connection, database_url, app_files, tmp_path):
+    with mosaic_serving() as server:
+        assert load_live(database_url, app_files, tmp_path / "archive", server).returncode == 0
+    (archived,) = [p for p in (tmp_path / "archive").iterdir() if not p.name.endswith(".meta.json")]
+    archived.write_bytes(archived.read_bytes().replace(b"12345.0", b"12346.0"))
+
+    result = run(database_url, *app_files, "--input-version", "rebuilt", "--from-archive", str(archived))
+
+    assert result.returncode == 1
+    assert (
+        "but its metadata records" in result.stderr
+        and "The body changed after it was archived" in result.stderr
+    )
+    assert versions(connection) == 1
+
+
+# M19 ------------------------------------------------------------------------------------------
+
+
+def test_a_rebuild_after_the_crosswalk_changed_names_both_crosswalks(
+    connection, database_url, app_files, tmp_path
+):
+    with mosaic_serving() as server:
+        assert load_live(database_url, app_files, tmp_path / "archive", server).returncode == 0
+    (archived,) = [p for p in (tmp_path / "archive").iterdir() if not p.name.endswith(".meta.json")]
+    before = store.get_input_version(connection, VERSION).source_manifest[2]["crosswalk_sha256"]
+    add_crosswalk(connection, ["Synthetic School 9005"])
+    after = mosaic.crosswalk_sha256(
+        [(r["school_id"], r["school_name"]) for r in rows(connection, "select * from school_crosswalk")]
+    )
+
+    result = run(database_url, *app_files, "--input-version", "rebuilt", "--from-archive", str(archived))
+
+    assert before != after
+    assert result.returncode == 1
+    assert f"The database's crosswalk hashes to {after}" in result.stderr
+    assert f"the archive was made against crosswalk {before}, so the crosswalk changed since" in result.stderr
+    assert versions(connection) == 1

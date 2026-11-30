@@ -25,10 +25,10 @@ A name that matches no school or several refuses the whole load, and a stored se
 ``--mosaic-release <id>`` takes the six fields Mosaic supplies from its ``school`` dataset of that exact release
 instead (``mosaic_dataset``), with ``MOSAIC_API_URL`` and the key in ``MOSAIC_API_KEY``. Every other field still
 comes from the raw school table and EXP-15; EXP-20 is not read. The schools are matched to the dataset's rows through
-the crosswalk's permanent IDs. The body is written to ``--archive-dir`` before the database is touched, and
-``--from-archive <path>`` rebuilds the same version from that file with no network. ``source_manifest`` records the
-release, the dataset version, the ETag and the body's SHA-256, and ``screening_input_provenance`` what Mosaic said
-about each value.
+the crosswalk's permanent IDs. The body goes to ``--archive-dir`` under a temporary name and is renamed into place
+only once the load commits, so a refused load leaves nothing there; ``--from-archive <path>`` rebuilds the same version
+from that file with no network. ``source_manifest`` records the release, the dataset version, the ETag, the body's
+SHA-256 and the crosswalk's, and ``screening_input_provenance`` what Mosaic said about each value.
 """
 
 from __future__ import annotations
@@ -198,8 +198,10 @@ order by n.position
 """
 
 
-def crosswalk_ids(connection: psycopg.Connection, names: Sequence[str]) -> tuple[dict[str, str], list[str]]:
-    """Each school name's permanent ID, matched as the API matches it, and every ID the crosswalk holds.
+def crosswalk_ids(
+    connection: psycopg.Connection, names: Sequence[str]
+) -> tuple[dict[str, str], list[str], str]:
+    """Each school name's permanent ID, matched as the API matches it, every ID the crosswalk holds, and its hash.
 
     A name with no ID, or two names with one, refuses the load: Mosaic's values would land on a guessed school.
     """
@@ -216,8 +218,8 @@ def crosswalk_ids(connection: psycopg.Connection, names: Sequence[str]) -> tuple
             f"{unmatched[:5]!r}, and {len(shared)} ID(s) are shared {list(shared)[:5]}. "
             "Load the school crosswalk that covers these files. Nothing was loaded."
         )
-    every_id = [row[0] for row in _fetch(connection, "select school_id from school_crosswalk", ())]
-    return ids, every_id
+    rows = _fetch(connection, "select school_id, school_name from school_crosswalk", ())
+    return ids, [row[0] for row in rows], mosaic.crosswalk_sha256(rows)
 
 
 def mosaic_records(
@@ -273,10 +275,10 @@ def build_mosaic_version(
     names = tables[Table.RAW_SCHOOLS][KEY_COLUMN].tolist()
     if not all(isinstance(name, str) for name in names):
         raise ScreeningLoadError(f"{Table.RAW_SCHOOLS.value} has a school with no name")
-    ids, every_id = crosswalk_ids(connection, names)
-    mosaic.check_keys(dataset, every_id)
+    ids, every_id, crosswalk = crosswalk_ids(connection, names)
+    mosaic.check_keys(dataset, every_id, body, crosswalk)
     records, provenance = mosaic_records(tables, dataset, ids)
-    return records, [*manifest, mosaic.manifest_entry(body, dataset)], provenance
+    return records, [*manifest, mosaic.manifest_entry(body, dataset, crosswalk)], provenance
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1139,11 +1141,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                 settings.mosaic_api_url or "", args.mosaic_release, settings.mosaic_api_key or ""
             )
             fetched = time.monotonic() - started
-            mosaic.parse_dataset(body)  # refuse a body that cannot make a version before archiving it
-            archived = mosaic.write_archive(args.archive_dir, body)
             notes.append(
                 f"mosaic: release {body.release}, {len(body.body)} bytes, sha256 {body.sha256}, "
-                f"fetched in {fetched:.2f} s, archived to {archived}"
+                f"fetched in {fetched:.2f} s"
             )
         elif args.from_archive is not None:
             body = mosaic.read_archive(args.from_archive)
@@ -1156,22 +1156,34 @@ def main(argv: Sequence[str] | None = None) -> int:
         ]
         with psycopg.connect(database_url) as connection:
             provenance: tuple[store.Provenance, ...] = ()
+            staged = None
             if body is not None:
                 records, source_manifest, provenance = build_mosaic_version(
                     connection, args.reference_root, args.datasets_root, body
                 )
+                if args.archive_dir is not None:
+                    staged = mosaic.stage_archive(
+                        args.archive_dir, body, source_manifest[-1]["crosswalk_sha256"]
+                    )
             else:
                 tables, source_manifest = read_source_tables(args.reference_root, args.datasets_root)
                 records = parse_records(assemble_frame(tables))
-            report = load_screening(
-                connection,
-                input_version=input_version,
-                records=records,
-                source_manifest=source_manifest,
-                description=args.description,
-                persistence=persistence,
-                provenance=provenance,
-            )
+            try:
+                report = load_screening(
+                    connection,
+                    input_version=input_version,
+                    records=records,
+                    source_manifest=source_manifest,
+                    description=args.description,
+                    persistence=persistence,
+                    provenance=provenance,
+                )
+            except BaseException:
+                if staged is not None:
+                    staged.discard()
+                raise
+            if staged is not None:
+                notes.append(f"mosaic: archived to {staged.commit()}")
     except (ScreeningLoadError, InputContractError, mosaic.MosaicRefused) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1

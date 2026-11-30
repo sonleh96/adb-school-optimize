@@ -96,6 +96,8 @@ It needs migrations `009`, `010` and `011` applied and the crosswalk loaded, sin
 The load adds a version and never moves the default, so readers keep seeing `paper-2026-10-12` until someone runs `set_default_input_version`.
 
 1. Set `MOSAIC_API_URL` to the Mosaic service and `MOSAIC_API_KEY` to a key that holds the `research` tier.
+   The URL must be `https`, or plain `http` to `127.0.0.1`, `::1` or `localhost`.
+   The loader follows no redirect, so point it at the host that answers.
    Keep the key in the shell environment or a local `.env` that git ignores, never on the command line.
 2. Load with an exact release ID and a folder for the archive:
 
@@ -109,7 +111,9 @@ The load adds a version and never moves the default, so readers keep seeing `pap
    ```
 
    The output names the release, the body's size and SHA-256 and the archived file, then `input version mosaic-png-2025-2: created (...)` and `default: unchanged (paper-2026-10-12)`.
-3. Check the manifest: `select source_manifest from screening_input_versions where input_version = 'mosaic-png-2025-2'` lists the raw table, EXP-15, and a `mosaic school dataset` entry with the release, the dataset version, the ETag and the body's SHA-256.
+3. Check the manifest: `select source_manifest from screening_input_versions where input_version = 'mosaic-png-2025-2'` lists the raw table, EXP-15, and a `mosaic school dataset` entry with the release, the dataset version, the ETag, the body's SHA-256 and `crosswalk_sha256`.
+   `crosswalk_sha256` hashes the crosswalk rows the load matched against, one `school_id`, tab, `school_name` line per ID in ID order.
+   Mosaic sends no ETag for a dataset today, so that field is empty.
 4. Keep the archived body and its `.meta.json` beside the crosswalk's copy.
 
 The loader refuses, and writes nothing, when:
@@ -117,6 +121,7 @@ The loader refuses, and writes nothing, when:
 - the release is a selector such as `PNG-latest` rather than an exact ID;
 - the key lacks a tier, so Mosaic withholds a scored column or the rows;
 - the dataset's rows and the crosswalk's IDs differ in either direction;
+- Mosaic answers with a redirect, or `MOSAIC_API_URL` is not `https` to a host other than this machine;
 - a column declares a unit the loader does not know, or a value carries a status Mosaic's contract does not have.
 
 Emissions arrive in kg and the loader stores tonnes.
@@ -124,8 +129,12 @@ A `none_found` value becomes the field's declared value, which is 0 for emission
 `not_recorded`, `not_applicable`, `missing` and `failed` become a missing input, as a blank in the study's files does.
 `screening_input_provenance` keeps each value's status, confidence, reason code and source IDs.
 
+The archive is written under temporary names and renamed into place only when the load commits, so a refused load leaves nothing in `--archive-dir`.
+
 If Mosaic is down, rebuild the same version from the archive with no network: replace `--mosaic-release` and `--archive-dir` with `--from-archive <archive dir>/school-PNG-2025.2-<hash>.json`.
 The rebuilt version has the same input SHA-256 and the same manifest, and a rerun into a database that holds it reports `already present with identical inputs`.
+A rebuild needs the same crosswalk the body was archived against.
+If the crosswalk has gained or lost a school since, the rebuild is refused, and the message names the crosswalk hash in the archive's metadata and the one the database holds now.
 
 ### Cutover
 

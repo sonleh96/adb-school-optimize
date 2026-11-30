@@ -15,6 +15,7 @@ The API key goes only into the request's ``Authorization`` header. It is never p
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
 import math
 import os
@@ -23,7 +24,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -84,6 +85,8 @@ class MosaicBody:
     release: str
     body: bytes
     etag: str | None
+    # The crosswalk the body was archived against (``crosswalk_sha256``), read back from an archive's metadata.
+    crosswalk_sha256: str | None = None
 
     @property
     def sha256(self) -> str:
@@ -121,23 +124,66 @@ def check_release_id(release: str) -> None:
         )
 
 
+LOOPBACK_HOSTS = frozenset({"127.0.0.1", "::1", "localhost"})
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Never follow a redirect: urllib would send the Authorization header on to wherever it points."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
+
+
+def check_base_url(base_url: str) -> None:
+    """The key travels only over https, or over plain http to this machine."""
+    if not base_url:
+        raise MosaicRefused("MOSAIC_API_URL is not set")
+    parsed = urllib.parse.urlsplit(base_url)
+    try:
+        host = parsed.hostname
+        parsed.port  # noqa: B018 - raises ValueError on a malformed port
+    except ValueError:
+        host = None
+    if parsed.scheme not in {"https", "http"} or not host:
+        raise MosaicRefused(
+            f"MOSAIC_API_URL must be an https URL with a host, such as https://mosaic.example.org, not {base_url!r}"
+        )
+    if parsed.scheme == "http" and host not in LOOPBACK_HOSTS:
+        raise MosaicRefused(
+            f"MOSAIC_API_URL uses http to {host}. The key is sent only over https, or over http to "
+            f"{', '.join(sorted(LOOPBACK_HOSTS))}."
+        )
+
+
 def fetch_body(base_url: str, release: str, api_key: str, timeout: float = 30.0) -> MosaicBody:
-    """``GET <base>/v1/datasets/school?release=<id>`` with the key as a bearer token."""
+    """``GET <base>/v1/datasets/school?release=<id>`` with the key as a bearer token. A redirect is refused."""
     check_release_id(release)
     if not api_key:
         raise MosaicRefused("MOSAIC_API_KEY is not set")
-    if not base_url:
-        raise MosaicRefused("MOSAIC_API_URL is not set")
+    check_base_url(base_url)
     url = f"{base_url.rstrip('/')}/v1/datasets/{DATASET}?{urllib.parse.urlencode({'release': release})}"
     request = urllib.request.Request(
         url, headers={"Authorization": f"Bearer {api_key}", "Accept": "application/json"}
     )
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with _OPENER.open(request, timeout=timeout) as response:
             return MosaicBody(release=release, body=response.read(), etag=response.headers.get("ETag"))
     except urllib.error.HTTPError as error:
+        if 300 <= error.code < 400:
+            target = urllib.parse.urlsplit(error.headers.get("Location") or "").hostname or "nowhere named"
+            raise MosaicRefused(
+                f"Mosaic answered {error.code}, a redirect to {target}, for {url}. "
+                "The loader follows no redirect, so the key goes only to MOSAIC_API_URL; point it at the final host."
+            ) from None
         raise MosaicRefused(f"Mosaic answered {error.code} for {url}: {_error_text(error.read())}") from None
-    except (urllib.error.URLError, TimeoutError, OSError) as error:
+    except http.client.IncompleteRead as error:
+        raise MosaicRefused(
+            f"Mosaic's body for {url} ended early: {len(error.partial)} bytes of the {error.expected} more expected"
+        ) from None
+    except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError, ValueError) as error:
         reason = getattr(error, "reason", error)
         raise MosaicRefused(f"Mosaic could not be reached at {url}: {reason}") from None
 
@@ -161,16 +207,51 @@ def archive_paths(archive_dir: Path, body: MosaicBody) -> tuple[Path, Path]:
     return archive_dir / f"{stem}.json", archive_dir / f"{stem}.meta.json"
 
 
-def write_archive(archive_dir: Path, body: MosaicBody) -> Path:
-    """Write the body and its metadata, each atomically. The name holds the hash, so a rerun rewrites equal bytes."""
+@dataclass
+class StagedArchive:
+    """The body and its metadata written under temporary names, renamed into place only once the load succeeds."""
+
+    body_path: Path
+    files: list[tuple[Path, Path]] = field(default_factory=list)  # (temporary, final)
+    created_dir: Path | None = None
+
+    def commit(self) -> Path:
+        for partial, final in self.files:
+            os.replace(partial, final)
+        return self.body_path
+
+    def discard(self) -> None:
+        for partial, _ in self.files:
+            partial.unlink(missing_ok=True)
+        if self.created_dir is not None and not any(self.created_dir.iterdir()):
+            self.created_dir.rmdir()
+
+
+def stage_archive(archive_dir: Path, body: MosaicBody, crosswalk_sha256: str) -> StagedArchive:
+    """Write the body and its metadata under temporary names. The name holds the hash, so a rerun rewrites equal bytes."""
+    created = None if archive_dir.exists() else archive_dir
     archive_dir.mkdir(parents=True, exist_ok=True)
     body_path, meta_path = archive_paths(archive_dir, body)
-    meta = {"release": body.release, "dataset": DATASET, "etag": body.etag, "sha256": body.sha256}
-    for path, content in ((body_path, body.body), (meta_path, (json.dumps(meta, indent=2) + "\n").encode())):
-        partial = path.with_name(path.name + ".partial")
-        partial.write_bytes(content)
-        os.replace(partial, path)
-    return body_path
+    meta = {
+        "release": body.release,
+        "dataset": DATASET,
+        "etag": body.etag,
+        "sha256": body.sha256,
+        "crosswalk_sha256": crosswalk_sha256,
+    }
+    staged = StagedArchive(body_path=body_path, created_dir=created)
+    try:
+        for path, content in (
+            (body_path, body.body),
+            (meta_path, (json.dumps(meta, indent=2) + "\n").encode()),
+        ):
+            partial = path.with_name(path.name + ".partial")
+            staged.files.append((partial, path))
+            partial.write_bytes(content)
+    except OSError as error:
+        staged.discard()
+        raise MosaicRefused(f"the archive cannot be written to {archive_dir}: {error}") from None
+    return staged
 
 
 def read_archive(body_path: Path) -> MosaicBody:
@@ -179,7 +260,12 @@ def read_archive(body_path: Path) -> MosaicBody:
     try:
         body = body_path.read_bytes()
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
-        archived = MosaicBody(release=meta["release"], body=body, etag=meta["etag"])
+        archived = MosaicBody(
+            release=meta["release"],
+            body=body,
+            etag=meta["etag"],
+            crosswalk_sha256=meta.get("crosswalk_sha256"),
+        )
         recorded = meta["sha256"]
     except (OSError, ValueError, KeyError, TypeError) as error:
         raise MosaicRefused(
@@ -339,18 +425,32 @@ def parse_dataset(body: MosaicBody) -> MosaicDataset:
     )
 
 
-def check_keys(dataset: MosaicDataset, crosswalk_ids: Sequence[str]) -> None:
+def crosswalk_sha256(rows: Sequence[tuple[str, str]]) -> str:
+    """SHA-256 of the crosswalk as the database holds it: one ``school_id<TAB>school_name`` line per ID, in ID order."""
+    lines = "".join(f"{school_id}\t{name}\n" for school_id, name in sorted(rows))
+    return hashlib.sha256(lines.encode("utf-8")).hexdigest()
+
+
+def check_keys(
+    dataset: MosaicDataset, crosswalk_ids: Sequence[str], body: MosaicBody, current_sha256: str
+) -> None:
     """The dataset's rows must be the crosswalk's schools exactly: a school missing either way refuses the load."""
     rows, crosswalk = set(dataset.values), set(crosswalk_ids)
     if rows != crosswalk:
         only_crosswalk, only_rows = sorted(crosswalk - rows), sorted(rows - crosswalk)
-        raise MosaicRefused(
+        message = (
             f"Mosaic's rows and the crosswalk differ: {len(only_crosswalk)} crosswalk school(s) have no row "
-            f"{only_crosswalk[:5]}, and {len(only_rows)} row(s) name no crosswalk school {only_rows[:5]}"
+            f"{only_crosswalk[:5]}, and {len(only_rows)} row(s) name no crosswalk school {only_rows[:5]}. "
+            f"The database's crosswalk hashes to {current_sha256}"
         )
+        if body.crosswalk_sha256 is not None:
+            message += f"; the archive was made against crosswalk {body.crosswalk_sha256}" + (
+                ", so the crosswalk changed since" if body.crosswalk_sha256 != current_sha256 else ""
+            )
+        raise MosaicRefused(message + ".")
 
 
-def manifest_entry(body: MosaicBody, dataset: MosaicDataset) -> dict[str, str]:
+def manifest_entry(body: MosaicBody, dataset: MosaicDataset, crosswalk: str) -> dict[str, str]:
     """What ``source_manifest`` records of the body: enough to fetch it again and to know it is the same bytes."""
     return {
         "table": f"mosaic {DATASET} dataset",
@@ -360,4 +460,5 @@ def manifest_entry(body: MosaicBody, dataset: MosaicDataset) -> dict[str, str]:
         "dataset_version": dataset.dataset_version,
         "etag": body.etag or "",
         "sha256": body.sha256,
+        "crosswalk_sha256": crosswalk,
     }
