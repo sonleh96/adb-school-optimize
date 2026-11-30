@@ -8,9 +8,11 @@
  *  - the rule being compared with is never the rule being shown;
  *  - a value the loaded data does not know (a rule the API has no run for, a school not in the list) is invalid once
  *    the data is known, and accepted until then, so a pasted link survives the page's first render. A rule the
- *    screen has no words for is invalid at once.
+ *    screen has no words for is invalid at once;
+ *  - a school's key from before permanent IDs is read as the school's ID (see `school-ids.ts`).
  */
 import { isCopyRuleId } from "../copy/rules";
+import { isLegacyKey } from "../school-ids";
 import type { RuleId, SchoolKey } from "../types";
 
 export type ListView = "ranked" | "queue";
@@ -132,6 +134,8 @@ export interface Known {
   readonly ruleIds: ReadonlySet<string> | null;
   readonly defaultRule: RuleId;
   readonly schoolKeys: ReadonlySet<string> | null;
+  /** Each school's key from before permanent IDs, to its ID. Absent or `null` until the inputs are in. */
+  readonly legacyKeys?: ReadonlyMap<string, SchoolKey> | null;
   /** The provinces the list holds, each with its districts, and the remoteness classes, for the filters. */
   readonly places?: ReadonlyMap<string, readonly string[]> | null;
   readonly localities?: ReadonlySet<string> | null;
@@ -177,8 +181,10 @@ const ruleKey: KeyDef<RuleId | null> = {
 const schoolKey: KeyDef<SchoolKey | null> = {
   parse: (value, known) => {
     if (typeof value !== "string" || value === "") return INVALID;
-    if (known.schoolKeys && !known.schoolKeys.has(value)) return INVALID;
-    return value as SchoolKey;
+    const key = known.legacyKeys?.get(value) ?? value;
+    if (!known.schoolKeys || known.schoolKeys.has(key)) return key as SchoolKey;
+    // An old key waits for the inputs, which say whose it is; one they do not name opens nothing.
+    return isLegacyKey(value) && !known.legacyKeys ? (value as SchoolKey) : INVALID;
   },
   write: (value) => value,
 };
@@ -355,7 +361,7 @@ export function applyPatch(state: WorkspaceState, input: Patch, known: Known): W
 
 /**
  * The state checked again once more of the data is known: a value accepted before the data loaded (a pasted link)
- * that the data does not hold falls back to its default.
+ * that the data does not hold falls back to its default, and an old school key becomes the school's ID.
  */
 export function revalidate(state: WorkspaceState, known: Known): WorkspaceState {
   let next: WorkspaceState = state;
@@ -363,7 +369,9 @@ export function revalidate(state: WorkspaceState, known: Known): WorkspaceState 
     const value = state[key];
     if (value === DEFAULT_STATE[key]) continue;
     const def = KEYS[key] as KeyDef<WorkspaceState[typeof key]>;
-    if (def.parse(value, known) === INVALID) next = { ...next, [key]: DEFAULT_STATE[key] };
+    const parsed = def.parse(value, known);
+    if (parsed === INVALID) next = { ...next, [key]: DEFAULT_STATE[key] };
+    else if (!same(key, parsed, value)) next = { ...next, [key]: parsed };
   }
   next = normalise(next, known);
   return sameState(next, state) ? state : next;
