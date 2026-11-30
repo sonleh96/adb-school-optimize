@@ -22,6 +22,9 @@
  *     unreadable or shown only on hover
  *                         -> "names each province with schools in the top 20 ..." and
  *                            "keeps every name apart when the top 20 spread over 20 provinces, at ..."
+ *  9. The hatch that marks a province with no school in the data thins as the map shrinks, so on a phone its line
+ *     falls under 3:1 against the card and a hatched province reads as 0
+ *                         -> "draws the hatch at 3:1 or more on the screen, at ..."
  * Each expected count and shade is worked out here from the fixture's own rows and the legend's stated breaks.
  */
 import { readFileSync } from "node:fs";
@@ -29,6 +32,7 @@ import path from "node:path";
 
 import type { Locator, Page } from "@playwright/test";
 
+import { CARD, HATCH } from "../lib/explore/province-map";
 import { contrastRatio } from "../lib/screening/contrast";
 import { EXPLORE } from "../lib/screening/copy/explore";
 import { EXPLORE_MAP } from "../lib/screening/copy/explore-province-map";
@@ -268,6 +272,57 @@ test("outlines the marked school's province, whatever its shade, and says which 
   await expect(section(page).locator("[data-marked-province]")).toHaveCount(0);
   await expect(section(page).locator("[data-region=province-map-marked]")).toHaveCount(0);
 });
+
+/**
+ * The darkest colour the map draws inside its provinces, read from the screen's own pixels: the borders' white, the
+ * pale edges and every label are hidden first, so what is left is each province's fill, here the hatch.
+ */
+async function darkestFill(page: Page): Promise<string> {
+  await page.addStyleTag({
+    content:
+      "[data-region=province-map] svg > :not(defs):not(g:has(> path[data-province])) { display: none !important; }" +
+      "[data-region=province-map] path[data-province] { stroke: none !important; }" +
+      "[data-region=province-map] [class*=plot] > :not(svg) { display: none !important; }",
+  });
+  const svg = section(page).locator("svg").first();
+  const png = (await svg.screenshot()).toString("base64");
+  return page.evaluate(async (data) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    [canvas.width, canvas.height] = [image.width, image.height];
+    const context = canvas.getContext("2d")!;
+    context.drawImage(image, 0, 0);
+    const pixels = context.getImageData(0, 0, image.width, image.height).data;
+    let best = [255, 255, 255];
+    for (let i = 0; i < pixels.length; i += 4) {
+      const [r, g, b] = [pixels[i], pixels[i + 1], pixels[i + 2]];
+      if (r + g + b < best[0] + best[1] + best[2]) best = [r, g, b];
+    }
+    return `#${best.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+  }, png);
+}
+
+for (const { width, scale } of [
+  { width: 1440, scale: 1 },
+  { width: 390, scale: 1 },
+  { width: 390, scale: 3 },
+  { width: 360, scale: 1 },
+]) {
+  test.describe(`at ${width} px, ${scale}x`, () => {
+    test.use({ viewport: { width, height: 900 }, deviceScaleFactor: scale });
+
+    test(`draws the hatch at 3:1 or more on the screen, at ${width} px, ${scale}x`, async ({ page }) => {
+      // The default dataset's provinces are invented, so every province on the map has no school in the data.
+      await openMap(page);
+      const darkest = await darkestFill(page);
+      // Its own colour is 3:1; a line too thin for a whole pixel blends with the white between and reads lighter.
+      expect(contrastRatio(HATCH, CARD)).toBeGreaterThanOrEqual(3);
+      expect(contrastRatio(darkest, CARD), darkest).toBeGreaterThanOrEqual(3);
+    });
+  });
+}
 
 test("keeps schools whose province is not on the map in words and in the table", async ({ page }) => {
   // The default dataset's provinces are invented, so none of its schools is in a province the map has.
