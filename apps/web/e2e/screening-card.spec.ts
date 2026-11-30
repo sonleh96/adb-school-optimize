@@ -23,6 +23,7 @@
  *  9. A long unbroken name spills out of the tooltip or the card (R1, R5) -> "an unbroken name..."
  * 10. Twins read the same, names in sentences are not set apart, ties are unmarked or noted twice (R15, R16, R18)
  *                                                                       -> "twins...", "ties..."
+ * 10b. The card's tie note breaks onto a line of its own at the other school's name -> "the card's tie note..."
  * 11. No data, or a failed load, shows an error, or leaves actions working (R14) -> "no schools...", "a failed load..."
  */
 import type { Page } from "@playwright/test";
@@ -437,6 +438,25 @@ test("tied rows say who they are level with, with names set apart, and the tie r
   await expect(page.locator("[data-region=tie-rule]")).toHaveText(
     "When two schools are exactly level, the one whose name comes first alphabetically goes first."
   );
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  test("the card's tie note keeps the other school's name inside its sentence", async ({ page, context }) => {
+    await useMockDataset(context, "drivers");
+    await page.goto("/screening");
+    await orderedRow(page, "Noise Solar").click();
+    const context_ = page.getByTestId("card-context");
+    await expect(context_).toContainText("Noise Generator");
+    // Every span inside the line flows with its words; only the line itself starts on a new line.
+    const blocks = await context_.evaluate((line) =>
+      [...line.querySelectorAll("span")]
+        .filter((span) => getComputedStyle(span).display !== "inline")
+        .map((span) => span.textContent)
+    );
+    expect(blocks).toEqual([]);
+  });
 });
 
 test("no schools at all shows one sentence and Check again, with every action off", async ({
