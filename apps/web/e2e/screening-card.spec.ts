@@ -4,7 +4,8 @@
  *  1. The card states a second place, or reasons out of order, or the need parts outside the need box
  *                                                                       -> "a complete school's card..."
  *  1b. A part of school need says nothing of how its record compares with the list, drops its bar, or keeps its bare
- *     value while the method details lose it                           -> "each part of school need...", and the
+ *     value while the method details lose it, or a part that is not a reason compares without giving its own record
+ *                                                                       -> "each part of school need...", and the
  *                                                                          range school's card
  *  2. A range school reads as one rank, or a missing figure reads as 0 or splits its label (R9, R10)
  *                                                                       -> "a range school's card..."
@@ -89,10 +90,10 @@ test("a complete school's card states one rank, its reasons with the school need
   await expect(parts.nth(1)).toContainText("2Remoteness");
   await expect(parts.nth(2)).toContainText("3Teacher housing shortfall");
   await expect(parts.nth(3)).toHaveText(
-    "Missing facility types5 in 10 schools in the list record more facility types."
+    "Missing facility typesIt has no workshop, practical-skills room, home-economics room or computer laboratory. 5 in 10 schools in the list record more facility types."
   );
   await expect(parts.nth(4)).toHaveText(
-    "Power and waterFewer than 1 in 10 schools in the list record power and water sources that add less to school need; 9 in 10 score the same."
+    "Power and waterIts power comes from a generator and its water from a tank. Fewer than 1 in 10 schools in the list record power and water sources that add less to school need; 9 in 10 score the same."
   );
   await expect(why.locator("[data-region=inspector-record]")).toHaveText(
     "All of the inputs this rule uses are recorded."
@@ -131,11 +132,25 @@ test("each part of school need keeps its bar and says how its record compares wi
     // 1 scores less, 20 score the same.
     "Fewer than 1 in 10 schools in the list record power and water sources that add less to school need; 9 in 10 score the same.",
   ];
+  // The first three parts are the card's reasons, whose sentences give the school's own record; the other two say it
+  // on a line of their own, above the comparison, so every line has a figure to start from.
+  const own = [
+    null,
+    null,
+    null,
+    "It has no workshop, practical-skills room, home-economics room or computer laboratory.",
+    "Its power comes from a generator and its water from a tank.",
+  ];
   for (const [i, text] of lines.entries()) {
     const part = parts.nth(i);
-    await expect(part.locator("[data-region=need-standing]")).toHaveText(text);
+    const standing = part.locator("[data-region=need-standing]");
+    await expect(standing).toHaveText(own[i] === null ? text : `${own[i]} ${text}`);
+    if (own[i] === null) await expect(standing.locator("[data-region=need-own]")).toHaveCount(0);
+    else await expect(standing.locator("[data-region=need-own]")).toHaveText(`${own[i]} `);
     // The line is the part's last, under the reason when the part is one, and the bar stays beside the name.
-    await expect(part.locator(":scope > :last-child")).toHaveText(text);
+    await expect(part.locator(":scope > :last-child")).toHaveText(
+      own[i] === null ? text : `${own[i]} ${text}`
+    );
     await expect(part.locator("[class*=bar]")).toHaveCount(1);
   }
   // The part's value is no longer on the plain card.

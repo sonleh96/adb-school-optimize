@@ -738,6 +738,11 @@ suite("the port says what the prototype says [needs RISE_PNG_DESIGN_ROOT]", () =
               run(() => proto.partStanding(s, r, k, data.schools)),
               run(() => (port as Api).partStanding(s, r, k, data.schools))
             );
+            sameOutcome(
+              `${tag} ${t} partOwnSentence(${k})`,
+              run(() => proto.partOwnSentence(s, k)),
+              run(() => (port as Api).partOwnSentence(s, k))
+            );
             // The figure the explore page places the school by, which the line compares.
             sameOutcome(
               `${tag} ${t} partFigure(${k})`,
