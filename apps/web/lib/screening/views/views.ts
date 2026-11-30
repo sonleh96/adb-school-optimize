@@ -6,6 +6,8 @@
  * every load, by role, so a seed never names a school by id and a seed whose subject the data lacks is not offered.
  * Nothing stored means the seeds alone. Storage that is blocked or holds junk reads as nothing stored.
  */
+import { withSchoolIds } from "../school-ids";
+import type { SchoolKey } from "../types";
 import { type Known, type WorkspaceState, searchWithState, shownRule } from "../workspace/state";
 
 const SEED_KEYS = ["top", "urgency", "range", "queue"] as const;
@@ -182,6 +184,26 @@ export function withSaved<T extends readonly Entry[] | null>(
 ): T | Entry[] {
   if (!canSave(entries)) return entries;
   return [...(entries ?? SEED_ENTRIES), { name: cleanName(name), q: q.replace(/^\?/, "") }];
+}
+
+/**
+ * What is kept with every school key from before permanent IDs replaced by its ID, so a view keeps its school once
+ * the old keys are no longer served. `entries` itself when no view holds an old key.
+ */
+export function withSchoolIdsKept<T extends readonly Entry[] | null>(
+  entries: T,
+  legacyKeys: ReadonlyMap<string, SchoolKey>
+): T | Entry[] {
+  if (!entries) return entries;
+  let changed = false;
+  const next = entries.map((entry) => {
+    if ("seed" in entry) return entry;
+    const q = withSchoolIds(entry.q, legacyKeys);
+    if (q === null) return entry;
+    changed = true;
+    return { ...entry, q };
+  });
+  return changed ? next : entries;
 }
 
 const sameEntry = (a: Entry, b: Entry): boolean =>

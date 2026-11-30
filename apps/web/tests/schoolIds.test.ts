@@ -8,6 +8,8 @@
  *  4. An unknown 32-character key opens some other school.
  *  5. The second school of a link (the hovered one) keeps its old key and points at nothing.
  *  6. An API from before IDs sends no old keys, and its own 32-character keys stop opening schools.
+ *  7. A saved view keeps its old key in storage, so it loses its school once the old keys stop being served; or the
+ *     rewrite touches storage when there is nothing to rewrite, or rewrites a key nobody names.
  */
 import { describe, expect, it } from "vitest";
 
@@ -15,6 +17,8 @@ import { parseWith } from "@/lib/screening/schema";
 import { legacyKeysOf } from "@/lib/screening/school-ids";
 import { type InputsResponse, type RuleId, type SchoolKey, inputsResponse } from "@/lib/screening/types";
 import { droppedKeys, linkOf, stateOf } from "@/lib/screening/views/pack";
+import { createViewsStore } from "@/lib/screening/views/store";
+import { VIEWS_KEY } from "@/lib/screening/views/views";
 import { type Known, revalidate, searchWithState, stateFromSearch } from "@/lib/screening/workspace/state";
 import { createWorkspaceStore } from "@/lib/screening/workspace/store";
 
@@ -26,7 +30,7 @@ const UNKNOWN_OLD = "00000000000000000000000000000000";
 const A = "PNG-SEC-9001";
 const B = "PNG-SEC-9002";
 
-const inputs = (schools: { school_key: string; legacy_key?: unknown }[]): InputsResponse =>
+const inputs = (schools: { school_key: string; legacy_keys?: unknown }[]): InputsResponse =>
   parseWith(
     inputsResponse,
     {
@@ -38,8 +42,8 @@ const inputs = (schools: { school_key: string; legacy_key?: unknown }[]): Inputs
 
 const legacyKeys = legacyKeysOf(
   inputs([
-    { school_key: A, legacy_key: OLD_A },
-    { school_key: B, legacy_key: OLD_B },
+    { school_key: A, legacy_keys: [OLD_A] },
+    { school_key: B, legacy_keys: [OLD_B] },
   ])
 );
 const known: Known = { ruleIds: RULES, defaultRule: S, schoolKeys: new Set([A, B]), legacyKeys };
@@ -125,7 +129,58 @@ describe("an API from before permanent IDs", () => {
     expect(stateFromSearch(`?school=${OLD_B}`, before).school).toBe(OLD_B as SchoolKey);
   });
 
-  it("is read even when an old key is not text", () => {
-    expect(legacyKeysOf(inputs([{ school_key: A, legacy_key: 7 }])).size).toBe(0);
+  it("is read even when the old keys are not a list of text", () => {
+    expect(legacyKeysOf(inputs([{ school_key: A, legacy_keys: 7 }])).size).toBe(0);
+    expect(legacyKeysOf(inputs([{ school_key: A, legacy_keys: [7] }])).size).toBe(0);
+  });
+});
+
+describe("old keys of more than one version", () => {
+  it("each open the school", () => {
+    const keys = legacyKeysOf(inputs([{ school_key: A, legacy_keys: [OLD_A, OLD_B] }]));
+    expect([keys.get(OLD_A), keys.get(OLD_B)]).toEqual([A, A]);
+  });
+});
+
+describe("the saved views kept in the browser", () => {
+  const storage = (text: string) => {
+    const kept = new Map([[VIEWS_KEY, text]]);
+    let writes = 0;
+    return {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        writes += 1;
+        kept.set(key, value);
+      },
+      removeItem: (key: string) => void kept.delete(key),
+      text: () => kept.get(VIEWS_KEY),
+      writes: () => writes,
+    };
+  };
+  const kept = (views: unknown[]) => JSON.stringify({ v: 1, views });
+
+  it("keep the ID in place of a school's old key, and nothing else changes", () => {
+    const browser = storage(
+      kept([
+        { seed: "top" },
+        { name: "Board", q: `rule=additive_no_u&school=${OLD_A}&view=queue` },
+        { name: "Other", q: `rule=additive_u&school=${UNKNOWN_OLD}` },
+      ])
+    );
+    createViewsStore(browser).keepSchoolIds(legacyKeys);
+
+    expect(JSON.parse(browser.text()!).views).toEqual([
+      { seed: "top" },
+      { name: "Board", q: `rule=additive_no_u&school=${A}&view=queue` },
+      { name: "Other", q: `rule=additive_u&school=${UNKNOWN_OLD}` },
+    ]);
+  });
+
+  it("are not written when none holds an old key, or no old keys are known", () => {
+    const browser = storage(kept([{ name: "Board", q: `rule=additive_no_u&school=${A}` }]));
+    const store = createViewsStore(browser);
+    store.keepSchoolIds(legacyKeys);
+    store.keepSchoolIds(new Map());
+    expect(browser.writes()).toBe(0);
   });
 });
