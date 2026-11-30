@@ -46,14 +46,25 @@ const PERSISTENT_FLAG: Readonly<Record<PersistenceRule, string>> = Object.freeze
 });
 
 /**
+ * The most a school just above the line can have stayed in the top 20, in percent of runs, rounded up to one decimal so
+ * the stated ceiling is never below the true one (a margin of 1.131 points says 81.2, not 81.1). Null when the margin is
+ * unknown or rounds to 0, as `marginPoints` decides.
+ */
+function nearLineCeiling(margin: number | undefined): number | null {
+  if (marginPoints(margin) === null) return null;
+  // toFixed(6) drops binary noise first, so a ceiling that is exact to one decimal is not pushed up a step.
+  return Math.ceil(Number(((80 + margin! * 100) * 10).toFixed(6))) / 10;
+}
+
+/**
  * A flagged school whose lowest frequency is just above the line, in one sentence. The margin is how far above the
  * line the rule's test counts as just above, as a fraction: its standard error times the number of standard errors
  * its band spans, from the provenance block of the list of the rule the test was run for. Without it the sentence
  * states no number.
  */
 export function persistentNearLine(margin?: number): string {
-  const pts = marginPoints(margin);
-  return `It only just cleared 8 in 10${pts === null ? "" : `: at one size of change it stayed in the top 20 in no more than ${Number((80 + pts).toFixed(1))}% of runs`}, so another set of random runs could take it under 8 in 10.`;
+  const ceiling = nearLineCeiling(margin);
+  return `It only just cleared 8 in 10${ceiling === null ? "" : `: at one size of change it stayed in the top 20 in no more than ${ceiling}% of runs`}, so another set of random runs could take it under 8 in 10.`;
 }
 
 /* --------------------------------------------------------- fixed strings */
