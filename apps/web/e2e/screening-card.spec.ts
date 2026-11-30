@@ -92,7 +92,7 @@ test("a complete school's card states one rank, its reasons with the school need
     "Missing facility types5 in 10 schools in the list record more facility types."
   );
   await expect(parts.nth(4)).toHaveText(
-    "Power and waterFewer than 1 in 10 schools in the list record power and water that add less to school need; 9 in 10 score the same."
+    "Power and waterFewer than 1 in 10 schools in the list record power and water sources that add less to school need; 9 in 10 score the same."
   );
   await expect(why.locator("[data-region=inspector-record]")).toHaveText(
     "All of the inputs this rule uses are recorded."
@@ -129,7 +129,7 @@ test("each part of school need keeps its bar and says how its record compares wi
     // 12 record more than its two facility types, 5 fewer, 4 the same.
     "5 in 10 schools in the list record more facility types.",
     // 1 scores less, 20 score the same.
-    "Fewer than 1 in 10 schools in the list record power and water that add less to school need; 9 in 10 score the same.",
+    "Fewer than 1 in 10 schools in the list record power and water sources that add less to school need; 9 in 10 score the same.",
   ];
   for (const [i, text] of lines.entries()) {
     const part = parts.nth(i);

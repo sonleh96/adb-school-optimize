@@ -229,10 +229,10 @@ describe("comparing a part of school need with the list", () => {
     expect(one("facilities", { types: 6 }, { types: 4 })).toBe(`${the} records fewer facility types.`);
     // The method scores a generator and water from a river 0.85, the grid and piped water 0.2.
     expect(one("services", { services: 0.85 }, { services: 0.2 })).toBe(
-      `${the} records power and water that add less to school need.`
+      `${the} records power and water sources that add less to school need.`
     );
     expect(one("services", { services: 0.35 }, { services: 0.6 })).toBe(
-      `${the} records power and water that add more to school need.`
+      `${the} records power and water sources that add more to school need.`
     );
     expect(one("locality", { remoteness: 1 }, { remoteness: 0.2 })).toBe(
       `${the} is recorded as less remote.`
@@ -283,7 +283,7 @@ describe("comparing a part of school need with the list", () => {
     const solarTank = (0.4 + 0.5) / 2;
     expect(generatorPiped).not.toBe(solarTank);
     const level =
-      "The one other school in the list records power and water that add the same to school need.";
+      "The one other school in the list records power and water sources that add the same to school need.";
     expect(
       line(rec("s", { services: generatorPiped }), [rec("a", { services: solarTank })], "services")
     ).toBe(level);
