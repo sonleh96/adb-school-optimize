@@ -110,11 +110,12 @@ export const FILLS: Readonly<Record<Exclude<ShadeKey, "none">, string>> = {
  */
 export const PALE_EDGE = "#6f7889";
 /**
- * The hatching that tells none from 0, 3.1:1 on the white it is drawn over: the 0 tint is only 1.3:1 on white, so the
- * hatching is the cue that keeps the two apart, and it holds 3:1 as a mark must. It stays lighter than the edge, which
- * draws the province.
+ * The hatching that tells none from 0, 4.1:1 on the white it is drawn over: the 0 tint is only 1.3:1 on white, so the
+ * hatching is the cue that keeps the two apart, and it must hold 3:1 as a mark. Its colour has the margin a thin line
+ * needs: on a 1x screen 320 to 360 px wide no pixel of the 2 px line is fully covered, and a 3.1:1 colour drew at
+ * 2.7:1 there. It stays lighter than the edge, which draws the province.
  */
-export const HATCH = "#8a92a0";
+export const HATCH = "#767e8d";
 /** The card the map sits on, and the gap between two provinces: every bin's fill is at least 4:1 against it. */
 export const CARD = "#ffffff";
 

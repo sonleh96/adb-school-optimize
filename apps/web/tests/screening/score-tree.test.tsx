@@ -12,6 +12,9 @@
  *  5. The diagram's words break the writing rules    -> "words every rule's diagram within the writing rules"
  *  6. A reader who adds up the shares listed under a total gets another number than the one stated, because each
  *     share was rounded                              -> "states no total that the shares under it do not add up to"
+ *  7. A group of written percents (S0's top parts, T0's parts of its combined factors) adds up to 100.2% and nothing
+ *     says why, or the line saying so shows where every group adds up
+ *                                                    -> "says the shares are rounded exactly when a group ..."
  */
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
@@ -308,6 +311,39 @@ describe("the diagram of how much each part counts", () => {
           problems.push(`${id}: the shares add up to 100%, but the last row does not say so`);
       }
     expect(problems).toEqual([]);
+  });
+
+  it("says the shares are rounded exactly when a group of written percents does not add up to 100", () => {
+    // Read from the words alone: each group of rows written in percents, of the score or of the row above them.
+    const tenths = (words: string): number | null => {
+      const match = /^(\d+)(?:\.(\d))?%/.exec(words);
+      return match ? Number(match[1]) * 10 + Number(match[2] ?? 0) : null;
+    };
+    const groupsOff = (parts: Drawn[]): boolean => {
+      const shares = parts.map((p) => tenths(p.share));
+      const off = shares.every((t) => t !== null) && shares.reduce((t, x) => t! + x!, 0) !== 1000;
+      return off || parts.some((p) => p.parts.length > 0 && groupsOff(p.parts));
+    };
+    const noted: Record<string, boolean | string | null> = {};
+    for (const id of RULE_IDS) {
+      const { figure, items } = draw(id, PLAIN);
+      if (items.length === 0) continue;
+      const note = figure!.querySelector("[data-region=tree-rounded]");
+      expect(note !== null, id).toBe(groupsOff(items));
+      noted[id] = note !== null;
+      if (note) noted[`${id} words`] = note.textContent;
+    }
+    // The two rules in nineteenths say it; the rules whose shares are whole percents do not.
+    // Each names the group that misses 100, so it is not read as about the last row's 100%.
+    expect(noted).toMatchObject({
+      additive_no_u: true,
+      "additive_no_u words": SCORE_TREE.rounded(["score"]),
+      bottleneck_no_u: true,
+      "bottleneck_no_u words": SCORE_TREE.rounded(["combined"]),
+      additive_u: false,
+      bottleneck_u: false,
+      benchmark: false,
+    });
   });
 
   it("words every rule's diagram within the writing rules", () => {

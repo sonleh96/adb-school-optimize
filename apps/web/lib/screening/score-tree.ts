@@ -127,6 +127,28 @@ export function writtenTotal(shares: readonly Share[]): string | null {
 /** One share as a share of another, such as a part of the combined factors as a share of them. */
 export const shareOf = (part: Share, whole: Share): Share => fraction(part.n * whole.d, part.d * whole.n);
 
+/**
+ * The groups of shares the diagram writes that add up, as written, to more or less than their whole: "score" when a
+ * rule's top parts do, as shares of the score, and "combined" when a combined-factors term's parts do, as shares of
+ * it. S0's nineteenths come to 100.2% at the top and T0's under its combined factors. The parts of school need are
+ * written as fifths, which add up. Empty when every group adds up.
+ */
+export function roundedGroups(tree: ScoreTree): ("score" | "combined")[] {
+  if (tree.kind !== "sum") return [];
+  const off = (shares: readonly Share[]) => writtenTotal(shares) === null;
+  const groups: ("score" | "combined")[] = [];
+  if (off(tree.branches.map((branch) => branch.share))) groups.push("score");
+  if (
+    tree.branches.some(
+      (branch) =>
+        branch.part.kind === "combined" &&
+        off(branch.children.map((child) => shareOf(child.share, branch.share)))
+    )
+  )
+    groups.push("combined");
+  return groups;
+}
+
 /** The rule's weights, each a known input stated once with a fraction its number agrees with; null otherwise. */
 function weightsOf(rule: Rule): { readonly input: Input; readonly share: Share }[] | null {
   const out: { input: Input; share: Share }[] = [];

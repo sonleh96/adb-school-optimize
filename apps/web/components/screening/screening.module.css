@@ -1036,9 +1036,10 @@
   grid-template-columns: minmax(0, 1fr) 8px;
 }
 /* A range is one phrase, "1st to 9th", so its column grows to hold it on one line rather than stack its best rank
-   alone on top, where a reader takes it for a single place. */
+   alone on top, where a reader takes it for a single place. It never shrinks below a point row's column, so a short
+   range does not pull its name left of the names around it. */
 .row[data-cohort="interval"] {
-  grid-template-columns: auto minmax(0, 1fr) 8px;
+  grid-template-columns: minmax(46px, auto) minmax(0, 1fr) 8px;
 }
 li + li > .row::before {
   content: "";
@@ -1860,7 +1861,8 @@ li:has(> .row[aria-pressed="true"]) + li > .row::before {
   font-weight: 600;
   color: var(--ink);
 }
-.heroLabel span {
+/* The context line under the label starts on a line of its own; the names inside it flow with its words. */
+.heroLabel > span {
   display: block;
 }
 
@@ -1952,6 +1954,12 @@ li:has(> .row[aria-pressed="true"]) + li > .row::before {
   font-size: 12px;
   line-height: 17px;
   text-wrap: pretty;
+}
+/* A part that is not one of the reasons says its own record on a line of its own, above its comparison. */
+.needOwn {
+  display: block;
+  margin-bottom: 1px;
+  color: var(--ink-2);
 }
 .needParts li[data-on] .needStanding {
   color: var(--ink-2);
@@ -2805,13 +2813,26 @@ li:has(> .row[aria-pressed="true"]) + li > .row::before {
   }
 }
 
-/* Forced colours drop the ring and the white fill that mark a switch's chosen side, so an outline inside the button
-   marks it. The focus ring is an outline too, so it takes over while the chosen side has the keyboard. */
+/* Forced colours drop the ring and the white fill that mark a switch's chosen side, so the chosen side is filled with
+   the system's selection colour instead, and the outline keeps one meaning: focus. Filling it takes the button out of
+   forced colours, its focus ring included, so that ring is set to the system's text colour, or it would keep the
+   page's navy and all but vanish on a dark theme. */
 @media (forced-colors: active) {
-  .ruleButton[aria-pressed="true"]:not(:focus-visible),
-  .segmented button[aria-pressed="true"]:not(:focus-visible),
-  .paneSwitch button[aria-pressed="true"]:not(:focus-visible) {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
+  .ruleButton[aria-pressed="true"],
+  .segmented button[aria-pressed="true"],
+  .paneSwitch button[aria-pressed="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .ruleButton[aria-pressed="true"] *,
+  .segmented button[aria-pressed="true"] *,
+  .paneSwitch button[aria-pressed="true"] * {
+    color: inherit;
+  }
+  .ruleButton[aria-pressed="true"]:focus-visible,
+  .segmented button[aria-pressed="true"]:focus-visible,
+  .paneSwitch button[aria-pressed="true"]:focus-visible {
+    outline-color: CanvasText;
   }
 }

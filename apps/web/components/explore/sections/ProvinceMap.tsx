@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import type { StaticImageData } from "next/image";
-import { type CSSProperties, useId, useMemo, useState } from "react";
+import { type CSSProperties, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { provinceCounts, ranksOf } from "@/lib/explore/province";
 
@@ -38,6 +38,8 @@ import styles from "./province-map.module.css";
 /** The boundary file, served as a static file: its outlines never ride in the page's script. */
 const BOUNDARIES = (boundaries as StaticImageData).src;
 const SHADE_ORDER: readonly ShadeKey[] = ["0", ...BINS.map((bin) => bin.key), "none"];
+/** The hatch's period on the screen, in CSS pixels; its line is 2 px of it (`.hatch`). */
+const HATCH_EVERY_PX = 6;
 const COLOURS = { "--card": CARD, "--pale-edge": PALE_EDGE, "--hatch": HATCH } as CSSProperties;
 /** The question's id, fixed like the other sections' so a link to it holds however the page's tree changes. */
 const HEADING_ID = "explore-province-map";
@@ -108,6 +110,19 @@ export function ProvinceMap({
   const tableId = useId();
   // A fill names its pattern by id in a url(), where the characters useId adds would end the reference.
   const hatchId = `province-hatch-${useId().replace(/[^A-Za-z0-9_-]/g, "")}`;
+  // The hatch is sized on the screen, not on the map: a pattern in map units thins as the map shrinks, and on a phone
+  // its line fell under 3:1 against white. `unitsPerPx` turns the pattern's screen pixels into map units.
+  const plot = useRef<HTMLDivElement>(null);
+  const [plotWidth, setPlotWidth] = useState(0);
+  useLayoutEffect(() => {
+    const element = plot.current;
+    if (!element) return;
+    setPlotWidth(element.clientWidth);
+    const observer = new ResizeObserver(() => setPlotWidth(element.clientWidth));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  const unitsPerPx = plotWidth > 0 ? MAP_VIEW.width / plotWidth : 1;
 
   const answer = answerOf(view);
   const markedProvince = marked ? provinceNamed(view, marked.province) : null;
@@ -160,6 +175,7 @@ export function ProvinceMap({
         {/* Names on a map wide enough to hold them; on a narrower one, numbers and a key under the map. */}
         <div className={styles.mapBox}>
           <div
+            ref={plot}
             className={styles.plot}
             style={{ aspectRatio: `${MAP_VIEW.width} / ${MAP_VIEW.height}` }}
             data-state={shapes.data ? "drawn" : shapes.isError ? "failed" : "loading"}
@@ -172,15 +188,16 @@ export function ProvinceMap({
                 focusable="false"
               >
                 <defs>
+                  {/* A 2 px line every 6 px on the screen, at any width. */}
                   <pattern
                     id={hatchId}
-                    width="8"
-                    height="8"
+                    width={HATCH_EVERY_PX}
+                    height={HATCH_EVERY_PX}
                     patternUnits="userSpaceOnUse"
-                    patternTransform="rotate(45)"
+                    patternTransform={`rotate(45) scale(${unitsPerPx})`}
                   >
-                    <rect className={styles.hatchGround} width="8" height="8" />
-                    <line className={styles.hatch} x1="0" y1="0" x2="0" y2="8" />
+                    <rect className={styles.hatchGround} width={HATCH_EVERY_PX} height={HATCH_EVERY_PX} />
+                    <line className={styles.hatch} x1="0" y1="0" x2="0" y2={HATCH_EVERY_PX} />
                   </pattern>
                 </defs>
                 <g>

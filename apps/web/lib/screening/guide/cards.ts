@@ -95,6 +95,7 @@ function examplesFor(ctx: CardContext, key: string): { examples: Example[]; note
     s ? [{ text: copy.segments.rankSentence(s, rule, { name: true, ...opts }), school: s.id }] : [];
   // An example about another school can still say word for word what the open card says (two schools with no
   // facility of the six read the same), so the example is the first school of its role whose sentence differs.
+  // When every one would repeat the card, there is no example: the card already shows it.
   const openSchool = open ? (ctx.schools.find((x) => x.id === open) ?? null) : null;
   const said = (school: CopySchool, text: (s: CopySchool) => string): string | null => {
     try {
@@ -115,7 +116,7 @@ function examplesFor(ctx: CardContext, key: string): { examples: Example[]; note
     const onCard = openSchool ? said(openSchool, text) : null;
     const s =
       list.find((x) => x.id !== open && said(x, text) !== null && said(x, text) !== onCard) ??
-      list.find((x) => x.id !== open) ??
+      (onCard === null ? list.find((x) => x.id !== open) : undefined) ??
       null;
     return s ? [{ who: copy.distinctName(s), text: plain(text(s)), school: s.id }] : [];
   };
