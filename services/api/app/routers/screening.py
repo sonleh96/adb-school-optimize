@@ -143,12 +143,24 @@ def _rule(rule_id: str) -> Rule:
 
 
 def _version(connection, requested: str | None) -> VersionEntry:
-    """The requested input version, or the latest one."""
+    """The requested input version, or the one an operator marked as the default.
+
+    The default is never guessed from load order: with versions loaded and none marked, the API refuses with 503,
+    because the fix is an operator's ``set_default_input_version``, not a different request.
+    """
     entries = list_versions(connection)
     if not entries:
         raise ApiError("No screening input version is loaded.", status_code=404, code="no_input_versions")
     if requested is None:
-        return entries[0]
+        for entry in entries:
+            if entry.is_default:
+                return entry
+        raise ApiError(
+            "No screening input version is marked as the default. Name one with input_version.",
+            status_code=503,
+            code="no_default_input_version",
+            details={"known": [e.version.input_version for e in entries]},
+        )
     for entry in entries:
         if entry.version.input_version == requested:
             return entry
@@ -280,7 +292,7 @@ def _persistence_out(found: store.PersistenceSet | None) -> PersistenceOut | Non
 
 
 def _version_out(
-    entry: VersionEntry, is_default: bool, persistence: dict[str, dict[str, store.PersistenceSet]]
+    entry: VersionEntry, persistence: dict[str, dict[str, store.PersistenceSet]]
 ) -> InputVersionOut:
     v = entry.version
     return InputVersionOut(
@@ -289,7 +301,7 @@ def _version_out(
         input_sha256=v.input_sha256,
         record_count=v.record_count,
         created_at=v.created_at,
-        is_default=is_default,
+        is_default=entry.is_default,
         rules_available=list(entry.rules_available),
         persistence=[
             _persistence_out(found) for _, found in sorted(persistence.get(v.input_version, {}).items())
@@ -370,7 +382,7 @@ def get_rules(request: Request):
     body = RulesResponse(
         default_rule_id=DEFAULT_RULE_ID,
         rules=[_rule_out(rule, versions, persistence) for rule in RULES.values()],
-        input_versions=[_version_out(e, i == 0, persistence) for i, e in enumerate(versions)],
+        input_versions=[_version_out(e, persistence) for e in versions],
     )
     return _json(request, body)
 
@@ -381,8 +393,8 @@ def get_input_versions(request: Request):
         versions = list_versions(connection)
         persistence = store.read_persistence_sets(connection)
     body = InputVersionsResponse(
-        default_input_version=versions[0].version.input_version if versions else None,
-        input_versions=[_version_out(e, i == 0, persistence) for i, e in enumerate(versions)],
+        default_input_version=next((e.version.input_version for e in versions if e.is_default), None),
+        input_versions=[_version_out(e, persistence) for e in versions],
     )
     return _json(request, body)
 

@@ -25,6 +25,7 @@ from .errors import ApiError
 class VersionEntry:
     version: store.InputVersion
     rules_available: tuple[str, ...]
+    is_default: bool
 
 
 def legacy_school_key(input_version: str, source_school_name: str) -> str:
@@ -112,18 +113,23 @@ class SchoolRow:
 
 
 def list_versions(connection: psycopg.Connection) -> tuple[VersionEntry, ...]:
-    """Every input version, newest first, with the rules that have a stored run. The first is the default."""
+    """Every input version, newest first, with the rules that have a stored run and whether it is the default.
+
+    The default is the stored flag, not the position: loading a newer version does not make it the default.
+    """
     with connection.cursor(row_factory=dict_row) as cursor:
         cursor.execute(
             "select v.input_version, v.description, v.source_manifest, v.input_sha256, v.record_count, v.created_at, "
-            "coalesce(array_agg(distinct r.rule_id) filter (where r.rule_id is not null), '{}') as rules "
+            "v.is_default, coalesce(array_agg(distinct r.rule_id) filter (where r.rule_id is not null), '{}') as rules "
             "from screening_input_versions v left join screening_runs r using (input_version) "
             "group by v.input_version order by v.created_at desc, v.input_version desc"
         )
         rows: list[dict[str, Any]] = cursor.fetchall()
     return tuple(
         VersionEntry(
-            store.InputVersion(**{k: v for k, v in row.items() if k != "rules"}), tuple(sorted(row["rules"]))
+            store.InputVersion(**{k: v for k, v in row.items() if k not in ("rules", "is_default")}),
+            tuple(sorted(row["rules"])),
+            row["is_default"],
         )
         for row in rows
     )

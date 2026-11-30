@@ -19,6 +19,7 @@ import hashlib
 from pathlib import Path
 
 import pytest
+from app import screening_store as store
 from app.ingestion.load_school_crosswalk import (
     PINNED_SHA256,
     CrosswalkRefused,
@@ -204,7 +205,8 @@ OLD_KEY = "521c380ccd4eb8405e00621adc037ddb"
 def test_a_key_made_before_ids_opens_its_school_after_a_newer_version_becomes_the_default(api, connection):
     loaded = load_synthetic(connection, api_records())
     served_before_ids(connection, loaded.input_version)
-    load_with_ids(connection, api_records(), "synthetic-v2")  # loaded later, so it is the default now
+    load_with_ids(connection, api_records(), "synthetic-v2")
+    store.set_default_input_version(connection, "synthetic-v2")
     assert api.get(f"{API}/rules").json()["input_versions"][0]["input_version"] == "synthetic-v2"
 
     inputs = api.get(f"{API}/inputs").json()

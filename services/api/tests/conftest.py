@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 from psycopg import sql
 from psycopg.conninfo import make_conninfo
 from screening_db_helpers import (
+    DEFAULT_VERSION_MIGRATION,
     SCREENING_MIGRATION,
     DatabaseTestsUnavailable,
     apply_migrations,
@@ -132,6 +133,12 @@ def connection_before_persistence(migrated_template):
 def connection_before_per_rule_persistence(migrated_template):
     """A fresh database with the migrations before 007 applied; the test applies 007 itself."""
     yield from _connection_before("007_screening_persistence_per_rule.sql", "pre7")
+
+
+@pytest.fixture
+def connection_before_default_version(migrated_template):
+    """A fresh database with the migrations before 009 applied; the test applies 009 itself."""
+    yield from _connection_before(DEFAULT_VERSION_MIGRATION.name, "pre9")
 
 
 @pytest.fixture
