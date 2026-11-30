@@ -159,24 +159,46 @@ test("with sign-in required, every picture the homepage offers is public", async
   }
 });
 
-test("with sign-in required, the workspace, the explore page and the API still send a signed-out person to sign in", async ({
+test("with sign-in required, the workspace and the explore page still send a signed-out person to sign in", async ({
   request,
 }) => {
-  // A static file's extension exempts it only at the root: under the API or a page, it is checked like the rest.
+  // A static file's extension exempts it only at the root: under a page, it is checked like the rest.
   for (const file of [
     "/screening",
     "/explore",
     "/explore/x.png",
-    "/api/v1/screening/rules",
-    "/api/v1/x.ico",
-    "/api/v1/x.png",
-    "/api/v1/screening/schools/a.svg",
     "/screening/manifest.webmanifest",
     "/screening/x.png",
   ]) {
     const response = await request.get(`${ORIGIN}${file}`, { maxRedirects: 0 });
     expect(response.status(), file).toBe(307);
     expect(new URL(response.headers()["location"], ORIGIN).pathname, file).toBe("/sign-in");
+  }
+});
+
+// Failure mode: a page's script asks for a token or for data after its session has ended, and the proxy answers with
+// a redirect to the sign-in page. `fetch` follows it, reads the page's HTML as JSON and fails, so the workspace says
+// the API sent something it cannot read instead of "Your session has ended" with a way to sign in. The answer must be
+// a refusal the script can read, and the API path must still be refused, whatever it ends in.
+test("with sign-in required, a signed-out script's request is refused with a 401, not sent to the sign-in page", async ({
+  request,
+}) => {
+  for (const path of [
+    "/auth/token",
+    "/auth/user",
+    "/api/v1/screening/rules",
+    "/api/v1/screening/inputs",
+    "/api/v1/x.ico",
+    "/api/v1/x.png",
+    "/api/v1/screening/schools/a.svg",
+  ]) {
+    const response = await request.get(`${ORIGIN}${path}`, { maxRedirects: 0 });
+    expect(response.status(), path).toBe(401);
+    expect(response.headers()["location"], path).toBeUndefined();
+    expect(response.headers()["cache-control"], path).toContain("no-store");
+    expect(await response.json(), path).toEqual({
+      error: { code: "unauthorized", message: "Authentication is required." },
+    });
   }
 });
 
