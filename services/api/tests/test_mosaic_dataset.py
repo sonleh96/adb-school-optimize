@@ -29,6 +29,7 @@ M19. A rebuild against a changed crosswalk loads, even by a change of case only,
 M20. A proxy named in HTTP_PROXY, HTTPS_PROXY or ALL_PROXY receives the request and the key.
 M21. The archive is renamed into place although the commit itself fails.
 M22. An archive folder that cannot be made ends in a traceback, or a refusal leaves folders the load made.
+M23. A key with a line ending or another stray character is printed whole in the refusal, or is sent.
 """
 
 from __future__ import annotations
@@ -822,3 +823,33 @@ def test_an_archive_folder_under_a_file_is_refused_cleanly(connection, database_
     assert "the archive cannot be written to" in result.stderr
     assert "Traceback" not in result.stderr
     assert versions(connection) == 0
+
+
+# M23 ------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("stray", ["\r", "\n", " ", "\t"])
+def test_a_key_with_a_stray_character_is_refused_and_never_printed(
+    connection, database_url, app_files, tmp_path, stray
+):
+    with mosaic_serving() as server:
+        result = run(
+            database_url,
+            *app_files,
+            "--input-version",
+            VERSION,
+            "--mosaic-release",
+            RELEASE,
+            "--archive-dir",
+            str(tmp_path / "archive"),
+            url=server.url,
+            env={"MOSAIC_API_KEY": KEY + stray},
+        )
+
+    assert result.returncode == 1
+    assert "MOSAIC_API_KEY holds a space, a line ending" in result.stderr
+    assert "Traceback" not in result.stderr
+    assert KEY not in result.stdout + result.stderr
+    assert server.requests == []
+    assert versions(connection) == 0
+    assert not (tmp_path / "archive").exists()
