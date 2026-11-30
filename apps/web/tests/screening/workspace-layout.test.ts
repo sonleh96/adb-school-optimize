@@ -86,7 +86,7 @@ describe("whyBlocks", () => {
     { key: "facilities", sentence: "It has no facilities." },
   ];
 
-  it("numbers the reasons by size wherever they sit, and puts the need parts in one box, numbered parts first", () => {
+  it("numbers the reasons in the order they are read, and puts the need parts in one box, numbered parts first", () => {
     expect(whyBlocks(text, drivers, NEED)).toEqual({
       // Everything before the first reason is the lead, as the design sets it.
       lead: "Three things add most to its score under the rule. Two are parts of its school need, the measure built from five parts of its own record.",
@@ -94,22 +94,23 @@ describe("whyBlocks", () => {
         {
           kind: "need",
           parts: [
-            { key: "classrooms", n: 2, sentence: "None of its classrooms is permanent." },
-            { key: "facilities", n: 3, sentence: "It has no facilities." },
+            { key: "classrooms", n: 1, sentence: "None of its classrooms is permanent." },
+            { key: "facilities", n: 2, sentence: "It has no facilities." },
             { key: "housing", n: null, sentence: null },
             { key: "services", n: null, sentence: null },
             { key: "locality", n: null, sentence: null },
           ],
         },
         { kind: "text", text: "The other is not part of its school need." },
-        // District context adds most, so it is 1 although it is read last.
-        { kind: "reason", key: "area", n: 1, sentence: "Its district is remote." },
+        // District context is read last, so it is 3 whatever it adds: a reader never meets 2 before 1.
+        { kind: "reason", key: "area", n: 3, sentence: "Its district is remote." },
       ],
+      order: [drivers[1], drivers[2], drivers[0]],
     });
   });
 
   it("shows the text whole when a reason's sentence is not in it word for word", () => {
     const changed = [{ key: "area", sentence: "Its district is very remote." }];
-    expect(whyBlocks(text, changed, NEED)).toEqual({ lead: text, blocks: [] });
+    expect(whyBlocks(text, changed, NEED)).toEqual({ lead: text, blocks: [], order: [] });
   });
 });

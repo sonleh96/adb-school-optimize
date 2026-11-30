@@ -4,7 +4,8 @@
  *  1. The card states a second place, or reasons out of order, or the need parts outside the need box
  *                                                                       -> "a complete school's card..."
  *  1b. A part of school need says nothing of how its record compares with the list, drops its bar, or keeps its bare
- *     value while the method details lose it                           -> "each part of school need...", and the
+ *     value while the method details lose it, or a part that is not a reason compares without giving its own record
+ *                                                                       -> "each part of school need...", and the
  *                                                                          range school's card
  *  2. A range school reads as one rank, or a missing figure reads as 0 or splits its label (R9, R10)
  *                                                                       -> "a range school's card..."
@@ -13,8 +14,8 @@
  *     the line does not say so                                          -> "the persistence flag..."
  *  5. The card's arrows leave the list's order, or the card states a count beside its rank that contradicts it
  *     ("14 of 22" beside "10th to 17th")                                -> "the card steps..."
- *  5b. A bigger reason gets a later number than a smaller one, or the words that group the reasons stop being true
- *                                                                       -> "the card numbers its reasons by size..."
+ *  5b. The numbers jump as the card is read (1, 3, then 2), or the words that group the reasons stop being true
+ *                                                                       -> "the card numbers its reasons in reading order..."
  *  5c. The part of a card that scrolls cannot be reached or named from the keyboard, or the key's body is a stop
  *     for the keyboard when it does not scroll                          -> "the card's body..."
  *  6. A record that fails to load leaves the card blank or broken      -> "a card whose record..."
@@ -23,6 +24,7 @@
  *  9. A long unbroken name spills out of the tooltip or the card (R1, R5) -> "an unbroken name..."
  * 10. Twins read the same, names in sentences are not set apart, ties are unmarked or noted twice (R15, R16, R18)
  *                                                                       -> "twins...", "ties..."
+ * 10b. The card's tie note breaks onto a line of its own at the other school's name -> "the card's tie note..."
  * 11. No data, or a failed load, shows an error, or leaves actions working (R14) -> "no schools...", "a failed load..."
  */
 import type { Page } from "@playwright/test";
@@ -53,12 +55,12 @@ const card = (page: Page) => page.locator("[data-slot=school-card]");
 const place = (page: Page) => page.getByTestId("card-place");
 const LOAD_FAILED = "Some of the information did not load, so there is nothing to show until you try again.";
 const PERSISTENT =
-  "Often in the top 20 when the circulated paper changed the factors' shares at random. That test included urgency, so it is the circulated experiment's result and not a result for the rule without urgency.";
+  "Often in the top 20 when the shares of its inputs change. The circulated paper reran this rule, which uses urgency, many times with those shares changed at random, a little, moderately or a lot. At each size of change, this school stayed in the top 20 in at least 8 of every 10 runs. It is not a result for the rule without urgency, which has its own test.";
 const PERSISTENT_REVISED =
-  "Often in the top 20 when the paper changed the factors' shares at random. That test drew new shares for the six factors this rule uses, so it is a fresh run for this rule, not a measure of what the urgency rating changes.";
-const near = (points: string) =>
-  `In that test it stayed in the top 20 only just often enough to be flagged, within ${points} percentage points of the line, so another round of random changes to the shares could take the flag away.`;
-const NEAR_LINE = near("0.6");
+  "Often in the top 20 when the shares of its inputs change. The paper reran this rule many times with those shares changed at random, a little, moderately or a lot. At each size of change, this school stayed in the top 20 in at least 8 of every 10 runs.";
+const near = (ceiling: string) =>
+  `It only just cleared 8 in 10: at one size of change it stayed in the top 20 in no more than ${ceiling}% of runs, so another set of random runs could take it under 8 in 10.`;
+const NEAR_LINE = near("80.6");
 
 test("a complete school's card states one rank, its reasons with the school need parts first, and its numbers", async ({
   page,
@@ -88,10 +90,10 @@ test("a complete school's card states one rank, its reasons with the school need
   await expect(parts.nth(1)).toContainText("2Remoteness");
   await expect(parts.nth(2)).toContainText("3Teacher housing shortfall");
   await expect(parts.nth(3)).toHaveText(
-    "Missing facility types5 in 10 schools in the list record more facility types."
+    "Missing facility typesIt has no workshop, practical-skills room, home-economics room or computer laboratory. 5 in 10 schools in the list record more facility types."
   );
   await expect(parts.nth(4)).toHaveText(
-    "Power and waterFewer than 1 in 10 schools in the list record power and water that add less to school need; 9 in 10 score the same."
+    "Power and waterIts power comes from a generator and its water from a tank. Fewer than 1 in 10 schools in the list record power and water sources that add less to school need; 9 in 10 score the same."
   );
   await expect(why.locator("[data-region=inspector-record]")).toHaveText(
     "All of the inputs this rule uses are recorded."
@@ -128,13 +130,27 @@ test("each part of school need keeps its bar and says how its record compares wi
     // 12 record more than its two facility types, 5 fewer, 4 the same.
     "5 in 10 schools in the list record more facility types.",
     // 1 scores less, 20 score the same.
-    "Fewer than 1 in 10 schools in the list record power and water that add less to school need; 9 in 10 score the same.",
+    "Fewer than 1 in 10 schools in the list record power and water sources that add less to school need; 9 in 10 score the same.",
+  ];
+  // The first three parts are the card's reasons, whose sentences give the school's own record; the other two say it
+  // on a line of their own, above the comparison, so every line has a figure to start from.
+  const own = [
+    null,
+    null,
+    null,
+    "It has no workshop, practical-skills room, home-economics room or computer laboratory.",
+    "Its power comes from a generator and its water from a tank.",
   ];
   for (const [i, text] of lines.entries()) {
     const part = parts.nth(i);
-    await expect(part.locator("[data-region=need-standing]")).toHaveText(text);
+    const standing = part.locator("[data-region=need-standing]");
+    await expect(standing).toHaveText(own[i] === null ? text : `${own[i]} ${text}`);
+    if (own[i] === null) await expect(standing.locator("[data-region=need-own]")).toHaveCount(0);
+    else await expect(standing.locator("[data-region=need-own]")).toHaveText(`${own[i]} `);
     // The line is the part's last, under the reason when the part is one, and the bar stays beside the name.
-    await expect(part.locator(":scope > :last-child")).toHaveText(text);
+    await expect(part.locator(":scope > :last-child")).toHaveText(
+      own[i] === null ? text : `${own[i]} ${text}`
+    );
     await expect(part.locator("[class*=bar]")).toHaveCount(1);
   }
   // The part's value is no longer on the plain card.
@@ -203,7 +219,7 @@ test("each rule's persistence flag shows under its own rule only, in its own wor
   await orderedRow(page, "Sample School 02").click();
   await expect(flag).toHaveText(PERSISTENT_REVISED);
   await orderedRow(page, "Sample School 06").click();
-  await expect(flag).toHaveText(`${PERSISTENT_REVISED} ${near("1.1")}`);
+  await expect(flag).toHaveText(`${PERSISTENT_REVISED} ${near("81.2")}`);
   await orderedRow(page, "Sample School 04").click();
   await expect(flag).toHaveCount(0);
 
@@ -262,7 +278,7 @@ const reasonNumbers = (page: Page) =>
       })
     );
 
-test("the card numbers its reasons by size, and its grouping words stay true", async ({ page }) => {
+test("the card numbers its reasons in reading order, and its grouping words stay true", async ({ page }) => {
   await openWorkspace(page);
   // District context adds most, then two parts of school need: the group that holds the largest reason comes first.
   await orderedRow(page, "Sample School 04").click();
@@ -276,11 +292,11 @@ test("the card numbers its reasons by size, and its grouping words stay true", a
     "The other two are parts of its school need, the measure built from five parts of its own record."
   );
 
-  // A reason outside school need sits between two parts of it in size: the numbers still follow size, and both
-  // parts stay in the school need box.
+  // A reason outside school need sits between two parts of it in size: both parts stay in the school need box, and
+  // the numbers still run 1, 2, 3 down the card.
   await orderedRow(page, "Sample School 07").click();
   await expect(why.locator("[data-region=need-box]")).toBeVisible();
-  expect(await reasonNumbers(page)).toEqual(["1 need_housing", "3 need_locality", "2 area_context"]);
+  expect(await reasonNumbers(page)).toEqual(["1 need_housing", "2 need_locality", "3 area_context"]);
   await expect(why).toContainText("The other is not part of its school need.");
 });
 
@@ -437,6 +453,25 @@ test("tied rows say who they are level with, with names set apart, and the tie r
   await expect(page.locator("[data-region=tie-rule]")).toHaveText(
     "When two schools are exactly level, the one whose name comes first alphabetically goes first."
   );
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  test("the card's tie note keeps the other school's name inside its sentence", async ({ page, context }) => {
+    await useMockDataset(context, "drivers");
+    await page.goto("/screening");
+    await orderedRow(page, "Noise Solar").click();
+    const context_ = page.getByTestId("card-context");
+    await expect(context_).toContainText("Noise Generator");
+    // Every span inside the line flows with its words; only the line itself starts on a new line.
+    const blocks = await context_.evaluate((line) =>
+      [...line.querySelectorAll("span")]
+        .filter((span) => getComputedStyle(span).display !== "inline")
+        .map((span) => span.textContent)
+    );
+    expect(blocks).toEqual([]);
+  });
 });
 
 test("no schools at all shows one sentence and Check again, with every action off", async ({

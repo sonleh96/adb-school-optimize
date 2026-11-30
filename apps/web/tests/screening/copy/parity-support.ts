@@ -510,6 +510,7 @@ export const FN_ARGS: Record<string, unknown[][]> = {
   "SCORE_TREE.lede": [["the main method"], ["the combined-factors rule without urgency (S0)"]],
   "SCORE_TREE.share": [["63.2"], ["60"], ["100"]],
   "SCORE_TREE.ofCombined": [["63.2"], ["5"]],
+  "SCORE_TREE.rounded": [[["score"]], [["combined"]], [["score", "combined"]]],
   "SCORE_TREE.largest": [[["school need"]], [["school need", "district context"]], [["a", "b", "c"]]],
   "GUIDE.stepCount": [[1], [4]],
   "GUIDE.startShort": [[5], [1]],
