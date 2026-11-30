@@ -50,6 +50,9 @@ The web app deploys to production from `main`: Vercel builds every push to `main
 3. Apply the new files in `infra/sql`, in file order: `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f <file>`.
    Each file from `005` on wraps itself in one transaction; `001` to `004` do not, so a fresh database takes those with `psql -1`.
    Migrations are additive, apart from drops of objects nothing reads, so the live API keeps working on the new schema.
+   When the release loads a screening input version, load it after the migrations with `load_screening_inputs`.
+   A load never changes the version readers see; `set_default_input_version` moves the default as its own step, and [Mosaic as the source of the scoring inputs](mosaic-input.md) says when.
+   A database whose versions predate `009_default_input_version.sql` gets its newest version marked as the default when the file is applied, so readers keep the list they had.
 4. Build the API image from the release commit and tag it `<yyyymmdd>-<short sha>`.
 5. Deploy it with no traffic under a release tag: `gcloud run deploy rise-png-api --project adb-sr --region asia-southeast1 --image <image> --no-traffic --tag rel-<yyyymmdd>`.
    `gcloud run services describe rise-png-api --project adb-sr --region asia-southeast1` prints the tag's URL.
