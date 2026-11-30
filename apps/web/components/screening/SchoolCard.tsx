@@ -378,8 +378,12 @@ function WhyItSitsHere({
 }) {
   const { LAYOUT, STRINGS, TERMS } = copy;
   const drivers = copy.topDrivers(school, rule);
-  const why = whyBlocks<InputKey>(copy.reasonSentence(school, rule), drivers, NEED_KEYS);
-  const equal = why.blocks.length ? copy.equalReasons(drivers) : null;
+  const why = whyBlocks<InputKey, (typeof drivers)[number]>(
+    copy.reasonSentence(school, rule),
+    drivers,
+    NEED_KEYS
+  );
+  const equal = why.blocks.length ? copy.equalReasons(why.order) : null;
   const needValue = school.components.N;
   const persistence = copy.persistenceNote(school, rule);
   // The way to the charts of all schools is the school need box's last line, under the comparisons it widens; a card
@@ -458,7 +462,7 @@ function WhyItSitsHere({
             );
         }
       })}
-      {/* The numbers order the reasons by size; this says which add exactly the same, where a fixed order decided. */}
+      {/* The numbers follow the reading order; this says which reasons add exactly the same. */}
       {equal ? (
         <p className={styles.whyText} data-region="equal-reasons">
           {equal}

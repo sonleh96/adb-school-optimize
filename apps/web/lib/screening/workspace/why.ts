@@ -2,7 +2,9 @@
  * "Why it sits here" laid out: the copy's reason sentence split around the sentences of the inputs that add most, so
  * each reason gets a number and a box, and the reasons that are parts of school need sit inside one school need box
  * with its other parts listed after them. The words are the copy's; this only finds where each reason sits in them.
- * A reason's number is its size among the reasons, 1 for the largest, wherever the copy's grouping puts it.
+ * The reasons are numbered in the order they are read, so a reader never meets 1, then 3, then 2. The copy puts the
+ * group that holds the largest reason first and each group's reasons largest first, so 1 is always the largest; a
+ * later number is not smaller than an earlier one when it sits in the other group.
  */
 export interface DriverLike<K extends string = string> {
   readonly key: K;
@@ -18,19 +20,25 @@ export type WhyBlock<K extends string> =
     }
   | { readonly kind: "reason"; readonly key: K; readonly n: number; readonly sentence: string };
 
-export interface Why<K extends string> {
+export interface Why<K extends string, D extends DriverLike<K> = DriverLike<K>> {
   /** The opening sentence, set large; empty when the reasons start at once. */
   readonly lead: string;
   readonly blocks: readonly WhyBlock<K>[];
+  /** The reasons in the order they are read, so reason n is `order[n - 1]`; empty when the text is shown whole. */
+  readonly order: readonly D[];
 }
 
-type Piece<K extends string> = { kind: "text"; text: string } | { kind: "driver"; driver: DriverLike<K> };
+type Piece<K extends string, D extends DriverLike<K>> =
+  { kind: "text"; text: string } | { kind: "driver"; driver: D };
 
-function pieces<K extends string>(text: string, drivers: readonly DriverLike<K>[]): Piece<K>[] | null {
+function pieces<K extends string, D extends DriverLike<K>>(
+  text: string,
+  drivers: readonly D[]
+): Piece<K, D>[] | null {
   const hits = drivers.map((driver) => ({ driver, at: text.indexOf(driver.sentence) }));
   if (hits.length === 0 || hits.some((hit) => hit.at < 0)) return null;
   hits.sort((a, b) => a.at - b.at);
-  const out: Piece<K>[] = [];
+  const out: Piece<K, D>[] = [];
   let pos = 0;
   for (const hit of hits) {
     const before = text.slice(pos, hit.at).trim();
@@ -48,16 +56,17 @@ function pieces<K extends string>(text: string, drivers: readonly DriverLike<K>[
  * the order the box lists them. A reason text that does not contain every driver's sentence word for word is shown
  * whole, as one paragraph, rather than cut wrongly.
  */
-export function whyBlocks<K extends string>(
+export function whyBlocks<K extends string, D extends DriverLike<K>>(
   text: string,
-  drivers: readonly DriverLike<K>[],
+  drivers: readonly D[],
   needKeys: readonly K[]
-): Why<K> {
-  const split = pieces(text, drivers);
-  if (!split) return { lead: text, blocks: [] };
+): Why<K, D> {
+  const split = pieces<K, D>(text, drivers);
+  if (!split) return { lead: text, blocks: [], order: [] };
   const lead = split[0]?.kind === "text" ? (split.shift() as { text: string }).text : "";
   const blocks: WhyBlock<K>[] = [];
-  const sizeOf = (driver: DriverLike<K>) => drivers.indexOf(driver) + 1;
+  const order = split.flatMap((piece) => (piece.kind === "driver" ? [piece.driver] : []));
+  const numberOf = (driver: D) => order.indexOf(driver) + 1;
   for (let i = 0; i < split.length;) {
     const piece = split[i];
     if (piece.kind === "text") {
@@ -70,7 +79,7 @@ export function whyBlocks<K extends string>(
       while (i < split.length) {
         const next = split[i];
         if (next.kind !== "driver" || !needKeys.includes(next.driver.key)) break;
-        named.set(next.driver.key, { n: sizeOf(next.driver), sentence: next.driver.sentence });
+        named.set(next.driver.key, { n: numberOf(next.driver), sentence: next.driver.sentence });
         i += 1;
       }
       const numbered = [...named.keys()].sort((a, b) => named.get(a)!.n - named.get(b)!.n);
@@ -88,10 +97,10 @@ export function whyBlocks<K extends string>(
     blocks.push({
       kind: "reason",
       key: piece.driver.key,
-      n: sizeOf(piece.driver),
+      n: numberOf(piece.driver),
       sentence: piece.driver.sentence,
     });
     i += 1;
   }
-  return { lead, blocks };
+  return { lead, blocks, order };
 }
