@@ -8,6 +8,7 @@
  * The words never state a total that the shares listed under it do not add up to. A top part's share is written as
  * a percent of the score; a nested part's as a share of the part it sits under ("a fifth of school need"), so no
  * one adds rounded shares up to its parent; and the last row states 100% only when the written shares reach it.
+ * When a group of written shares comes to a little more or less than its whole, a line under the bars says why.
  *
  * Nothing in it can be pointed at, focused or moved, because the shares are fixed policy choices, not settings. The
  * bars are for sight only: the words carry every share for a screen reader, and nothing shows only on hover.
@@ -24,6 +25,7 @@ import {
   WHOLE,
   percentOf,
   percentText,
+  roundedShares,
   scoreTreeOf,
   shareOf,
   writtenTotal,
@@ -149,6 +151,11 @@ export function ScoreTree({ copy, rule }: { copy: BoundCopy; rule: Rule }) {
           parts={tree.branches}
         />
       </div>
+      {roundedShares(tree) ? (
+        <p className={styles.scaleNote} data-region="tree-rounded">
+          {SCORE_TREE.rounded}
+        </p>
+      ) : null}
       <p className={styles.scaleNote}>{SCORE_TREE.scale}</p>
     </figure>
   );
