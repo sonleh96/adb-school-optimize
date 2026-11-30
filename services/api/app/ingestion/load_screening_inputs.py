@@ -1178,6 +1178,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                     persistence=persistence,
                     provenance=provenance,
                 )
+                # The reads before the load opened the transaction, so this is the real commit; the archive follows it.
+                connection.commit()
             except BaseException:
                 if staged is not None:
                     staged.discard()

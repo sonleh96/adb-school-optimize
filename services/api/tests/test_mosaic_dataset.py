@@ -24,7 +24,11 @@ M15. The key goes over plain http to another host, or a malformed MOSAIC_API_URL
 M16. A refused load leaves an archive behind.
 M17. A truncated or non-JSON body ends in a traceback or loads.
 M18. An archived body edited after the load rebuilds a version.
-M19. A rebuild refused because the crosswalk changed does not say so, or the manifest does not record the crosswalk.
+M19. A rebuild against a changed crosswalk loads, even by a change of case only, or its refusal does not name both
+     crosswalks, or the manifest does not record the crosswalk.
+M20. A proxy named in HTTP_PROXY, HTTPS_PROXY or ALL_PROXY receives the request and the key.
+M21. The archive is renamed into place although the commit itself fails.
+M22. An archive folder that cannot be made ends in a traceback, or a refusal leaves folders the load made.
 """
 
 from __future__ import annotations
@@ -157,7 +161,14 @@ def app_files(connection, tmp_path):
     return reference, datasets
 
 
-def run(database_url: str, reference: Path, datasets: Path, *extra: str, url: str = "http://127.0.0.1:9"):
+def run(
+    database_url: str,
+    reference: Path,
+    datasets: Path,
+    *extra: str,
+    url: str = "http://127.0.0.1:9",
+    env: dict[str, str] | None = None,
+):
     return subprocess.run(
         [
             sys.executable,
@@ -170,14 +181,27 @@ def run(database_url: str, reference: Path, datasets: Path, *extra: str, url: st
             *extra,
         ],
         cwd=API_ROOT,
-        env={**os.environ, "DATABASE_URL": database_url, "MOSAIC_API_URL": url, "MOSAIC_API_KEY": KEY},
+        env={
+            **os.environ,
+            "DATABASE_URL": database_url,
+            "MOSAIC_API_URL": url,
+            "MOSAIC_API_KEY": KEY,
+            **(env or {}),
+        },
         capture_output=True,
         text=True,
         timeout=180,
     )
 
 
-def load_live(database_url, app_files, archive: Path, server: FakeMosaic, version: str = VERSION):
+def load_live(
+    database_url,
+    app_files,
+    archive: Path,
+    server: FakeMosaic,
+    version: str = VERSION,
+    env: dict | None = None,
+):
     return run(
         database_url,
         *app_files,
@@ -188,6 +212,7 @@ def load_live(database_url, app_files, archive: Path, server: FakeMosaic, versio
         "--archive-dir",
         str(archive),
         url=server.url,
+        env=env,
     )
 
 
@@ -620,11 +645,11 @@ def test_a_load_refused_in_the_database_leaves_no_archive(connection, database_u
     )
 
     with mosaic_serving() as server:
-        result = load_live(database_url, app_files, tmp_path / "archive", server)
+        result = load_live(database_url, app_files, tmp_path / "deep" / "er" / "archive", server)
 
     assert result.returncode == 1
     assert "already exists with input hash" in result.stderr
-    assert not (tmp_path / "archive").exists()
+    assert not (tmp_path / "deep").exists()  # every folder the load made is gone, not only the last
 
 
 # M17 ------------------------------------------------------------------------------------------
@@ -686,6 +711,114 @@ def test_a_rebuild_after_the_crosswalk_changed_names_both_crosswalks(
 
     assert before != after
     assert result.returncode == 1
-    assert f"The database's crosswalk hashes to {after}" in result.stderr
-    assert f"the archive was made against crosswalk {before}, so the crosswalk changed since" in result.stderr
+    assert (
+        f"the archive was made against crosswalk {before}, and the database's crosswalk hashes to {after}"
+        in (result.stderr)
+    )
     assert versions(connection) == 1
+
+
+def test_a_rebuild_after_a_case_only_crosswalk_change_is_refused(
+    connection, database_url, app_files, tmp_path
+):
+    with mosaic_serving() as server:
+        assert load_live(database_url, app_files, tmp_path / "archive", server).returncode == 0
+    (archived,) = [p for p in (tmp_path / "archive").iterdir() if not p.name.endswith(".meta.json")]
+    before = store.get_input_version(connection, VERSION).source_manifest[2]["crosswalk_sha256"]
+    # The IDs and the normalized names stay equal, so only the hash can tell.
+    connection.execute(
+        "update school_crosswalk set school_name = upper(school_name) where school_id = 'PNG-SEC-9002'"
+    )
+    after = mosaic.crosswalk_sha256(
+        [(r["school_id"], r["school_name"]) for r in rows(connection, "select * from school_crosswalk")]
+    )
+
+    result = run(database_url, *app_files, "--input-version", "rebuilt", "--from-archive", str(archived))
+
+    assert before != after
+    assert result.returncode == 1
+    assert f"made against crosswalk {before}, and the database's crosswalk hashes to {after}" in result.stderr
+    assert versions(connection) == 1
+
+
+# M20 ------------------------------------------------------------------------------------------
+
+
+class RecordingProxy:
+    """A forward proxy that records every request it is sent, CONNECT included, and forwards none."""
+
+    def __init__(self) -> None:
+        self.requests: list[tuple[str, str, str | None]] = []
+        outer = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def _record(self) -> None:
+                outer.requests.append((self.command, self.path, self.headers.get("Authorization")))
+                self.send_response(502)
+                self.end_headers()
+
+            do_GET = do_CONNECT = do_POST = _record
+
+            def log_message(self, *args) -> None:
+                pass
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+
+    def __enter__(self) -> RecordingProxy:
+        self.thread.start()
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+
+
+def test_no_proxy_ever_sees_the_request(connection, database_url, app_files, tmp_path):
+    with RecordingProxy() as proxy, mosaic_serving() as server:
+        names = ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy")
+        env = {name: proxy.url for name in names} | {"NO_PROXY": "", "no_proxy": ""}
+        result = load_live(database_url, app_files, tmp_path / "archive", server, env=env)
+
+    assert result.returncode == 0, result.stderr
+    assert proxy.requests == []
+    assert server.requests == [(f"/v1/datasets/school?release={RELEASE}", f"Bearer {KEY}")]
+
+
+# M21 ------------------------------------------------------------------------------------------
+
+
+def test_a_failed_commit_leaves_no_archive(connection, database_url, app_files, tmp_path):
+    # A deferred constraint trigger fails only at COMMIT, after every statement of the load has succeeded.
+    connection.execute(
+        "create function fail_at_commit() returns trigger language plpgsql as "
+        "$$ begin raise exception 'refused at commit'; end $$"
+    )
+    connection.execute(
+        "create constraint trigger fail_at_commit after insert on screening_input_versions "
+        "deferrable initially deferred for each row execute function fail_at_commit()"
+    )
+
+    with mosaic_serving() as server:
+        result = load_live(database_url, app_files, tmp_path / "archive", server)
+
+    assert result.returncode == 1
+    assert "refused at commit" in result.stderr
+    assert versions(connection) == 0
+    assert not (tmp_path / "archive").exists()
+
+
+# M22 ------------------------------------------------------------------------------------------
+
+
+def test_an_archive_folder_under_a_file_is_refused_cleanly(connection, database_url, app_files, tmp_path):
+    (tmp_path / "plain-file").write_text("not a folder")
+
+    with mosaic_serving() as server:
+        result = load_live(database_url, app_files, tmp_path / "plain-file" / "archive", server)
+
+    assert result.returncode == 1
+    assert "the archive cannot be written to" in result.stderr
+    assert "Traceback" not in result.stderr
+    assert versions(connection) == 0
