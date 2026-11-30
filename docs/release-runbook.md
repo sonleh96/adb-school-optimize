@@ -166,6 +166,7 @@ Before the cutover, in the Supabase dashboard of `nstwxfavgdgvxwvqxeem`, under A
 2. Set the Site URL to `https://adb-school-optimize.vercel.app`.
    Add the redirect URLs `https://adb-school-optimize.vercel.app/auth/callback**` and `https://adb-school-optimize-*-sonleh96s-projects.vercel.app/auth/callback**`.
 3. Leave "Allow new users to sign up" on, so an adb.org reader can sign in without an invite.
+   Check that "Confirm email" is on, and leave it on: sign-ups stay safe only with it (see `docs/authentication.md`).
 4. Rehearse on a preview, as below, and sign in there with an adb.org address.
    Check the workspace, a school's card and a CSV export, and check that an address outside the allowlist is refused.
 
@@ -232,6 +233,8 @@ Roll back in the opposite order, API first:
 
 1. `gcloud run services update-traffic rise-png-api --project adb-sr --region asia-southeast1 --to-revisions <recorded revision>=100`.
    Anonymous reads return 200 again.
+   The service's template still carries `AUTH_REQUIRED`, so the next `gcloud run deploy` would turn sign-in back on for the API alone and break every read.
+   Deploy the recorded revision's image again with `--no-traffic --remove-env-vars AUTH_REQUIRED,AUTH_ALLOWED_EMAIL_DOMAINS` to put the template back.
 2. Remove `AUTH_REQUIRED` from the web's Production variables with `vercel env rm AUTH_REQUIRED production --scope sonleh96s-projects`, then redeploy as in step 3.
    `vercel rollback <recorded deployment id>` works too, but then a push to `main` no longer moves the production domain until a `vercel promote`.
 3. Check that an anonymous `/screening` loads its list.

@@ -43,7 +43,12 @@ When a redirect is not on the list, Supabase sends the link to the Site URL inst
 **Sign-ups stay on.**
 The web calls `signInWithOtp` without `shouldCreateUser: false`, so a first sign-in creates the Supabase user.
 With "Allow new users to sign up" off, an allowlisted reader who was never invited gets a delivery error, and every reader would need an invite first.
-Leaving sign-ups on is safe here because the server action checks the allowlist before it asks Supabase for a link, the key never reaches the browser, and the web and the API both check the allowlist again on every session.
+Leaving sign-ups on is safe only while "Confirm email" stays on.
+The publishable key is public, so anyone can call Supabase's sign-up endpoint directly with any address and a password, skipping the app's allowlist check before a link is sent.
+The web and the API check the allowlist again on every session, but they trust the token's email without checking that it was confirmed.
+With "Confirm email" on, a direct sign-up as someone@adb.org gets no session until that mailbox follows the confirmation link, so only someone who reads that adb.org mailbox gets in.
+With it off, the same sign-up returns a session that passes both allowlists.
+Check that "Confirm email" is on before turning sign-in on, and never turn it off while sign-ups are on.
 A first sign-in gets Supabase's "Confirm signup" email, and later ones get the "Magic link" email; both links work.
 
 **Custom SMTP is required.**
