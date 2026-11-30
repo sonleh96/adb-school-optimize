@@ -157,6 +157,10 @@ def get_input_version(connection: psycopg.Connection, input_version: str) -> Inp
     return InputVersion(**rows[0]) if rows else None
 
 
+# The advisory lock that orders every change of the default: a switch, and a first load into an empty database.
+DEFAULT_LOCK_KEY = "screening-default-input-version"
+
+
 class UnknownInputVersion(LookupError):
     """No input version has this id. Nothing was changed."""
 
@@ -174,9 +178,7 @@ def set_default_input_version(connection: psycopg.Connection, input_version: str
     Two switches at once queue on a lock, so exactly one version ends as the default: the one asked for last.
     """
     with connection.transaction():
-        connection.execute(
-            "select pg_advisory_xact_lock(hashtextextended('screening-default-input-version', 0))"
-        )
+        connection.execute("select pg_advisory_xact_lock(hashtextextended(%s, 0))", (DEFAULT_LOCK_KEY,))
         if get_input_version(connection, input_version) is None:
             raise UnknownInputVersion(input_version)
         old = get_default_input_version(connection)

@@ -15,7 +15,7 @@ from school_scoring.screening import PACKAGE_VERSION, RULES, pairwise_metrics
 from screening_api_helpers import api_records, load_synthetic, parse_csv_export
 from screening_db_factories import AWKWARD_NAMES as AWK
 from screening_db_factories import record
-from screening_db_helpers import VERSION, load
+from screening_db_helpers import load
 
 RULE_IDS = list(RULES)
 URGENCY_OMITTED = [r for r in RULES if not RULES[r].uses_urgency]
@@ -799,7 +799,6 @@ def test_the_route_by_link_is_never_cached_as_immutable_because_the_links_change
 def test_every_school_has_a_key_and_a_detail_route_even_when_it_is_not_linked(api, connection):  # API21
     records = api_records()
     load(connection, records)  # no rows in `schools`: nothing is linked
-    store.set_default_input_version(connection, VERSION)
 
     rows = fetch(api, "/api/v1/screening/results")["rows"]
     keys = [r["school"]["school_key"] for r in rows]

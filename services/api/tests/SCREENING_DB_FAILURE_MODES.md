@@ -33,12 +33,14 @@ With `REQUIRE_DATABASE_TESTS=1`, as in CI, each of these cases fails instead of 
 | DB22 | The load only works on tuple rows. | A connection with `dict_row`, as the API pool uses, breaks indexing by position. |
 | DB23 | The command crashes on a bad source set. | A source table without the key column, an unreadable file or an empty set ends in a traceback instead of a plain message. |
 | DB24 | The old model's objects come back. | A database built from `infra/sql` holds `districts`, `scoring_scenarios`, `school_scores`, `layer_catalog`, `vector_layer_features` or `ranked_school_scores_latest`, which `008_drop_legacy_model.sql` drops. |
-| DB25 | A load moves the default input version. | After a newer version is loaded, or a version is loaded again, `/input-versions` names another default or `/results` without a version serves another list; or a first load marks itself. |
+| DB25 | A load moves the default input version. | With a version already loaded, loading a newer one or the same one again makes `/input-versions` name another default, or makes `/results` without a version serve another list. |
 | DB26 | Two versions are default at once. | The database accepts a second marked row, or two `set_default_input_version` calls at once leave two defaults, none, or fail one call. |
 | DB27 | No version is default and the API answers anyway. | With versions loaded and none marked, a request that names no version gets a list (the newest or any other) instead of a 503 with `no_default_input_version`, or `/input-versions` names a default from list order. |
 | DB28 | Setting an unknown version clears or moves the default. | An unknown, empty or padded id leaves no default or another one, or the command exits 0. |
 | DB29 | `009_default_input_version.sql` marks the wrong version, or a rerun undoes the operator's choice. | Applied to a database with versions it marks none, or not the newest, which the API served before; a second apply moves a default the operator set to an older version; on an empty database it marks something or errors. |
 | DB30 | The switch command misreports. | It does not print `default: <old> -> <new>`, or a missing `DATABASE_URL` gives a traceback. |
+| DB31 | A new database serves nothing after its first load, or a later load marks itself. | The first version loaded into a database with no versions is not the default, the load does not say it set it, or a load into a database that has versions but no default marks itself. |
+| DB32 | Two first loads at once both mark themselves, or one fails. | Two loads of different versions into an empty database, started together, leave two defaults, none, or raise. |
 
 ## Test map
 
@@ -87,7 +89,9 @@ With `REQUIRE_DATABASE_TESTS=1`, as in CI, each of these cases fails instead of 
 | `test_command_names_a_source_table_it_cannot_read` | DB23 |
 | `test_command_says_so_when_the_source_tables_list_no_schools` | DB23 |
 | `test_a_load_never_moves_the_default` | DB25 |
-| `test_a_first_load_does_not_mark_itself` | DB25 |
+| `test_the_first_load_into_an_empty_database_becomes_the_default_and_no_later_load_moves_it` | DB25, DB31 |
+| `test_a_load_into_a_database_whose_default_was_cleared_does_not_mark_itself` | DB31 |
+| `test_two_first_loads_at_once_both_succeed_and_leave_exactly_one_default` | DB32 |
 | `test_the_database_refuses_a_second_default` | DB26 |
 | `test_two_switches_at_once_both_succeed_and_leave_exactly_one_default` | DB26 |
 | `test_with_no_default_the_api_refuses_by_name_and_a_named_version_still_works` | DB27 |

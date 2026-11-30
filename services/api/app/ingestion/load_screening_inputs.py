@@ -9,7 +9,8 @@ the records are stored as one input version, and all registered rules are run an
 Everything is written in one transaction.
 
 Rerunning with identical inputs changes nothing.
-A load never changes which version the API serves by default; ``set_default_input_version`` does that.
+The first version loaded into a database that holds none becomes the default the API serves.
+Once any version exists, a load never changes the default; ``set_default_input_version`` does that.
 An existing version with a different input hash is refused, and so is a stored run that no longer equals the engine's output.
 Schools that match no row of ``schools`` are stored with a null ``school_id`` and listed in the output.
 
@@ -112,6 +113,8 @@ class LoadReport:
     links_changed: int
     # What happened to the persistence set of each rule that was supplied, by rule id.
     persistence: dict[str, str] = field(default_factory=dict)
+    # True when this load was the first version in the database and marked itself as the default.
+    default_set: bool = False
 
     def lines(self) -> list[str]:
         state = "created" if self.version_created else "already present with identical inputs"
@@ -125,6 +128,8 @@ class LoadReport:
         lines += [f"  unmatched: {name!r}" for name in self.unmatched]
         lines += [f"  ambiguous: {name!r}" for name in self.ambiguous]
         lines += [f"persistence {rule_id}: {state}" for rule_id, state in self.persistence.items()]
+        if self.default_set:
+            lines.append(f"default input version: {self.input_version} (the first version in this database)")
         return lines
 
 
@@ -803,8 +808,29 @@ def load_screening(
                 f"input version {input_version!r} already exists with input hash {existing.input_sha256}, "
                 f"but these inputs hash to {input_sha256}. Use a new version id; a version is never overwritten."
             )
+        default_set = False
         if existing is None:
+            # The switch's lock, so that two first loads at once cannot both find the store empty.
+            connection.execute(
+                "select pg_advisory_xact_lock(hashtextextended(%s, 0))", (store.DEFAULT_LOCK_KEY,)
+            )
+            first = not _fetch(connection, "select exists (select 1 from screening_input_versions)", ())[0][0]
             _insert_version(connection, input_version, description, source_manifest, input_sha256, records)
+            # Before 009 there is no flag to set; 009 marks the newest version when it is applied.
+            if (
+                first
+                and _fetch(
+                    connection,
+                    "select exists (select 1 from information_schema.columns where table_schema = current_schema() "
+                    "and table_name = 'screening_input_versions' and column_name = 'is_default')",
+                    (),
+                )[0][0]
+            ):
+                connection.execute(
+                    "update screening_input_versions set is_default = true where input_version = %s",
+                    (input_version,),
+                )
+                default_set = True
         else:
             _check_stored_inputs(connection, input_version, records, input_sha256)
 
@@ -835,6 +861,7 @@ def load_screening(
         ambiguous=ambiguous,
         links_changed=changed,
         persistence=persistence_state,
+        default_set=default_set,
     )
 
 
