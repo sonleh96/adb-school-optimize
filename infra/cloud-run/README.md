@@ -18,7 +18,8 @@ Set these runtime variables or secrets:
 
 Sign-in is off in production: `AUTH_REQUIRED` is unset, so the API needs only `DATABASE_URL`.
 
-To turn sign-in on, follow [Turn sign-in on](../../docs/release-runbook.md#turn-sign-in-on), which switches the web first. The API also needs:
+To turn sign-in on, follow [Turn sign-in on](../../docs/release-runbook.md#turn-sign-in-on), which switches the web first.
+The API also needs:
 
 - `AUTH_REQUIRED=true`
 - `SUPABASE_URL` (production sets it already)
