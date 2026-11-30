@@ -49,6 +49,18 @@ It needs only `DATABASE_URL`.
 - A version that exists with a different input hash is refused. Pick a new version id.
 - A stored run that no longer equals the engine's output is refused. Bump the engine package version when the method changed.
 - Schools are stored under the name exactly as the source has it. A name is linked to `schools.school_id` through `normalize_join_key` when the key is unique; otherwise `school_id` stays null and the name is listed in the output as unmatched or ambiguous. Load `schools` first, or rerun the command afterwards: the links converge.
+- The first version loaded into a database that holds none becomes the default input version, the one the API serves when a request names none.
+  The load says so in its output.
+  Once any version exists, a load never changes the default.
+  Move it with:
+
+  ```bash
+  python -m app.ingestion.set_default_input_version <input version>
+  ```
+
+  It prints `default: <old> -> <new>`.
+  With versions loaded and none marked, a request that names no `input_version` gets 503 with `no_default_input_version`.
+  `infra/sql/009_default_input_version.sql` marks the newest version of a database loaded before it.
 
 To store the top-20 persistence numbers with the version, name each rule and the table of its experiment, as a path under the reference root:
 
@@ -87,7 +99,7 @@ Unknown rule, input version or school gives 404 in the API's `{"error": {code, m
 | Route | Returns |
 | --- | --- |
 | `GET /rules` | The seven rules: id, label, provenance, policy role, score kind, formula, weights as fractions and floats, whether urgency enters, the input versions that have a run, and the experiment behind the persistence numbers of each input version. The input versions carry the persistence provenance of each rule that has a set. |
-| `GET /input-versions` | Stored versions, newest first, with the default marked. |
+| `GET /input-versions` | Stored versions, newest first, with the default an operator marked (see `set_default_input_version`). |
 | `GET /results?rule=&input_version=&package_version=&placement=lower\|upper&province=&district=` | Every school in the paper's order with the run manifest. `rule` defaults to the revised paper's main rule, `additive_no_u`; the circulated `additive_u` is asked for by name. |
 | `GET /inputs?input_version=` | The stored inputs of every school of a version, in the order supplied: `school_key`, `legacy_keys` (the school's keys from before permanent IDs, for one release cycle), `source_school_name` and `inputs` in the shape of the school detail's `inputs`. For a client that shows a list and needs raw readings without one request per school. |
 | `GET /schools/by-key/{school_key}?input_version=` | One school under all seven rules, with its stored raw inputs. Every school has a `school_key`, linked to `schools` or not. The route also accepts a key from `legacy_keys`, whatever version is served. |

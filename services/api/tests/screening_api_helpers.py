@@ -132,6 +132,7 @@ def load_synthetic(
     """Store schools and their permanent IDs, then load the records through the ingestion function.
 
     ``runs`` is the engine's own output.
+    The first version loaded into the test's empty database becomes the default; a later one does not.
     """
     records = records or api_records()
     ids = add_schools(connection, records)
