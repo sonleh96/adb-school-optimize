@@ -28,8 +28,13 @@ export const SCORE_TREE = Object.freeze({
     `Whichever is ${inputs.length > 2 ? "highest" : "higher"} for the school: ${joinList(inputs, "or")}`,
   /** The last row: every top part's bar end to end, as long as the whole score. */
   whole: "All the parts together",
-  /** Said only when a group of shares, as written, adds up to more or less than its whole (`roundedShares`). */
-  rounded: "Shares are rounded to one decimal, so together they can come to a little more or less than 100%.",
+  /**
+   * Said only for the groups whose shares, as written, add up to more or less than their whole (`roundedGroups`): the
+   * top parts of the score, or a largest-factor rule's parts of its combined factors. Naming the group keeps a reader
+   * from taking it for the last row's 100%.
+   */
+  rounded: (groups: readonly ("score" | "combined")[]) =>
+    `The shares of ${joinList(groups.map((g) => (g === "score" ? "the whole score" : "combined factors")))} are rounded to one decimal, so together they can come to a little more or less than 100%.`,
   scale:
     "School need and the score both run from 0 to 1. A higher school need means more recorded need, and a higher score puts a school earlier in the list.",
 });

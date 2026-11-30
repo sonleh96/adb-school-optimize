@@ -55,11 +55,11 @@ const card = (page: Page) => page.locator("[data-slot=school-card]");
 const place = (page: Page) => page.getByTestId("card-place");
 const LOAD_FAILED = "Some of the information did not load, so there is nothing to show until you try again.";
 const PERSISTENT =
-  "Often in the top 20 when the shares change. The circulated paper reran this rule many times with the shares of its inputs, urgency among them, changed at random, a little, moderately or a lot. At each size of change, this school stayed in the top 20 in at least 8 of every 10 runs. It is not a result for the rule without urgency, which has its own test.";
+  "Often in the top 20 when the shares of its inputs change. The circulated paper reran this rule, which uses urgency, many times with those shares changed at random, a little, moderately or a lot. At each size of change, this school stayed in the top 20 in at least 8 of every 10 runs. It is not a result for the rule without urgency, which has its own test.";
 const PERSISTENT_REVISED =
-  "Often in the top 20 when the shares change. The paper reran this rule many times with the shares of its inputs changed at random, a little, moderately or a lot. At each size of change, this school stayed in the top 20 in at least 8 of every 10 runs.";
+  "Often in the top 20 when the shares of its inputs change. The paper reran this rule many times with those shares changed at random, a little, moderately or a lot. At each size of change, this school stayed in the top 20 in at least 8 of every 10 runs.";
 const near = (points: string) =>
-  `It only just cleared 8 in 10, by no more than ${points} runs in every 100, so another set of random runs could take it below.`;
+  `It only just cleared 8 in 10: at one size of change it stayed in the top 20 in no more than ${Number((80 + Number(points)).toFixed(1))}% of runs, so another set of random runs could take it under 8 in 10.`;
 const NEAR_LINE = near("0.6");
 
 test("a complete school's card states one rank, its reasons with the school need parts first, and its numbers", async ({

@@ -688,7 +688,7 @@ test("each rule's persistence test shows in the method card under its own rule, 
   const CIRCULATED =
     "Persistent candidate: certain top-20 membership in at least 80% of 5,000 Dirichlet weight draws in each of the three concentration settings (20/15, 40/35 and 100/80) of the circulated, urgency-included experiment. The count belongs to that experiment and is not a result for the rule without urgency.";
   const near = (points: string) =>
-    `It only just cleared 8 in 10, by no more than ${points} runs in every 100, so another set of random runs could take it below.`;
+    `It only just cleared 8 in 10: at one size of change it stayed in the top 20 in no more than ${Number((80 + Number(points)).toFixed(1))}% of runs, so another set of random runs could take it under 8 in 10.`;
   const flags = card(page).locator("[data-persistence]");
 
   // Under the main rule: School 02 is flagged and clear of its two-standard-error band, School 06 is inside it.
