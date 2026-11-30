@@ -13,8 +13,8 @@
  *     the line does not say so                                          -> "the persistence flag..."
  *  5. The card's arrows leave the list's order, or the card states a count beside its rank that contradicts it
  *     ("14 of 22" beside "10th to 17th")                                -> "the card steps..."
- *  5b. A bigger reason gets a later number than a smaller one, or the words that group the reasons stop being true
- *                                                                       -> "the card numbers its reasons by size..."
+ *  5b. The numbers jump as the card is read (1, 3, then 2), or the words that group the reasons stop being true
+ *                                                                       -> "the card numbers its reasons in reading order..."
  *  5c. The part of a card that scrolls cannot be reached or named from the keyboard, or the key's body is a stop
  *     for the keyboard when it does not scroll                          -> "the card's body..."
  *  6. A record that fails to load leaves the card blank or broken      -> "a card whose record..."
@@ -263,7 +263,7 @@ const reasonNumbers = (page: Page) =>
       })
     );
 
-test("the card numbers its reasons by size, and its grouping words stay true", async ({ page }) => {
+test("the card numbers its reasons in reading order, and its grouping words stay true", async ({ page }) => {
   await openWorkspace(page);
   // District context adds most, then two parts of school need: the group that holds the largest reason comes first.
   await orderedRow(page, "Sample School 04").click();
@@ -277,11 +277,11 @@ test("the card numbers its reasons by size, and its grouping words stay true", a
     "The other two are parts of its school need, the measure built from five parts of its own record."
   );
 
-  // A reason outside school need sits between two parts of it in size: the numbers still follow size, and both
-  // parts stay in the school need box.
+  // A reason outside school need sits between two parts of it in size: both parts stay in the school need box, and
+  // the numbers still run 1, 2, 3 down the card.
   await orderedRow(page, "Sample School 07").click();
   await expect(why.locator("[data-region=need-box]")).toBeVisible();
-  expect(await reasonNumbers(page)).toEqual(["1 need_housing", "3 need_locality", "2 area_context"]);
+  expect(await reasonNumbers(page)).toEqual(["1 need_housing", "2 need_locality", "3 area_context"]);
   await expect(why).toContainText("The other is not part of its school need.");
 });
 

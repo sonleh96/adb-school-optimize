@@ -355,13 +355,13 @@ export function topDrivers(school: CopySchool, ruleId: CopyRuleId): Driver[] {
   return picked.map((x) => ({ ...x, sentence: inputSentence(school, x.key) }));
 }
 
-// The card numbers the reasons largest first, 1 for the largest. Reasons that add exactly the same still get
-// different numbers, by a fixed order of the inputs, so this says which they are; null when no two are equal.
+// The card numbers the reasons in the order it shows them, and `drivers` come in that order. Reasons that add exactly
+// the same still get different numbers, so this says which they are, wherever they sit; null when no two are equal.
 export function equalReasons(drivers: readonly { readonly value: number }[]): string | null {
   const groups: number[][] = [];
   drivers.forEach((d, i) => {
-    const group = groups[groups.length - 1];
-    if (i > 0 && Math.abs(d.value - drivers[i - 1].value) < 1e-12) group.push(i + 1);
+    const group = groups.find((g) => Math.abs(d.value - drivers[g[0] - 1].value) < 1e-12);
+    if (group) group.push(i + 1);
     else groups.push([i + 1]);
   });
   const equal = groups.filter((g) => g.length > 1);
