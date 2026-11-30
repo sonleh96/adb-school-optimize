@@ -3,6 +3,7 @@
 Deployment notes for the Python backend.
 
 Expected deployable unit:
+
 - `services/api`
 
 The service is `rise-png-api` in project `adb-sr`, region `asia-southeast1`.
@@ -17,7 +18,7 @@ Set these runtime variables or secrets:
 
 Sign-in is off in production: `AUTH_REQUIRED` is unset, so the API needs only `DATABASE_URL`.
 
-To turn sign-in on, also set:
+To turn sign-in on, follow [Turn sign-in on](../../docs/release-runbook.md#turn-sign-in-on), which switches the web first. The API also needs:
 
 - `AUTH_REQUIRED=true`
 - `SUPABASE_URL` (production sets it already)
@@ -35,7 +36,7 @@ Never provide the Supabase service-role key to the browser.
 1. `GET /` returns 200 with an `X-Request-ID` header.
    Check `/`, not `/healthz`: Cloud Run's front end answers some paths that end in `z`, `/healthz` among them, with its own 404, so they never reach the service.
    `/healthz` still answers locally and in Docker.
-2. `GET /api/v1/screening/rules` returns 200.
+2. `GET /api/v1/screening/rules` returns 200, with an allowlisted token when sign-in is on.
 3. With sign-in on, the same request without a token returns a structured 401, and with an allowlisted Supabase access token returns 200.
 4. A preflight from an origin not in `CORS_ORIGINS` has no allow-origin header.
 5. Cloud Run logs contain one JSON `http_request` record per request without tokens or request bodies.
