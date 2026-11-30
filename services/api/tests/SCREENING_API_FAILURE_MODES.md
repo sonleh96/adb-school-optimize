@@ -20,7 +20,7 @@ Nothing in them is mocked: the application, its connection pool and the stored r
 | API11 | An unknown id is not a 404, or has another error shape. | An unknown rule, input version or school gives 200, 500 or a body that is not the API's `{"error": {code, message, details}}` envelope. |
 | API12 | A value is altered on the way out. | A float is rounded or becomes `NaN` in JSON, a name is trimmed or case-folded, an integer rank becomes a float, an unknown value becomes zero, or what the list returns differs from the stored run. |
 | API13 | A comparison is computed on the wrong cohort or the wrong way. | `/compare` ranks schools that are not complete under both rules, its metrics differ from the engine's `pairwise_metrics`, or exits and entrants are swapped. |
-| API14 | The default input version is wrong. | The default is not the latest version, or `/input-versions` does not mark it, or the default rule is not the revised paper's main rule, `additive_no_u`. |
+| API14 | The default input version is wrong. | The default is not the version an operator marked (for example, it follows the newest load), or `/input-versions` does not mark it, or the default rule is not the revised paper's main rule, `additive_no_u`. |
 | API15 | Range schools are mishandled in an export. | A range row carries a point rank or point score, is not flagged, or appears with `include_ranges=false`; a range school that could reach the shortlist is left out. |
 | API16 | The incomplete export is wrong. | It lacks a queued school, includes a school that is not queued under the chosen rule, or gives no missing details. |
 | API17 | The method record is incomplete or wrong. | It omits a required item (rule provenance, role, score kind, formula, weights, input version and hash, anchors hash, package version, tie rule, scopes and counts, placement convention, filters, `k`, generation time, caveat), or states a hash that differs from the stored run. |
@@ -86,7 +86,7 @@ Nothing in them is mocked: the application, its connection pool and the stored r
 | `test_control_characters_in_any_text_parameter_are_a_422_not_a_500` | API23 |
 | `test_a_browser_script_may_read_the_screening_headers_and_the_filename` | API25 |
 | `test_rules_list_the_registry_with_weights_as_fractions_and_floats` | API3, API8, API14 |
-| `test_the_default_input_version_is_the_latest_and_is_marked` | API14 |
+| `test_the_default_input_version_is_the_marked_one_not_the_latest` | API14 |
 | `test_results_list_complete_schools_by_point_rank_then_interval_at_lower_bound_then_the_queue` | API1, API2, API5 |
 | `test_upper_placement_moves_interval_schools_to_their_upper_bound_and_says_so` | API5, API28 |
 | `test_a_need_first_rule_places_interval_schools_by_need_first_then_by_score` | API5 |
@@ -115,7 +115,7 @@ Nothing in them is mocked: the application, its connection pool and the stored r
 | `test_the_bulk_inputs_equal_the_per_school_detail_for_every_school` | API31 |
 | `test_the_bulk_inputs_name_the_version_and_its_hash_like_every_other_screening_route` | API31 |
 | `test_the_bulk_inputs_keep_every_value_exactly` | API12, API31 |
-| `test_the_default_is_the_latest_version_and_a_named_version_gives_its_own_schools` | API14, API31 |
+| `test_the_default_is_the_marked_version_and_a_named_version_gives_its_own_schools` | API14, API31 |
 | `test_an_unknown_version_is_a_404_in_the_error_envelope_and_nothing_loaded_is_too` | API11 |
 | `test_a_request_that_names_the_version_is_immutable_and_the_default_is_not` | API10, API31 |
 | `test_the_validator_changes_with_the_input_version` | API10 |

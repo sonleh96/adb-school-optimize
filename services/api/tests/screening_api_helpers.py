@@ -9,6 +9,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
 import psycopg
+from app import screening_store as store
 from app.ingestion.load_screening_inputs import PersistenceSource
 from school_scoring.screening import SchoolRecord, ScreeningRun, prepare, screen_all
 from screening_db_factories import AWKWARD_NAMES, mixed_records, record
@@ -86,10 +87,15 @@ def load_synthetic(
     version: str = VERSION,
     persistence: Sequence[PersistenceSource] = (),
 ) -> Loaded:
-    """Store schools, then load the records through the ingestion function. ``runs`` is the engine's own output."""
+    """Store schools, load the records through the ingestion function, and mark the version as the default.
+
+    The last step is the operator's ``set_default_input_version``, which a load never does by itself.
+    ``runs`` is the engine's own output.
+    """
     records = records or api_records()
     ids = add_schools(connection, records)
     load(connection, records, version, persistence)
+    store.set_default_input_version(connection, version)
     return Loaded(records, screen_all(prepare(records)), ids, version)
 
 

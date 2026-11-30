@@ -9,6 +9,7 @@ the records are stored as one input version, and all registered rules are run an
 Everything is written in one transaction.
 
 Rerunning with identical inputs changes nothing.
+A load never changes which version the API serves by default; ``set_default_input_version`` does that.
 An existing version with a different input hash is refused, and so is a stored run that no longer equals the engine's output.
 Schools that match no row of ``schools`` are stored with a null ``school_id`` and listed in the output.
 

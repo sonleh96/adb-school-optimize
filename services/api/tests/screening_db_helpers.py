@@ -25,6 +25,7 @@ PERSISTENCE_TABLES = (
 
 
 SCREENING_MIGRATION = SQL_DIR / "005_screening.sql"
+DEFAULT_VERSION_MIGRATION = SQL_DIR / "009_default_input_version.sql"
 
 NO_DATABASE = "set DATABASE_URL to a PostGIS server to run the screening database tests"
 LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
