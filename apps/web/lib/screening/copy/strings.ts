@@ -32,15 +32,17 @@ function marginPoints(se: number | undefined): number | null {
 }
 
 /**
- * What the flag means under each rule the stochastic test ran for, in one sentence each. Each rule has its own
- * experiment: neither is read as the other's result, and the rule without urgency is not a re-labelled copy of the
- * circulated one.
+ * What the flag means under each rule the stochastic test ran for, in plain words for the card. Each rule has its own
+ * experiment: the circulated one names urgency among the inputs and the main rule's names neither, so neither reads
+ * as the other's result. The "a little, moderately or a lot" are the paper's three concentration settings, and "at
+ * least 8 of every 10 runs" its 0.80 line. Why the main rule's test is a run of its own, not the circulated one with
+ * urgency taken out, is in the term's help.
  */
 const PERSISTENT_FLAG: Readonly<Record<PersistenceRule, string>> = Object.freeze({
   additive_no_u:
-    "Often in the top 20 when the paper changed the factors' shares at random. That test drew new shares for the six factors this rule uses, so it is a fresh run for this rule, not a measure of what the urgency rating changes.",
+    "Often in the top 20 when the shares change. The paper reran this rule many times with the shares of its inputs changed at random, a little, moderately or a lot. At each size of change, this school stayed in the top 20 in at least 8 of every 10 runs.",
   additive_u:
-    "Often in the top 20 when the circulated paper changed the factors' shares at random. That test included urgency, so it is the circulated experiment's result and not a result for the rule without urgency.",
+    "Often in the top 20 when the shares change. The circulated paper reran this rule many times with the shares of its inputs, urgency among them, changed at random, a little, moderately or a lot. At each size of change, this school stayed in the top 20 in at least 8 of every 10 runs. It is not a result for the rule without urgency, which has its own test.",
 });
 
 /**
@@ -51,7 +53,7 @@ const PERSISTENT_FLAG: Readonly<Record<PersistenceRule, string>> = Object.freeze
  */
 export function persistentNearLine(margin?: number): string {
   const pts = marginPoints(margin);
-  return `In that test it stayed in the top 20 only just often enough to be flagged${pts === null ? "" : `, within ${pts} percentage points of the line`}, so another round of random changes to the shares could take the flag away.`;
+  return `It only just cleared 8 in 10${pts === null ? "" : `, by no more than ${pts} runs in every 100`}, so another set of random runs could take it below.`;
 }
 
 /* --------------------------------------------------------- fixed strings */
