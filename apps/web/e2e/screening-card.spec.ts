@@ -58,9 +58,9 @@ const PERSISTENT =
   "Often in the top 20 when the shares of its inputs change. The circulated paper reran this rule, which uses urgency, many times with those shares changed at random, a little, moderately or a lot. At each size of change, this school stayed in the top 20 in at least 8 of every 10 runs. It is not a result for the rule without urgency, which has its own test.";
 const PERSISTENT_REVISED =
   "Often in the top 20 when the shares of its inputs change. The paper reran this rule many times with those shares changed at random, a little, moderately or a lot. At each size of change, this school stayed in the top 20 in at least 8 of every 10 runs.";
-const near = (points: string) =>
-  `It only just cleared 8 in 10: at one size of change it stayed in the top 20 in no more than ${Number((80 + Number(points)).toFixed(1))}% of runs, so another set of random runs could take it under 8 in 10.`;
-const NEAR_LINE = near("0.6");
+const near = (ceiling: string) =>
+  `It only just cleared 8 in 10: at one size of change it stayed in the top 20 in no more than ${ceiling}% of runs, so another set of random runs could take it under 8 in 10.`;
+const NEAR_LINE = near("80.6");
 
 test("a complete school's card states one rank, its reasons with the school need parts first, and its numbers", async ({
   page,
@@ -219,7 +219,7 @@ test("each rule's persistence flag shows under its own rule only, in its own wor
   await orderedRow(page, "Sample School 02").click();
   await expect(flag).toHaveText(PERSISTENT_REVISED);
   await orderedRow(page, "Sample School 06").click();
-  await expect(flag).toHaveText(`${PERSISTENT_REVISED} ${near("1.1")}`);
+  await expect(flag).toHaveText(`${PERSISTENT_REVISED} ${near("81.2")}`);
   await orderedRow(page, "Sample School 04").click();
   await expect(flag).toHaveCount(0);
 
