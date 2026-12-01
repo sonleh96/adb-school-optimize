@@ -10,6 +10,7 @@ import {
   useSyncExternalStore,
 } from "react";
 
+import { ScreeningPin } from "@/lib/screening/hooks";
 import { PRIMARY_RULE } from "@/lib/screening/rule-pair";
 import { RuleId } from "@/lib/screening/types";
 import { DEFAULT_STATE, type WorkspaceState } from "@/lib/screening/workspace/state";
@@ -62,7 +63,17 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   }, [store]);
 
   const value = useMemo(() => ({ store, urlRead }), [store, urlRead]);
-  return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
+  return (
+    <WorkspaceContext.Provider value={value}>
+      <PinnedToData>{children}</PinnedToData>
+    </WorkspaceContext.Provider>
+  );
+}
+
+/** Every read under the workspace reads the data the state names. */
+function PinnedToData({ children }: { children: ReactNode }) {
+  const data = useWorkspaceState().data;
+  return <ScreeningPin inputVersion={data}>{children}</ScreeningPin>;
 }
 
 function useContextValue(): Context {

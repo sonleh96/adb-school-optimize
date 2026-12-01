@@ -15,6 +15,7 @@ import {
   inList,
   schoolFromDetail,
 } from "@/lib/screening/copy";
+import { exploreHref } from "@/lib/screening/data-choice";
 import { useScreeningSchool } from "@/lib/screening/hooks";
 import type { SchoolDetailResponse, SchoolKey } from "@/lib/screening/types";
 import { scoreRangeOf } from "@/lib/screening/workspace/score";
@@ -25,6 +26,7 @@ import { PlaceText } from "./PlaceText";
 import { Sentence } from "./Sentence";
 import styles from "./screening.module.css";
 import strips from "./strip.module.css";
+import { useWorkspaceState } from "./WorkspaceProvider";
 import { useOverflows } from "./useOverflows";
 
 type NeedKey = "classrooms" | "housing" | "facilities" | "services" | "locality";
@@ -314,10 +316,11 @@ const chartsCount = (rule: CopyRuleId) => rule === PRIMARY_RULE;
  * (`chartsCount`).
  */
 function SeeAmongAll({ copy, id }: { copy: BoundCopy; id: string }) {
+  const data = useWorkspaceState().data;
   return (
     <a
       className={`${styles.linkButton} ${strips.seeAll}`}
-      href={`/explore?${new URLSearchParams({ school: id })}`}
+      href={exploreHref(data, id)}
       data-region="see-among-all"
     >
       <ChartColumn size={13} aria-hidden />

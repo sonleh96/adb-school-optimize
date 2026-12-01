@@ -10,7 +10,7 @@
  *  - the recorded comparison of the main rule and the urgency sensitivity, which the statement under the switch reads.
  * Later reads follow the state: the list of the rule being compared with, and the comparison of another pair.
  */
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import {
   type BoundCopy,
@@ -108,6 +108,8 @@ export interface ScreeningData {
    */
   statement: string | null;
   comparison: Comparison | null;
+  /** The link named a data version the API does not hold, so the screen shows the default data instead. */
+  dataLost: boolean;
   retry: () => void;
 }
 
@@ -131,13 +133,29 @@ export function useScreeningData(): ScreeningData {
   useEffect(() => {
     if (ruleIds) store.setKnown({ ruleIds: new Set(ruleIds), defaultRule });
   }, [store, ruleIds, defaultRule]);
+  // The data versions a link may name. An API that lists none offers no choice, so any `data` falls back to the default.
+  const versions = useMemo(() => (rules.data ? (rules.data.input_versions ?? []) : null), [rules.data]);
+  const [dataLost, setDataLost] = useState(false);
+  useEffect(() => {
+    if (!versions) return;
+    const named = store.snapshot().data;
+    store.setKnown({
+      versions: new Set(versions.map((v) => v.input_version)),
+      defaultVersion: versions.find((v) => v.is_default)?.input_version ?? null,
+    });
+    if (named !== null && !versions.some((v) => v.input_version === named)) setDataLost(true);
+  }, [store, versions]);
+  // A link that names data waits for the rules to say the API holds it, so an unknown version asks for no list and
+  // never shows a failure: it falls back to the default list.
+  const dataKnown = state.data === null || !!versions?.some((v) => v.input_version === state.data);
+  const reading = urlRead && dataKnown;
 
   const requested = shownRule(state, { ...store.known(), defaultRule });
   const placement: Placement | undefined = state.place === "upper" ? "upper" : undefined;
-  const results = useScreeningResults(urlRead ? { rule: requested, placement } : null);
+  const results = useScreeningResults(reading ? { rule: requested, placement } : null);
   // Every school's stored inputs in one read: the rows' reasons and missing details need no request per school.
-  const inputs = useScreeningInputs(urlRead);
-  const mainCompare = useScreeningCompare(urlRead ? MAIN_PAIR : null);
+  const inputs = useScreeningInputs(reading);
+  const mainCompare = useScreeningCompare(reading ? MAIN_PAIR : null);
 
   const data = results.data;
   const shownId = data && isCopyRuleId(data.run.rule_id) ? data.run.rule_id : null;
@@ -287,6 +305,7 @@ export function useScreeningData(): ScreeningData {
       (data !== undefined && data.rows.length === 0),
     retrying: (rules.isFetching || results.isFetching) && view.kind !== "ready",
     comparison,
+    dataLost,
     retry: () => {
       void rules.refetch();
       void results.refetch();
