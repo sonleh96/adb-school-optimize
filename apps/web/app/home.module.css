@@ -129,6 +129,23 @@
   padding: 8px 18px;
   font-size: 15px;
 }
+/* On a page other than the homepage, the brand leads home: the logo and its two lines keep their grid inside it. */
+.mastHome {
+  display: grid;
+  grid-column: 1 / 3;
+  grid-row: 1 / 3;
+  grid-template-columns: 34px minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: center;
+  justify-self: start;
+  border-radius: 6px;
+  color: inherit;
+  text-decoration: none;
+}
+/* After the three notes on how the list is made, the way to the whole method. */
+.moreLink {
+  margin-top: 28px;
+}
 /* On a phone the headline just below says what the masthead's line says. */
 @media (max-width: 479px) {
   .mastSub {

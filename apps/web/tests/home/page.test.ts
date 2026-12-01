@@ -17,6 +17,8 @@ describe("the homepage", () => {
   it("the page writes no word of its own, and nor do its drawings", () => {
     const files = [
       path.resolve(__dirname, "../../app/page.tsx"),
+      // The public pages beside it, which tests/home/pages.test.ts guards in the same way.
+      ...["method", "about", "privacy"].map((page) => path.resolve(__dirname, `../../app/${page}/page.tsx`)),
       ...readdirSync(COMPONENTS)
         .filter((file) => file.endsWith(".tsx"))
         .map((file) => path.join(COMPONENTS, file)),

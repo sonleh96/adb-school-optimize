@@ -138,6 +138,8 @@ export const HOME = Object.freeze({
         body: "The research team changed the weights at random, thousands of times. Some schools stayed in the top 20 in at least 4 of every 5 runs, so whether they make the top 20 does not hang on one exact set of weights. Others moved in and out.",
       },
     ],
+    // After the three notes: the whole method, on a page anyone can read.
+    more: "Read the full method",
   },
 
   use: {
