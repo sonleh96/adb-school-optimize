@@ -15,6 +15,8 @@ P3. A school's provenance is missing on the Mosaic version, present on the study
 P4. A database where 011 is not applied answers 500 on ``/input-versions`` or ``/schools/by-key`` instead of serving
     no provenance.
 P5. A release missing from the catalogue of source names borrows another release's names and versions.
+P6. A downloaded file of the Mosaic version does not name its release, or a file of the study files' version names
+    one.
 """
 
 from __future__ import annotations
@@ -25,7 +27,7 @@ from app.models.screening import MOSAIC_SOURCE_NAMES
 from app.settings import get_settings
 from fastapi.testclient import TestClient
 from psycopg.conninfo import make_conninfo
-from screening_api_helpers import add_crosswalk
+from screening_api_helpers import add_crosswalk, parse_csv_export
 from screening_db_factories import record
 from screening_db_helpers import load
 from test_mosaic_dataset import (  # noqa: F401 - app_files is a fixture this module uses
@@ -178,3 +180,17 @@ def test_a_release_without_names_prints_its_source_ids(api, connection, both_ver
     assert dataset["release"] == other
     assert names["emissions_co2e_100yr_10km_tonnes"] == ["emissions.PNG"]
     assert names["aqi_p95_selected"] == ["air_quality.PNG"]
+
+
+# P6 -------------------------------------------------------------------------------------------
+
+
+def test_a_downloaded_file_names_the_release_of_its_own_version(api, both_versions):
+    def record(version: str) -> dict[str, str]:
+        response = api.get(f"{BASE}/exports/top.csv", params={"input_version": version})
+        assert response.status_code == 200, response.text
+        return parse_csv_export(response.content)[0]
+
+    mosaic, paper = record(VERSION), record(PAPER)
+    assert (mosaic["mosaic_release"], mosaic["mosaic_dataset_version"]) == (RELEASE, "1.0.0")
+    assert not any(key.startswith("mosaic_") for key in paper)
