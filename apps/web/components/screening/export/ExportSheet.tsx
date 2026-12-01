@@ -16,6 +16,7 @@ import { type PlainList, isoDay, listHead, plainCsv } from "@/lib/screening/work
 import type { TopLength } from "@/lib/screening/workspace/state";
 
 import { RuleSymbol } from "../RuleArea";
+import { useWorkspaceData } from "../WorkspaceProvider";
 import { usePackSheet } from "../views/PackSheet";
 import { SheetTabs } from "../views/SheetTabs";
 import base from "../screening.module.css";
@@ -64,7 +65,8 @@ export function ExportSheet(props: ExportSheetProps) {
   const { copy, method, rule, n, schools, layer, onNotify } = props;
   const { TERMS, LAYOUT, STRINGS, HELP } = copy;
   const plain = method === null;
-  const place = { province: props.filters.prov, district: props.filters.dist };
+  const inputVersion = useWorkspaceData();
+  const place = { province: props.filters.prov, district: props.filters.dist, inputVersion };
   // The plain sheet reads the research file only when asked for it; the method sheet previews it.
   const read = useTopList(rule as RuleId, n, place, !props.pack && !plain);
   const pack = usePackSheet({ copy, method, schools, enabled: props.pack, onNotify });

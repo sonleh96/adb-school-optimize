@@ -131,6 +131,12 @@ export function useScreeningCompare(pair: RulePair | null, own?: Pin) {
     queryKey: screeningKeys.compare(pair, pin),
     queryFn: pair ? ({ signal }) => fetchScreeningCompare(pair.a, pair.b, pin, signal) : skipToken,
     ...transient,
+    // Other data's comparison of the same two rules keeps the previous one while it loads, as a list does, so the
+    // screen does not go back to its first load. Another pair never borrows one.
+    placeholderData: (previous, query) => {
+      const was = query?.queryKey[2] as RulePair | null | undefined;
+      return pair && was && was.a === pair.a && was.b === pair.b ? previous : undefined;
+    },
   });
 }
 
