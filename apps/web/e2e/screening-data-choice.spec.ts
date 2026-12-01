@@ -10,8 +10,12 @@
  *  4. A link that names data the API does not hold fails the page, or keeps `data` in the address -> "a link to..."
  *  5. Switching data closes the open school                                          -> "switching keeps..."
  *  6. The way to the explore page, or back from it, loses the data                   -> "the explore page..."
- *  7. The choice cannot be made from the keyboard                                    -> "the choice..."
+ *  7. The choice cannot be made from the keyboard, or choosing loses focus because the screen redraws from its first
+ *     load                                                                           -> "the choice can be made..."
+ *  8. The research file is of the default data while the screen shows other data    -> "the research file..."
  */
+import { readFileSync } from "node:fs";
+
 import type { Page } from "@playwright/test";
 
 import {
@@ -163,7 +167,24 @@ test("the choice can be made from the keyboard", async ({ page }) => {
   await page.keyboard.press("Space");
   await expect(tile(page, OTHER)).toHaveAttribute("aria-pressed", "true");
   await expect(versionLine(page)).toContainText(`Data version ${OTHER}`);
-  await tile(page, DEFAULT).focus();
+  await expect(tile(page, OTHER)).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(tile(page, DEFAULT)).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(tile(page, DEFAULT)).toHaveAttribute("aria-pressed", "true");
+});
+
+test("the research file is of the data on screen", async ({ page }) => {
+  await twoVersions(page);
+  await page.goto("/screening?analyst=1");
+  await waitForMap(page);
+  await tile(page, OTHER).click();
+  await expect(versionLine(page)).toContainText(`Data version ${OTHER}`);
+  await page.getByRole("button", { name: "Download or print the list" }).click();
+  const [file] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("dialog").getByRole("button", { name: "Download the research file" }).click(),
+  ]);
+  const record = readFileSync((await file.path())!, "utf8");
+  expect(/# input_version: ([^\s",]+)/.exec(record)?.[1]).toBe(OTHER);
 });
