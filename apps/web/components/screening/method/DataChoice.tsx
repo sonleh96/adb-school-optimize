@@ -4,7 +4,7 @@ import type { Method } from "@/lib/screening/copy/method";
 import { dataOptions } from "@/lib/screening/data-choice";
 import { useScreeningRules } from "@/lib/screening/hooks";
 
-import { useWorkspaceState, useWorkspaceStore } from "../WorkspaceProvider";
+import { useWorkspaceData, useWorkspaceStore } from "../WorkspaceProvider";
 import base from "../screening.module.css";
 import styles from "./method.module.css";
 
@@ -15,7 +15,7 @@ import styles from "./method.module.css";
  */
 export function DataChoice({ method }: { method: Method }) {
   const store = useWorkspaceStore();
-  const chosen = useWorkspaceState().data;
+  const chosen = useWorkspaceData();
   const versions = useScreeningRules().data?.input_versions;
   const options = dataOptions(versions);
   if (!options) return null;

@@ -1,8 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
-import { dataInSearch } from "@/lib/screening/data-choice";
+import {
+  type ListedVersion,
+  chosenData,
+  dataInSearch,
+  replaceAddressParam,
+} from "@/lib/screening/data-choice";
 import { isEmptyStore } from "@/lib/screening/errors";
 import {
   ScreeningPin,
@@ -24,29 +29,20 @@ export interface WaitingWords {
   readonly empty: string;
 }
 
-/** Drops `data` from the address, keeping the history entry: the page shows the default list instead. */
-function dropDataFromAddress() {
-  const url = new URL(window.location.href);
-  url.searchParams.delete("data");
-  window.history.replaceState(window.history.state, "", url);
-}
-
 /**
  * The data the address names, as the workspace reads it: undefined until the address is read, null for the API's
  * default, and only a version the API lists. A version it does not list, or its default spelled out, leaves the
  * address, and a version is asked for only once the rules say the API holds it.
  */
-function useChosenData(versions: readonly { input_version: string; is_default?: boolean }[] | null) {
+function useChosenData(versions: readonly ListedVersion[] | null) {
   const [asked, setAsked] = useState<string | null | undefined>(undefined);
   useEffect(() => setAsked(dataInSearch(window.location.search)), []);
-  const known = asked === null || versions?.some((v) => v.input_version === asked && !v.is_default);
+  const chosen =
+    asked === undefined || (asked !== null && !versions) ? undefined : chosenData(versions ?? [], asked);
   useEffect(() => {
-    if (asked && versions && !known) {
-      dropDataFromAddress();
-      setAsked(null);
-    }
-  }, [asked, versions, known]);
-  return asked === undefined || !known ? undefined : asked;
+    if (asked && chosen === null) replaceAddressParam("data", null);
+  }, [asked, chosen]);
+  return chosen;
 }
 
 /**
@@ -68,7 +64,8 @@ export function ExploreData({ rule, words }: { rule: string; words: WaitingWords
   const rules = useScreeningRules();
   const offered = !rules.data || rules.data.rules.some((r) => r.rule_id === rule);
   const shown = (offered ? rule : rules.data!.default_rule_id) as RuleId;
-  const data = useChosenData(rules.data ? (rules.data.input_versions ?? []) : null);
+  const versions = useMemo(() => (rules.data ? (rules.data.input_versions ?? []) : null), [rules.data]);
+  const data = useChosenData(versions);
   const pin = { inputVersion: data ?? undefined };
   const results = useScreeningResults(data === undefined ? null : { rule: shown, ...pin });
   const inputs = useScreeningInputs(data !== undefined, pin);
