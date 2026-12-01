@@ -6,8 +6,10 @@ import { RULE_IDS, rule } from "./rules";
 import { type Segments, nameSegment, seg, textOf } from "./segments";
 
 // How the files' first line names a Mosaic version's release: after the data version, in brackets.
+// "Mosaic" is a working name no reader knows, so the words say what it supplied and what it is, as the data choice
+// in method details does.
 const fromRelease = (release: string | null): string =>
-  release ? ` (location data from Mosaic ${release})` : "";
+  release ? ` (six inputs from the Mosaic data service, release ${release})` : "";
 
 /** The remove button's name for a saved view, with the name a person gave the view marked. */
 export const removeViewSegments = (name: string): Segments =>
@@ -169,7 +171,7 @@ export const LAYOUT = Object.freeze({
   // printout, so the screen and the files cannot name it differently, the day the team loaded that data, and the
   // Mosaic release its location data came from, which the files give in brackets.
   dataVersion: (version: string, loaded: string, release: string | null = null) =>
-    `Data version ${version}, loaded ${loaded}${release ? `, location data from Mosaic ${release}` : ""}.`,
+    `Data version ${version}, loaded ${loaded}.${release ? ` Six of its inputs, such as air quality and how many people live nearby, come from the Mosaic data service, release ${release}.` : ""}`,
   // The first line of the records' printout. They are no order to look in, so it never says "look at first".
   queueMade: (name: string, label: string, day: string, version: string, release: string | null = null) =>
     `Schools not in the list yet under ${name} (${label}), made on ${day} from data version ${version}${fromRelease(release)}.`,
