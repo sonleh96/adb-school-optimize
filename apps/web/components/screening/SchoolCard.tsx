@@ -26,7 +26,7 @@ import { PlaceText } from "./PlaceText";
 import { Sentence } from "./Sentence";
 import styles from "./screening.module.css";
 import strips from "./strip.module.css";
-import { useWorkspaceState } from "./WorkspaceProvider";
+import { useWorkspaceData } from "./WorkspaceProvider";
 import { useOverflows } from "./useOverflows";
 
 type NeedKey = "classrooms" | "housing" | "facilities" | "services" | "locality";
@@ -316,7 +316,7 @@ const chartsCount = (rule: CopyRuleId) => rule === PRIMARY_RULE;
  * (`chartsCount`).
  */
 function SeeAmongAll({ copy, id }: { copy: BoundCopy; id: string }) {
-  const data = useWorkspaceState().data;
+  const data = useWorkspaceData();
   return (
     <a
       className={`${styles.linkButton} ${strips.seeAll}`}

@@ -72,7 +72,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
 /** Every read under the workspace reads the data the state names. */
 function PinnedToData({ children }: { children: ReactNode }) {
-  const data = useWorkspaceState().data;
+  const data = useWorkspaceData();
   return <ScreeningPin inputVersion={data}>{children}</ScreeningPin>;
 }
 
@@ -89,6 +89,16 @@ export const useUrlRead = (): boolean => useContextValue().urlRead;
 export function useWorkspaceState(): WorkspaceState {
   const store = useWorkspaceStore();
   return useSyncExternalStore(store.subscribe, store.snapshot, () => DEFAULT_STATE);
+}
+
+/** The data the state names, alone, so a component that reads only it does not re-render on every other change. */
+export function useWorkspaceData(): string | null {
+  const store = useWorkspaceStore();
+  return useSyncExternalStore(
+    store.subscribe,
+    () => store.snapshot().data,
+    () => null
+  );
 }
 
 /** The controller the guide rail and help mode drive the workspace through. */

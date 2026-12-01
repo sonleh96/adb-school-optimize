@@ -5,7 +5,9 @@
  *  1. A link to the default list carries `data`, so two links to the same list differ and a link made before the
  *     default changes keeps the old data                                             -> "the default list..."
  *  2. An unknown version in a link breaks the page: it is kept once the API's versions are known, or a good one is
- *     dropped before they are, so a pasted link loses its data                       -> "a version the API does not..."
+ *     dropped before they are, so a pasted link loses its data; the explore page reads a link by other rules
+ *                                                                                    -> "a version the API does not...",
+ *                                                                                       "a link read outside..."
  *  3. The choice drops the open school                                               -> "switching data keeps..."
  *  4. Back after a switch keeps the new data, so the previous list never returns     -> "Back after a switch..."
  *  5. A saved view on the paper's data reopens on the default                       -> "a saved view..."
@@ -14,7 +16,13 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { dataInSearch, dataOptions, exploreHref, screeningHref } from "@/lib/screening/data-choice";
+import {
+  chosenData,
+  dataInSearch,
+  dataOptions,
+  exploreHref,
+  screeningHref,
+} from "@/lib/screening/data-choice";
 import type { RuleId } from "@/lib/screening/types";
 import { viewQuery } from "@/lib/screening/views/views";
 import {
@@ -123,6 +131,19 @@ describe("a version the API does not list", () => {
   });
 });
 
+describe("a link read outside the workspace", () => {
+  const versions = [
+    { input_version: MOSAIC, is_default: true },
+    { input_version: PAPER, is_default: false },
+  ];
+  it("reads a listed version, and the default or an unknown one as the default", () => {
+    expect(chosenData(versions, PAPER)).toBe(PAPER);
+    expect(chosenData(versions, MOSAIC)).toBeNull();
+    expect(chosenData(versions, "nowhere")).toBeNull();
+    expect(chosenData(versions, null)).toBeNull();
+  });
+});
+
 describe("switching data", () => {
   it("keeps the open school", () => {
     const { store, page } = storeAt(`?school=${SCHOOL}`);
@@ -175,15 +196,10 @@ describe("the links between the workspace and the explore page", () => {
 });
 
 describe("the options", () => {
-  const mosaic = {
-    input_version: MOSAIC,
-    is_default: true,
-    sources: [
-      { kind: "study_file", release: null },
-      { kind: "mosaic_dataset", release: "PNG-2025.2" },
-    ],
-  };
-  const paper = { input_version: PAPER, is_default: false, sources: [{ kind: "study_file", release: null }] };
+  const file = { kind: "study_file", name: "EXP-15", release: null, fields: [] };
+  const dataset = { kind: "mosaic_dataset", name: "school", release: "PNG-2025.2", fields: [] };
+  const mosaic = { input_version: MOSAIC, is_default: true, sources: [file, dataset] };
+  const paper = { input_version: PAPER, is_default: false, sources: [file] };
 
   it("name Mosaic's version by its release and the paper's by none, Mosaic's first", () => {
     expect(dataOptions([paper, mosaic])).toEqual([

@@ -24,6 +24,7 @@ import {
   isCopyRuleId,
   pairwiseFromCompare,
 } from "@/lib/screening/copy";
+import { isListed } from "@/lib/screening/data-choice";
 import { type ListView, isEmptyStore, listView } from "@/lib/screening/errors";
 import {
   type RulePair,
@@ -143,11 +144,11 @@ export function useScreeningData(): ScreeningData {
       versions: new Set(versions.map((v) => v.input_version)),
       defaultVersion: versions.find((v) => v.is_default)?.input_version ?? null,
     });
-    if (named !== null && !versions.some((v) => v.input_version === named)) setDataLost(true);
+    if (named !== null && !isListed(versions, named)) setDataLost(true);
   }, [store, versions]);
   // A link that names data waits for the rules to say the API holds it, so an unknown version asks for no list and
   // never shows a failure: it falls back to the default list.
-  const dataKnown = state.data === null || !!versions?.some((v) => v.input_version === state.data);
+  const dataKnown = state.data === null || (!!versions && isListed(versions, state.data));
   const reading = urlRead && dataKnown;
 
   const requested = shownRule(state, { ...store.known(), defaultRule });
