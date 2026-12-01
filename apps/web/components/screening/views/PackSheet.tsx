@@ -28,6 +28,7 @@ import {
   linksText,
   packFileName,
   packText,
+  recordKey,
   rulesUsed,
   stateOf,
 } from "@/lib/screening/views/pack";
@@ -76,14 +77,16 @@ export function usePackSheet(input: PackSheetInput): PackSheet {
   const { views } = useSavedViews(copy, list);
   const known = workspace.known();
   const states = useMemo(() => (views ?? []).map((view) => stateOf(view, known)), [views, known]);
-  const rules = useMemo(() => rulesUsed(states, known), [states, known]);
+  // Each rule's record on the data its views show it on; the words about a rule are the same on any data.
+  const used = useMemo(() => rulesUsed(states, known), [states, known]);
+  const rules = useMemo(() => [...new Set(used.map((entry) => entry.rule))], [used]);
   // Each rule's method record is the one the API writes into its top list, at the pack's own length (which the record
   // states), not whatever length the top list tab was left at: the record says what the file holds.
   const records = useQueries({
-    queries: rules.map((rule) => ({
-      queryKey: ["screening", "export", "top", rule, PACK_LENGTH, null, null],
+    queries: used.map(({ rule, data }) => ({
+      queryKey: ["screening", "export", "top", rule, PACK_LENGTH, null, null, data],
       queryFn: ({ signal }: { signal: AbortSignal }) =>
-        fetchTopList(rule, PACK_LENGTH, { province: null, district: null }, signal),
+        fetchTopList(rule, PACK_LENGTH, { province: null, district: null, inputVersion: data }, signal),
       enabled,
       retry: (failures: number, error: Error) =>
         failures < 1 && ["server", "network"].includes(classifyFailure(error)),
@@ -120,7 +123,7 @@ export function usePackSheet(input: PackSheetInput): PackSheet {
     if (!loaded || items.length === 0) return;
     const text = packText(
       items,
-      rules.map((rule, i) => ({ rule, record: records[i].data!.file.record }))
+      used.map((entry, i) => ({ ...entry, record: records[i].data!.file.record }))
     );
     saveFile(text, packFileName(new Date()), "application/json");
     onNotify(LAYOUT.afterDownloadPack);
@@ -260,16 +263,18 @@ export function usePackSheet(input: PackSheetInput): PackSheet {
   );
 
   const technical = method
-    ? rules.map((rule, i) => {
+    ? used.map((entry, i) => {
+        const { rule, data } = entry;
         const file = records[i]?.data?.file ?? null;
         const id = rule as CopyRuleId;
         return (
-          <Fragment key={rule}>
+          <Fragment key={recordKey(entry)}>
             <dt>{TERMS.rule.label}</dt>
             <dd>
               <RuleSymbol symbol={copy.ruleSymbol(id)} className={exportStyles.sym} />
               {copy.ruleLabel(id)}
               <span className={exportStyles.mono}> {rule}</span>
+              {data ? <span className={exportStyles.mono}>. {method.data.version(data)}</span> : null}
             </dd>
             <dt>{method.sheet.formula}</dt>
             <dd className={exportStyles.mono}>{file ? recordValue(file, "formula") : ""}</dd>

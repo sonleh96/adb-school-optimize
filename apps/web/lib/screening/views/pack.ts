@@ -73,13 +73,32 @@ export const PACK_LENGTH: TopLength = 20;
 export const linkOf = (page: string, state: WorkspaceState, known: Pick<Known, "defaultRule">): string =>
   `${page}${searchWithState("", { ...state, rule: shownRule(state, known) })}`;
 
-/** The rules the views show, in the order they first appear: the list's rule, and in compare mode the other one. */
-export function rulesUsed(states: readonly WorkspaceState[], known: Known): RuleId[] {
-  const rules = states.flatMap((state) => {
+/** A rule on one data version, whose method record the file holds. `data` is null for the API's default. */
+export interface RuleOnData {
+  readonly rule: RuleId;
+  readonly data: string | null;
+}
+
+/**
+ * A record's key in the file: the rule alone on the default data, as every file before the choice of data wrote it,
+ * and the rule with its data version on any other data.
+ */
+export const recordKey = ({ rule, data }: RuleOnData): string => (data ? `${rule} (${data})` : rule);
+
+/**
+ * The rules the views show, each on the data it shows them on, in the order they first appear: the list's rule, and
+ * in compare mode the other one.
+ */
+export function rulesUsed(states: readonly WorkspaceState[], known: Known): RuleOnData[] {
+  const used = new Map<string, RuleOnData>();
+  for (const state of states) {
     const shown = shownRule(state, known);
-    return state.mode === "compare" && state.compare ? [shown, state.compare] : [shown];
-  });
-  return [...new Set(rules)];
+    for (const rule of state.mode === "compare" && state.compare ? [shown, state.compare] : [shown]) {
+      const entry = { rule, data: state.data };
+      if (!used.has(recordKey(entry))) used.set(recordKey(entry), entry);
+    }
+  }
+  return [...used.values()];
 }
 
 /** The file's name, by the day it is downloaded on, in the person's own time zone. */
@@ -92,15 +111,15 @@ export function packFileName(now: Date): string {
 export const linksText = (items: readonly PackItem[]): string =>
   items.map((item, i) => `${i + 1}. ${item.name}\n${item.link}`).join("\n\n");
 
-/** The file: the views in order, then each rule's method record line by line. */
+/** The file: the views in order, then each rule's method record on its data, line by line. */
 export function packText(
   items: readonly PackItem[],
-  records: readonly { readonly rule: RuleId; readonly record: readonly RecordLine[] }[]
+  records: readonly (RuleOnData & { readonly record: readonly RecordLine[] })[]
 ): string {
   const file = {
     saved_views: items.map((item, i) => ({ order: i + 1, name: item.name, link: item.link })),
     method_record: Object.fromEntries(
-      records.map(({ rule, record }) => [rule, record.map((line) => `${line.key}: ${line.value}`)])
+      records.map((entry) => [recordKey(entry), entry.record.map((line) => `${line.key}: ${line.value}`)])
     ),
   };
   return `${JSON.stringify(file, null, 2)}\n`;
