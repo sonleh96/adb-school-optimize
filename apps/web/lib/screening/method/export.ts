@@ -23,10 +23,12 @@ export interface TopListFile {
   readonly list: TopList;
 }
 
-/** The province and district the screen shows, which the API cuts the file to. */
+/** The province and district the screen shows, which the API cuts the file to, and the data it reads. */
 export interface FilePlace {
   readonly province: string | null;
   readonly district: string | null;
+  /** The data version the screen shows; absent or null for the API's default. */
+  readonly inputVersion?: string | null;
 }
 
 /**
@@ -45,6 +47,7 @@ export async function fetchTopList(
     k: String(k),
     province: place.province ?? undefined,
     district: place.district ?? undefined,
+    input_version: place.inputVersion ?? undefined,
   });
   const read = await apiFetchFile(url, { signal });
   const file = parseTopCsv(read.text);
@@ -60,7 +63,16 @@ export async function fetchTopList(
 /** The top list of `rule` at length `k`, cut to the province and district on screen, or nothing until `enabled`. */
 export function useTopList(rule: RuleId | null, k: number, place: FilePlace, enabled: boolean) {
   return useQuery({
-    queryKey: ["screening", "export", "top", rule, k, place.province, place.district],
+    queryKey: [
+      "screening",
+      "export",
+      "top",
+      rule,
+      k,
+      place.province,
+      place.district,
+      place.inputVersion ?? null,
+    ],
     queryFn: ({ signal }) => fetchTopList(rule as RuleId, k, place, signal),
     enabled: enabled && rule !== null,
     retry: (failures, error) => failures < 1 && ["server", "network"].includes(classifyFailure(error)),

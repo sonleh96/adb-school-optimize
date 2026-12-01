@@ -4,10 +4,12 @@ import { ArrowLeftRight, ChartColumn } from "lucide-react";
 import { useState } from "react";
 
 import type { BoundCopy, CopyRuleId } from "@/lib/screening/copy";
+import { exploreHref } from "@/lib/screening/data-choice";
 import type { Method } from "@/lib/screening/copy/method";
 import type { Rule } from "@/lib/screening/types";
 
 import { RuleSymbol } from "../RuleArea";
+import { useWorkspaceData } from "../WorkspaceProvider";
 import { ScoreTree } from "../ScoreTree";
 import type { RuleChoice } from "../useScreeningData";
 import base from "../screening.module.css";
@@ -50,6 +52,7 @@ export function MethodRuleArea({
   const shown = detail?.find((r) => r.rule_id === requested) ?? null;
   const text = shown?.formula ?? null;
   const isMain = main.some((r) => r.id === requested);
+  const data = useWorkspaceData();
 
   return (
     <section className={`${base.rule} ${styles.rule}`} aria-label={TERMS.rule.label}>
@@ -158,7 +161,7 @@ export function MethodRuleArea({
       </div>
       <a
         className={`${base.linkButton} ${styles.exploreLink}`}
-        href="/explore"
+        href={exploreHref(data)}
         data-region="method-explore-link"
       >
         <ChartColumn size={13} aria-hidden />

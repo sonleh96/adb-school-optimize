@@ -14,10 +14,11 @@ import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState }
 import { createPortal } from "react-dom";
 
 import { type BoundCopy, LAYOUT } from "@/lib/screening/copy";
+import { exploreHref } from "@/lib/screening/data-choice";
 import { isStepping, seenCount } from "@/lib/screening/guide/machine";
 import { catalogOf, planOf, rolesOf } from "@/lib/screening/guide/roles";
 
-import { useWorkspaceState } from "../WorkspaceProvider";
+import { useWorkspaceData, useWorkspaceState } from "../WorkspaceProvider";
 import { reducedMotion } from "./dom";
 import { useActed, useGuidanceFrame, useKeyboardRef, useLayerStore, useLayers } from "./GuidanceProvider";
 import { LazyLayer } from "./GuidanceBoundary";
@@ -494,6 +495,7 @@ export function HelpMenu({ copy, ready }: { copy: BoundCopy; ready: boolean }) {
   const { state, memory, catalog } = useLayers();
   const { LAYOUT, HELP } = copy;
   const seen = catalog ? seenCount(memory, catalog) : 0;
+  const data = useWorkspaceData();
   return (
     <PopMenu
       id="screening-help-menu"
@@ -547,7 +549,7 @@ export function HelpMenu({ copy, ready }: { copy: BoundCopy; ready: boolean }) {
             <BookText size={14} aria-hidden />
             {LAYOUT.howTitle}
           </button>
-          <a href="/explore" data-region="explore-link">
+          <a href={exploreHref(data)} data-region="explore-link">
             <ChartColumn size={14} aria-hidden />
             {LAYOUT.explore}
           </a>

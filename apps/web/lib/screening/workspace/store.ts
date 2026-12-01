@@ -47,7 +47,8 @@ export type BrowserHistory = Pick<History, "state" | "replaceState" | "pushState
 /**
  * What the workspace keeps in each history entry it writes, beside the address. A school card, the export sheet and
  * the narrow layout's Map view cover the list, and on a phone Back is how a reader closes them, so opening one pushes an
- * entry and Back closes it. Nothing else does: stepping through schools, a rule or a tab only rewrites the entry.
+ * entry and Back closes it. Choosing other data pushes one too, since every list on screen changes, and Back returns
+ * to the data before. Nothing else does: stepping through schools, a rule or a tab only rewrites the entry.
  */
 interface Entry {
   /** How many entries the workspace has pushed up to and including this one: one per covering view opened. */
@@ -70,14 +71,16 @@ export const keepWorkspaceEntry = (data: unknown): Record<string, Entry> | null 
   return entry ? { [ENTRY_KEY]: entry } : null;
 };
 
-/** The keys of the views that cover the list. */
+/** The keys an entry the workspace pushed changes: the views that cover the list, and the data. */
 const covering = (s: WorkspaceState): Patch => ({
+  data: s.data,
   school: s.school,
   panel: s.panel,
   pack: s.pack,
   pane: s.pane,
 });
 const opens = (from: WorkspaceState, to: WorkspaceState) =>
+  from.data !== to.data ||
   (from.school === null && to.school !== null) ||
   (from.panel === null && to.panel !== null) ||
   (from.pane === "list" && to.pane === "map");

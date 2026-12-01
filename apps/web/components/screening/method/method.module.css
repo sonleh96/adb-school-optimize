@@ -678,3 +678,22 @@
 .otherName.otherName[aria-pressed="true"] {
   color: #fff;
 }
+
+/* The choice of data, under the rule: two tiles like the rule's, with no symbol, and one sentence on what differs. */
+.data {
+  padding: 12px 20px 14px;
+  border-bottom: 1px solid var(--hair-2);
+}
+.data .tiles {
+  margin-top: 8px;
+}
+.dataTile {
+  grid-template-columns: minmax(0, 1fr);
+}
+.dataDiffers {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}

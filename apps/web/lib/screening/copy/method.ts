@@ -155,6 +155,17 @@ export function buildMethod(ctx: MethodContext = {}) {
       primaryAria: "Main rule and urgency sensitivity",
       leaveCompare: "Back to the list",
     }),
+    // The choice of the data every list is read from: Mosaic's release or the study's own files, which the paper
+    // scored. Each option names its data version as the line beside the caveat does.
+    data: Object.freeze({
+      label: "Data",
+      aria: "The data the lists are read from",
+      option: (release: string | null, isDefault: boolean) =>
+        `${release ? "Mosaic data" : "The paper's data"}${isDefault ? " (default)" : ""}`,
+      version: (version: string) => `Data version ${version}`,
+      differs: (release: string) =>
+        `Mosaic data takes six of the inputs, such as air quality, emissions and how many people live nearby, from Mosaic's release ${release}; the paper's data takes every input from the study's own files, as the paper scored them.`,
+    }),
     list: Object.freeze({
       toUpper: "Show the sensitivity check",
       toLower: "Back to the main order",

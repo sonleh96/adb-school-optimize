@@ -23,6 +23,7 @@ import { MethodList, MethodListHead } from "./MethodList";
 import { MethodCard } from "./MethodCard";
 import type { MapBarClasses } from "../guide/GuidanceLayer";
 import { FilterPanel, LayersPanel } from "./MapOptions";
+import { DataChoice } from "./DataChoice";
 import { MethodRuleArea } from "./MethodRuleArea";
 import { Popover } from "./Popover";
 import { QueueFilter } from "./QueueFilter";
@@ -90,18 +91,21 @@ export function buildMounts(input: BuildInput): Built {
   const numerals = Math.min(LABELLED_PLACES, complete);
 
   const ruleArea = rules ? (
-    <MethodRuleArea
-      copy={copy}
-      method={method}
-      rules={rules}
-      detail={input.detail}
-      requested={input.requested}
-      formula={state.formula}
-      disabled={!input.ready}
-      onRule={input.onRule}
-      onFormula={() => store.setState({ formula: !state.formula })}
-      onCompare={() => store.setState({ mode: "compare" })}
-    />
+    <>
+      <MethodRuleArea
+        copy={copy}
+        method={method}
+        rules={rules}
+        detail={input.detail}
+        requested={input.requested}
+        formula={state.formula}
+        disabled={!input.ready}
+        onRule={input.onRule}
+        onFormula={() => store.setState({ formula: !state.formula })}
+        onCompare={() => store.setState({ mode: "compare" })}
+      />
+      <DataChoice method={method} />
+    </>
   ) : null;
 
   const rankedList = (
