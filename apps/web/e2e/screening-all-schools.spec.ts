@@ -116,6 +116,11 @@ test("a link that names the records to verify opens the list at their heading an
     "true"
   );
   expect(search(page)).toBe("?rule=additive_u&view=queue&qgroup=evidence");
+
+  // With the method details on, whose own list of the schools in order comes in after the first paint.
+  await openWorkspace(page, "?analyst=1&view=queue");
+  await expect(page.locator("[data-region=queue-missing]").first()).toBeVisible();
+  await expect.poll(() => atPanelTop(page, QUEUE_HEAD)).toBe(true);
 });
 
 test("guide 3 opens the list at the records to verify", async ({ page }) => {

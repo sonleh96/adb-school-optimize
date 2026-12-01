@@ -8,7 +8,8 @@
  *  5. No school matches and the list is just empty, with no word and no way back         -> "when nothing matches..."
  *  6. The filter is lost on reload or from a copied link, or the screen does not say one is on
  *                                                                                       -> "a link that carries..."
- *  7. The records to verify ignore the filter, or a name search misses one of them      -> "the records to verify..."
+ *  7. The records to verify ignore the filter, or a name search misses one of them, or says to check the spelling
+ *     of a name it found among them                                                     -> "the records to verify..."
  *  8. Escape in the panel closes the school card instead of the panel, or drops the keyboard user
  *                                                                                       -> "Escape closes the panel..."
  *  9. A chosen province leaves its schools a small cluster on a map of the whole country, or Clear leaves the map
@@ -189,6 +190,8 @@ test("the records to verify follow the same filter", async ({ page }) => {
   await expect(queueRows).toHaveCount(1);
   await expect(queueRows).toContainText("Sample School 21");
   await expect(shownRows(page)).toHaveCount(0);
+  // The spelling was right, so the list does not ask the reader to check it.
+  await expect(page.locator("#screening-list")).not.toContainText("Check the spelling");
 });
 
 test("Escape closes the panel and hands focus back to its button", async ({ page }) => {

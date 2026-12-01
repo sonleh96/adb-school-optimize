@@ -494,9 +494,6 @@ function Workspace() {
     const head = list.current?.querySelector('[data-region="queue-head"]');
     if (head) scrollPanelTo(head);
   }, []);
-  useEffect(() => {
-    if (ready && state.view === "queue" && store.snapshot().school === null) scrollToQueue();
-  }, [ready, state.view, store, scrollToQueue]);
   const changeRule = (rule: CopyRuleId) => {
     if (rule === data.requested) return;
     // What changed compares with the list the user last saw. A rule pressed and left before its list came in was
@@ -581,6 +578,11 @@ function Workspace() {
     onNotify: notify,
     plainList,
   });
+  // Again once the method details' own list of the schools in order has come in above them.
+  const methodList = method.rankedList != null;
+  useEffect(() => {
+    if (ready && state.view === "queue" && store.snapshot().school === null) scrollToQueue();
+  }, [ready, state.view, store, scrollToQueue, methodList]);
   // The records to verify on screen: the ones the filters leave, the method details' included.
   const queued = method.queueRows
     ? method.queueRows(incomplete)
@@ -842,7 +844,8 @@ function Workspace() {
           // Schools outside the filter fade, so the map shows the same schools as the list.
           paint={method.on ? method.paint : findPaint}
           focus={focus}
-          emphasis={state.view === "queue" ? "incomplete" : "all"}
+          // The schools in order fade only while a record to verify is chosen: the list shows both parts at once.
+          emphasis={selectedPart === "queue" ? "incomplete" : "all"}
           frame={frame}
           instant={keyboard}
           label={copy.LAYOUT.mapAria}
@@ -906,7 +909,7 @@ function Workspace() {
         {!cardOpen && ready && !guidance.glossary && !guidance.page && !method.on ? (
           <p className={`${styles.panel} ${styles.slotHint}`} id="slot-hint" data-region="slot-hint">
             <MousePointerClick size={14} aria-hidden />
-            <span>{state.view === "queue" ? copy.LAYOUT.rowHintQueue : copy.LAYOUT.workspaceHint}</span>
+            <span>{copy.LAYOUT.workspaceHint}</span>
           </p>
         ) : null}
 
@@ -1056,7 +1059,8 @@ function Workspace() {
                               </p>
                             ) : null}
                             {findPanel}
-                            {found && listed.length === 0 ? (
+                            {/* Not when the search found a record to verify below: the spelling was right. */}
+                            {found && listed.length === 0 && queued.length === 0 ? (
                               <p className={styles.scopeDetail}>{shown.copy.LAYOUT.findNoneHint}</p>
                             ) : null}
                           </header>
