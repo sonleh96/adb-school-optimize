@@ -36,7 +36,7 @@ async function enforce(request: NextRequest) {
   if (PUBLIC_PATHS.has(request.nextUrl.pathname)) return NextResponse.next();
 
   const config = getAuthConfig();
-  if (!config) return signInRedirect(request, "configuration");
+  if (!config) return turnAway(request, "configuration");
 
   let response = NextResponse.next({ request });
   const supabase = createServerClient(config.supabaseUrl, config.supabaseAnonKey, {
@@ -54,10 +54,27 @@ async function enforce(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   if (user && isAllowedEmail(user.email)) return response;
-  return signInRedirect(request, user ? "allowlist" : null);
+  return turnAway(request, user ? "allowlist" : null);
 }
 
-function signInRedirect(request: NextRequest, error: string | null) {
+// What a page's script asks for, rather than a page a person opens: the API through this origin, and the token and
+// user routes the script reads before it.
+const SCRIPT_PATHS = /^\/(?:api\/|auth\/(?:token|user)$)/;
+const SIGN_IN_REQUIRED = { error: { code: "unauthorized", message: "Authentication is required." } };
+
+/**
+ * A person is sent to sign in. A script is refused with a 401 shaped like the API's own: sent to the sign-in page,
+ * `fetch` would follow the redirect and fail to read its HTML, and the workspace would report a broken answer instead
+ * of an ended session.
+ */
+function turnAway(request: NextRequest, error: string | null) {
+  if (SCRIPT_PATHS.test(request.nextUrl.pathname)) {
+    return NextResponse.json(SIGN_IN_REQUIRED, { status: 401, headers: { "Cache-Control": "no-store" } });
+  }
+  return pageRedirect(request, error);
+}
+
+function pageRedirect(request: NextRequest, error: string | null) {
   const url = request.nextUrl.clone();
   const next = safeNextPath(`${request.nextUrl.pathname}${request.nextUrl.search}`);
   url.pathname = "/sign-in";
