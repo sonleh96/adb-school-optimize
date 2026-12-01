@@ -29,19 +29,23 @@ interface ListProps<Row extends ListedRow> {
 /**
  * Arrow keys move through `order`, which must be the rows as they appear on screen. They move from the row that
  * has focus, not from the selection: a key pressed straight after a click can arrive before the selection has
- * re-rendered.
+ * re-rendered. Each part of the list passes a key at its first or last row on (`atEnd: "pass"`), so the column's
+ * handler, which crosses from the schools in order to the records to verify, takes it; a key one part has used is
+ * left alone, so each press steps once. The column holds a key at the ends of the whole list (`"hold"`).
  */
-function arrowKeyHandler(
+export function arrowKeyHandler(
   order: readonly ListedRow[],
   selected: SchoolKey | null,
-  onSelect: (key: SchoolKey) => void
+  onSelect: (key: SchoolKey) => void,
+  atEnd: "pass" | "hold" = "pass"
 ) {
   return (event: KeyboardEvent<HTMLElement>) => {
-    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    if (event.defaultPrevented || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
     const focused = (event.target as HTMLElement).closest<HTMLElement>("[data-school-key]")?.dataset
       .schoolKey;
-    const next = neighbour(order, focused ?? selected, event.key === "ArrowDown" ? 1 : -1);
-    if (next === null) return;
+    const from = focused ?? selected;
+    const next = neighbour(order, from, event.key === "ArrowDown" ? 1 : -1);
+    if (next === null || (next === from && atEnd === "pass")) return;
     event.preventDefault();
     onSelect(next);
     // Focus moves with the selection at once, so the next key press starts from the new row, however fast it comes.
@@ -51,13 +55,21 @@ function arrowKeyHandler(
   };
 }
 
-/** Keeps the selected row in view when the selection came from elsewhere (the map, the card's arrows). */
-function useScrollToSelected(list: React.RefObject<HTMLElement | null>, selected: SchoolKey | null) {
+/**
+ * Keeps the selected row in view when the selection came from elsewhere (the map, the card's arrows), or when another
+ * rule moves the selected school from one part of the list to the other.
+ */
+function useScrollToSelected(
+  list: React.RefObject<HTMLElement | null>,
+  selected: SchoolKey | null,
+  rows: readonly ListedRow[]
+) {
+  const holds = selected !== null && rows.some((row) => row.school.school_key === selected);
   useEffect(() => {
-    if (selected === null) return;
+    if (!holds || selected === null) return;
     const row = list.current?.querySelector<HTMLElement>(`[data-school-key="${CSS.escape(selected)}"]`);
     row?.scrollIntoView({ block: "nearest" });
-  }, [list, selected]);
+  }, [list, selected, holds]);
 }
 
 /** The school's name as the list shows it, with its province (or district) kept whole on the line (R6). */
@@ -86,7 +98,7 @@ export function OrderedList({
 }: ListProps<OrderedRow> & { rule: CopyRuleId; upper: boolean }) {
   const list = useRef<HTMLOListElement>(null);
   const onKeyDown = arrowKeyHandler(rows, selected, onSelect);
-  useScrollToSelected(list, selected);
+  useScrollToSelected(list, selected, rows);
 
   const all = [...schools.values()];
   const ties = rows.map((row) =>
@@ -193,7 +205,7 @@ export function IncompleteList({
     selected,
     onSelect
   );
-  useScrollToSelected(list, selected);
+  useScrollToSelected(list, selected, rows);
   return (
     <ol
       ref={list}
@@ -227,9 +239,14 @@ export function IncompleteList({
                     aria-pressed={key === selected}
                     onClick={() => onSelect(key)}
                   >
+                    {/* No place yet: the map's ring for these schools stands where a rank would. */}
+                    <span className={styles.place} data-place="queue">
+                      <span className={styles.keyMark} data-mark="ring" aria-hidden />
+                    </span>
                     <span className={styles.rowText}>
                       <NameLine name={copy.distinctName(school)} place={where} />
                       <span className={styles.rowChips} data-region="queue-chips">
+                        <b className={styles.rowWhyKey}>{copy.LAYOUT.whatMissing}</b>
                         {copy.missingLabels(school).map((chip) => (
                           <span key={chip} className={styles.rowChip}>
                             {chip}

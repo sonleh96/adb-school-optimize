@@ -5,22 +5,20 @@
  *  2. Back and Forward change the URL but not the screen                      -> "Back and Forward..."
  *  3. A comparison that failed to load is worded as a fact about the study ("no recorded comparison")
  *     -> "a comparison that fails to load..."
- *  4. The statement loses the two main rules' figures while What changed reads another pair
- *     -> "the statement keeps the main rules' figures..."
+ *  4. A link that names a comparison and the records to verify drops What changed, as the second tab once did, or
+ *     opens the list at its top instead of at the records -> "a link that names a comparison and the records..."
  *  5. The statement or the rule line of the previous rule shows beside the rule just pressed
  *     -> "while the rule just pressed loads..."
  *  6. A rule pressed and left before its list loaded becomes the one What changed compares with
  *     -> "a rule left before its list loaded..."
  *  7. A control that removes itself on use drops focus on the page          -> "each column control that removes..."
- *  8. The arrow keys do nothing on the tabs                                   -> "the arrow keys move..."
- *  9. Data that parses but cannot be worded blanks the page                   -> "data the copy cannot word..."
+ *  8. Data that parses but cannot be worded blanks the page                   -> "data the copy cannot word..."
  */
 import type { Page } from "@playwright/test";
 
 import { LAYOUT } from "../lib/screening/copy";
 import {
   APP_ORIGIN,
-  INCOMPLETE,
   MAIN_RULE,
   ORDERED,
   ORDERED_COUNT,
@@ -30,8 +28,7 @@ import {
   openRules,
   ruleChange,
   openWorkspace,
-  queuedNames,
-  tab,
+  atPanelTop,
   test,
   useMockDataset,
   waitForMap,
@@ -149,12 +146,15 @@ test("a comparison that fails to load says so and offers Retry, never that the s
   await expect(changed(page).getByRole("button", { name: LAYOUT.hideComparison })).toBeFocused();
 });
 
-test("the statement keeps the main rules' figures while What changed reads another pair", async ({
+test("a link that names a comparison and the records to verify keeps What changed and opens at the records", async ({
   page,
 }) => {
   await openWorkspace(page, "?compare=need_first_u&view=queue");
-  await openRules(page);
-  await expect(statement(page)).toHaveText(`${STATEMENT} ${LAYOUT.seeWithUrgency}`);
+  // What changed heads the one list, above the schools in order; the statement waits while it shows.
+  await expect(page.locator("[data-region=changed-lead]")).toBeAttached();
+  await expect(statement(page)).toHaveCount(0);
+  await expect.poll(() => atPanelTop(page, "[data-region=queue-head]")).toBe(true);
+  expect(search(page)).toBe("?compare=need_first_u&view=queue");
 });
 
 test("while the rule just pressed loads, neither the statement nor a rule line speaks for the previous rule", async ({
@@ -238,34 +238,6 @@ test("each column control that removes itself on use hands focus to the rule's o
   await expect(page.locator("#screening-other-rules")).toHaveCount(0);
   await expect(other).toBeFocused();
   await waitForMap(page);
-});
-
-test("the arrow keys move between the tabs and show the one they reach, with one tab stop", async ({
-  page,
-}) => {
-  await openWorkspace(page);
-  const list = tab(page, /The list/);
-  const queue = tab(page, /Not in the list yet/);
-  await expect(list).toHaveAttribute("tabindex", "0");
-  await expect(queue).toHaveAttribute("tabindex", "-1");
-
-  await list.focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(queue).toBeFocused();
-  await expect(queue).toHaveAttribute("aria-selected", "true");
-  await expect(queue).toHaveAttribute("tabindex", "0");
-  await expect(page.locator(`${INCOMPLETE} button`)).toHaveCount(queuedNames(MAIN_RULE).length);
-
-  await page.keyboard.press("ArrowRight");
-  await expect(list).toBeFocused();
-  await expect(list).toHaveAttribute("aria-selected", "true");
-  await page.keyboard.press("End");
-  await expect(queue).toBeFocused();
-  await page.keyboard.press("Home");
-  await expect(list).toBeFocused();
-  await page.keyboard.press("ArrowLeft");
-  await expect(queue).toBeFocused();
-  await expect(queue).toHaveAttribute("aria-selected", "true");
 });
 
 test("data the copy cannot word shows the failed state with Retry, not a blank page", async ({

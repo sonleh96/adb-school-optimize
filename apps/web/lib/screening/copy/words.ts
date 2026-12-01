@@ -106,11 +106,12 @@ export const LAYOUT = Object.freeze({
   allProvinces: "All provinces",
   allDistricts: "All districts",
   clearFind: "Clear",
-  // How many schools the find control leaves, of how many, and what it holds. `of` is the tab: the list, or the
-  // schools not in the list yet. "3 of the 31 schools in the list are in Highlands."
+  // How many schools the find control leaves, of how many, and what it holds. `of` is the part of the list: the
+  // schools in order, or the schools not in the list yet. "3 of the 31 schools in the list are in Highlands."
   findShowing: (shown: number, total: number, of: "list" | "queue", find: FindWords) => {
     const one = shown <= 1;
-    // On the second tab, the schools by the tab's own name; its lead and the paper's groups say records to verify.
+    // Under the second heading, the schools by the heading's own name; its lead and the paper's groups say records to
+    // verify.
     const group = (n: number) =>
       of === "queue"
         ? plural(n, "school not in the list yet", "schools not in the list yet")
@@ -122,7 +123,7 @@ export const LAYOUT = Object.freeze({
       ? `${one ? "has" : "have"} "${find.name}" in ${one ? "its" : "their"} name`
       : null;
     const parts = [where, named].filter((part): part is string => part !== null);
-    // Nothing to find by: the whole group, as the tab counts it.
+    // Nothing to find by: the whole group, as its heading counts it.
     if (parts.length === 0) return `${formatCount(total)} ${group(total)}.`;
     const holds = joinList(parts);
     // "No school not in the list yet" would read as a double negative.
@@ -219,7 +220,15 @@ export const LAYOUT = Object.freeze({
   logoAria: "ADB logo",
   mapAria: "Map of secondary schools in Papua New Guinea",
   workspaceAria: "Screening workspace",
-  tabsAria: "List",
+  // The heading over the one list of every school: how many there are, and how many of them are in order. The others
+  // follow under their own heading, each with what to verify.
+  listCount: (all: number, ordered: number) => {
+    const rest = all - ordered;
+    const schools = `${formatCount(all)} ${plural(all, "school", "schools")}`;
+    if (rest === 0) return `${schools}, all in order`;
+    if (ordered === 0) return `${schools}, none in order yet`;
+    return `${schools}: ${formatCount(ordered)} in order, then ${formatCount(rest)} to verify`;
+  },
   listAria: "Schools",
   attribution: "\u00a9 OpenStreetMap contributors, \u00a9 CARTO",
   mapbarAria: "Guidance and map",
@@ -330,7 +339,7 @@ export const LAYOUT = Object.freeze({
   checkingAgain: "Checking again",
   availableAfterLoad: "Available once the schools are on screen.",
   // The map's keyboard route, a background that did not load, a list that did not refresh, and an ended session.
-  mapKeyboard: 'To choose a school with the keyboard, use the list or the "Not in the list yet" tab.',
+  mapKeyboard: "To choose a school with the keyboard, use the list.",
   basemapUnavailable: "The map's background did not load. The schools and the list still work.",
   refreshFailed: "The list did not refresh, so this is the last one that loaded.",
   refreshStale: "The results for this rule are out of date, so this is the last list that loaded.",

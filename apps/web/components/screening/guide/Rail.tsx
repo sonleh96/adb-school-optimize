@@ -36,7 +36,7 @@ import { MAIN_PAIR } from "../useScreeningData";
 import { SavedViewsSection } from "../views/SavedViewsSection";
 import { ViewStepper } from "../views/ViewStepper";
 import { useWorkspace, useWorkspaceState, useWorkspaceStore } from "../WorkspaceProvider";
-import { scrollIntoPanel, scrollPanelToTop, whenPresent } from "./dom";
+import { scrollIntoPanel, scrollPanelTo, scrollPanelToTop, whenPresent } from "./dom";
 import { useActed, useKeyboardRef, useLayerStore, useLayers } from "./GuidanceProvider";
 import { Rings } from "./Rings";
 import type { GuideData } from "./types";
@@ -333,6 +333,7 @@ function Stepper({
     const wait = (selector: string, then: (element: Element) => void) =>
       scrolling.current.push(whenPresent(root, selector, then));
     if (step.scroll === "top") for (const group of step.targets) wait(group[0], scrollPanelToTop);
+    if (step.scroll === "queue") wait('[data-region="queue-head"]', scrollPanelTo);
     if (step.scroll === "card") wait('[data-region="inspector-place"]', scrollPanelToTop);
     if (step.scroll === "target" && lastTarget) wait(lastTarget, scrollIntoPanel);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per landing; `seq` names the landing.

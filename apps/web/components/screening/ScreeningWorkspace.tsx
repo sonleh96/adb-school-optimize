@@ -4,7 +4,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link2, List as ListIcon, Map as MapIcon, MousePointerClick } from "lucide-react";
 import {
   Component,
-  type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
   useCallback,
   useEffect,
@@ -30,6 +29,7 @@ import type { ListView, QueueGrouping } from "@/lib/screening/workspace/state";
 
 import { FindPanel, type FindPatch, FindStatus, FindToggle } from "./Find";
 import { PrintView } from "./PrintView";
+import { scrollPanelTo } from "./guide/dom";
 import { ActionsMenu, GuidanceLayer, HelpMenu } from "./guide/GuidanceLayer";
 import { GuidanceProvider, RailBoot, useGuidanceFrame } from "./guide/GuidanceProvider";
 import type { GuideData } from "./guide/types";
@@ -38,7 +38,7 @@ import type { TipContent } from "./MapTooltip";
 import { RuleArea, focusRuleControl } from "./RuleArea";
 import { SchoolCard } from "./SchoolCard";
 import { useMethodMounts } from "./method/mounts";
-import { IncompleteList, OrderedList, incompleteGroups } from "./SchoolList";
+import { IncompleteList, OrderedList, arrowKeyHandler, incompleteGroups } from "./SchoolList";
 import { ScreeningMap } from "./ScreeningMap";
 import { SignOut, useSignedIn } from "./SignOut";
 import { useScreeningData } from "./useScreeningData";
@@ -46,9 +46,6 @@ import { WhatChanged } from "./WhatChanged";
 import { WorkspaceProvider, useWorkspaceState, useWorkspaceStore } from "./WorkspaceProvider";
 import styles from "./screening.module.css";
 
-/** The tabs in screen order, and how far each arrow key moves along them. */
-const VIEWS: readonly ListView[] = ["ranked", "queue"];
-const TAB_STEP: Partial<Record<string, number>> = { ArrowRight: 1, ArrowLeft: -1 };
 const NO_SCHOOLS: readonly MapSchool[] = [];
 
 export function ScreeningWorkspace() {
@@ -407,16 +404,17 @@ function Workspace() {
   );
   const selectedSchool = selectedKey ? (schools.get(selectedKey) ?? null) : null;
 
-  // The list follows the selection: a school picked on the map, or one that another rule moves between the
-  // ordered list and the incomplete records, is shown on the tab that holds it.
-  const selectedTab: ListView | null = selectedRow
+  // `view` names the part of the one list the reader is at: the schools in order, or the records to verify below
+  // them. It follows the selection, so a school picked on the map, or one that another rule moves between the two
+  // parts, names the part that holds it, and a copied link or a saved view opens there.
+  const selectedPart: ListView | null = selectedRow
     ? tabOf(selectedRow) === "incomplete"
       ? "queue"
       : "ranked"
     : null;
   useEffect(() => {
-    if (selectedTab && selectedTab !== store.snapshot().view) store.setState({ view: selectedTab });
-  }, [store, selectedTab, selectedKey]);
+    if (selectedPart && selectedPart !== store.snapshot().view) store.setState({ view: selectedPart });
+  }, [store, selectedPart, selectedKey]);
 
   const viewport = useViewport();
   const cardOpen = selectedSchool !== null;
@@ -490,12 +488,15 @@ function Workspace() {
     });
   }, [store, selectedKey]);
 
-  const showTab = (next: ListView) => {
-    // A school the other tab does not hold stops being the selection.
-    const keep = selectedTab === null || selectedTab === next;
-    store.setState({ view: next, ...(keep ? {} : { school: null }) });
-    list.current?.scrollTo({ top: 0 });
-  };
+  // A link, a saved view or a guide that names the records to verify (`view=queue`, as the homepage's link does) opens
+  // the list at their heading. A school named with it is brought into view by its own row instead.
+  const scrollToQueue = useCallback(() => {
+    const head = list.current?.querySelector('[data-region="queue-head"]');
+    if (head) scrollPanelTo(head);
+  }, []);
+  useEffect(() => {
+    if (ready && state.view === "queue" && store.snapshot().school === null) scrollToQueue();
+  }, [ready, state.view, store, scrollToQueue]);
   const changeRule = (rule: CopyRuleId) => {
     if (rule === data.requested) return;
     // What changed compares with the list the user last saw. A rule pressed and left before its list came in was
@@ -544,12 +545,12 @@ function Workspace() {
     [schools, shown]
   );
 
-  const comparing = data.comparison !== null && state.view === "ranked";
+  const comparing = data.comparison !== null;
   const scopeOpen = state.scope;
   const groupBy = (qgroup: QueueGrouping) => {
     if (qgroup === state.qgroup) return;
     store.setState({ qgroup });
-    list.current?.scrollTo({ top: 0 });
+    scrollToQueue();
   };
   const counts = shown?.copy.counts;
   const hovered = pointerHover ?? state.hover;
@@ -586,35 +587,36 @@ function Workspace() {
     : found
       ? incomplete.filter((row) => admits(row, filters))
       : incomplete;
-  // The printout: the tab on screen, whole and filtered, under the lines that say what it is. It waits until the list
-  // has painted, so it never delays the first school.
+  // The printout: the list on screen, whole and filtered, under the lines that say what it is: the schools in order,
+  // then the records to verify, as the screen shows them. It waits until the list has painted, so it never delays the
+  // first school.
   const printReady = useAfterPaint(ready);
   const queueStatus =
     found && shown ? copy.LAYOUT.findShowing(queued.length, incomplete.length, "queue", findWords) : null;
-  // The sheet's Print the list prints the list the sheet shows, whichever tab is behind it.
-  const printQueue = state.view === "queue" && state.panel !== "export";
+  // The sheet's Print the list prints the list the sheet shows: the schools in order.
+  const printQueue = state.panel !== "export" && incomplete.length > 0;
   const print = useMemo(() => {
-    if (!shown || !printReady) return null;
+    if (!shown || !printReady) return [];
     const P = shown.copy;
     const now = new Date();
-    if (!printQueue)
-      return {
-        kind: "list" as const,
-        title: `${P.LAYOUT.productName}: ${P.LAYOUT.productSub}`,
-        lines: listHead(P, shown.rule, plainList, now),
-        columns: [
-          P.LAYOUT.rankHead,
-          P.LAYOUT.schoolHead,
-          P.LAYOUT.byProvince,
-          P.LAYOUT.district,
-          P.LAYOUT.whyKey,
-        ],
-        rows: plainList.rows.map((r) => ({
-          key: r.key,
-          cells: [r.rank, r.school, r.province, r.district, r.why],
-        })),
-      };
-    return {
+    const ordered = {
+      kind: "list" as const,
+      title: `${P.LAYOUT.productName}: ${P.LAYOUT.productSub}`,
+      lines: listHead(P, shown.rule, plainList, now),
+      columns: [
+        P.LAYOUT.rankHead,
+        P.LAYOUT.schoolHead,
+        P.LAYOUT.byProvince,
+        P.LAYOUT.district,
+        P.LAYOUT.whyKey,
+      ],
+      rows: plainList.rows.map((r) => ({
+        key: r.key,
+        cells: [r.rank, r.school, r.province, r.district, r.why],
+      })),
+    };
+    if (!printQueue) return [ordered];
+    const queue = {
       kind: "queue" as const,
       title: `${P.LAYOUT.productName}: ${P.LAYOUT.incompleteTab}`,
       lines: queueHead(
@@ -641,15 +643,17 @@ function Workspace() {
         ];
       }),
     };
+    return [ordered, queue];
   }, [shown, printReady, printQueue, plainList, queueStatus, queued, schools]);
 
-  // The card steps through the list on screen, in its order.
-  const onScreen =
-    state.view !== "queue"
-      ? listed
-      : shown
-        ? incompleteGroups(queued, schools, shown.copy, state.qgroup).flatMap((group) => group.rows)
-        : queued;
+  // The card and the arrow keys step through the list on screen, in its order: the schools in order, then the records
+  // to verify as they are grouped.
+  const onScreen = [
+    ...listed,
+    ...(shown
+      ? incompleteGroups(queued, schools, shown.copy, state.qgroup).flatMap((group) => group.rows)
+      : queued),
+  ];
   const position = {
     index: selectedKey ? onScreen.findIndex((row) => row.school.school_key === selectedKey) : -1,
     total: onScreen.length,
@@ -658,51 +662,7 @@ function Workspace() {
     const next = neighbour(onScreen, selectedKey, delta);
     if (next) select(next);
   };
-  const tabCounts: Record<ListView, number | undefined> = { ranked: counts?.ranked, queue: counts?.queue };
-  // A tab with nothing in it cannot be chosen. The one showing stays enabled even when empty, as after a pasted link or
-  // a rule switch that emptied it, so it can always be left.
-  const tabOpen = (id: ListView) => ready && (tabCounts[id] !== 0 || state.view === id);
-  // The ARIA tabs pattern: the shown tab is the one tab stop. The arrow keys, Home and End move between the tabs that
-  // can be chosen and show the one they reach.
-  const onTabKey = (event: ReactKeyboardEvent<HTMLElement>) => {
-    const open = VIEWS.filter(tabOpen);
-    const at = open.indexOf(state.view);
-    if (at === -1) return;
-    const step = TAB_STEP[event.key];
-    const next =
-      step !== undefined
-        ? open[(at + step + open.length) % open.length]
-        : event.key === "Home"
-          ? open[0]
-          : event.key === "End"
-            ? open[open.length - 1]
-            : undefined;
-    if (next === undefined) return;
-    event.preventDefault();
-    if (next !== state.view) showTab(next);
-    root.current?.querySelector<HTMLElement>(`#screening-tab-${next}`)?.focus();
-  };
-  const tab = (id: ListView, label: string, region?: string) => (
-    <button
-      type="button"
-      role="tab"
-      id={`screening-tab-${id}`}
-      className={styles.tab}
-      aria-selected={state.view === id}
-      aria-controls="screening-list"
-      tabIndex={state.view === id ? 0 : -1}
-      data-region={region}
-      disabled={!tabOpen(id)}
-      onClick={() => showTab(id)}
-    >
-      {label}
-      {ready && tabCounts[id] !== undefined ? (
-        <span className={styles.tabCount}>({copy.formatCount(tabCounts[id])})</span>
-      ) : null}
-    </button>
-  );
-
-  // The find control, in plain words: the button on the line above each list, its panel, and the line that says what
+  // The find control, in plain words: the button on the line above the list, its panel, and the line that says what
   // it leaves. The method details keep their own filter in the list's head.
   const changeFind = (patch: FindPatch) => {
     store.setState(patch);
@@ -1004,24 +964,25 @@ function Workspace() {
                 <div className={styles.ruleSkeleton} aria-hidden />
               )}
 
-              <div
-                className={styles.tabs}
-                role="tablist"
-                aria-label={copy.LAYOUT.tabsAria}
-                onKeyDown={onTabKey}
-              >
-                {tab("ranked", copy.LAYOUT.orderedTab)}
-                {tab("queue", copy.LAYOUT.incompleteTab, "queue-tab")}
-              </div>
+              {/* One list of every school: the schools in order, then the records to verify under their own heading. */}
+              <h2 className={styles.listCount} data-region="list-count">
+                {ready && counts?.all !== undefined && counts.ranked !== undefined
+                  ? copy.LAYOUT.listCount(counts.all, counts.ranked)
+                  : null}
+              </h2>
 
               <div
                 ref={list}
                 id="screening-list"
                 className={`${styles.listScroll} ${stale ? styles.stale : ""}`}
-                role="tabpanel"
-                aria-labelledby={`screening-tab-${state.view}`}
                 // Skip to the list lands here when no school is on screen to land on.
                 tabIndex={-1}
+                // The arrow keys cross from the last school in order to the first record to verify, and back. Only a
+                // row's keys: the find panel's fields above the rows keep their own.
+                onKeyDown={(event) => {
+                  if ((event.target as HTMLElement).closest("[data-school-key]"))
+                    arrowKeyHandler(onScreen, selectedKey, select, "hold")(event);
+                }}
               >
                 {data.empty || view.kind === "failed" ? (
                   <FullPanelState
@@ -1044,142 +1005,138 @@ function Workspace() {
                         </button>
                       </p>
                     ) : null}
-                    {state.view === "ranked" ? (
-                      <>
-                        {comparing && data.comparison && data.comparison.status !== "loading" ? (
-                          <WhatChanged
-                            copy={shown.copy}
-                            from={data.comparison.from}
-                            to={data.comparison.to}
-                            schools={shown.schools}
-                            failed={
-                              data.comparison.status === "failed" || data.comparison.status === "retrying"
-                            }
-                            retrying={data.comparison.status === "retrying"}
-                            onRetry={data.comparison.retry}
-                            onHide={hideComparison}
-                            onBack={backFromComparison}
-                          />
-                        ) : null}
-                        {method.rankedList ?? (
-                          <>
-                            <header className={styles.listHead} data-region="scope">
-                              {/* The find button shares the scope line, so the first school stays where it was. */}
-                              <div className={styles.findRow}>
-                                {found ? (
-                                  findStatus(listed.length, ordered.length, "list")
-                                ) : (
-                                  <p className={styles.scopeLine} data-region="scope-line">
-                                    {shown.copy.scope(shown.rule).scopeShort}{" "}
-                                    <button
-                                      type="button"
-                                      className={styles.moreLink}
-                                      aria-expanded={scopeOpen}
-                                      aria-controls="screening-scope-detail"
-                                      onClick={() => store.setState({ scope: !state.scope })}
-                                    >
-                                      {scopeOpen ? shown.copy.HELP.readLess : shown.copy.HELP.readMore}
-                                    </button>
-                                  </p>
-                                )}
-                                {/* In the narrow layout, where the actions hide in Menu, the way to download or
-                                    print the list sits beside Find, and both move under the line on a phone. */}
-                                <span className={styles.findActions}>
-                                  {findToggle}
-                                  {method.listExportButton}
-                                </span>
-                              </div>
-                              {linkLostLine}
-                              {scopeOpen && !found ? (
-                                <p className={styles.scopeDetail} id="screening-scope-detail">
-                                  {shown.copy.scope(shown.rule).scopeDetail}
+                    <>
+                      {comparing && data.comparison && data.comparison.status !== "loading" ? (
+                        <WhatChanged
+                          copy={shown.copy}
+                          from={data.comparison.from}
+                          to={data.comparison.to}
+                          schools={shown.schools}
+                          failed={
+                            data.comparison.status === "failed" || data.comparison.status === "retrying"
+                          }
+                          retrying={data.comparison.status === "retrying"}
+                          onRetry={data.comparison.retry}
+                          onHide={hideComparison}
+                          onBack={backFromComparison}
+                        />
+                      ) : null}
+                      {method.rankedList ?? (
+                        <>
+                          <header className={styles.listHead} data-region="scope">
+                            {/* The find button shares the scope line, so the first school stays where it was. */}
+                            <div className={styles.findRow}>
+                              {found ? (
+                                findStatus(listed.length, ordered.length, "list")
+                              ) : (
+                                <p className={styles.scopeLine} data-region="scope-line">
+                                  {shown.copy.scope(shown.rule).scopeShort}{" "}
+                                  <button
+                                    type="button"
+                                    className={styles.moreLink}
+                                    aria-expanded={scopeOpen}
+                                    aria-controls="screening-scope-detail"
+                                    onClick={() => store.setState({ scope: !state.scope })}
+                                  >
+                                    {scopeOpen ? shown.copy.HELP.readLess : shown.copy.HELP.readMore}
+                                  </button>
                                 </p>
-                              ) : null}
-                              {findPanel}
-                              {found && listed.length === 0 ? (
-                                <p className={styles.scopeDetail}>{shown.copy.LAYOUT.findNoneHint}</p>
-                              ) : null}
-                            </header>
-                            <OrderedList
-                              rows={listed}
-                              schools={schools}
-                              copy={shown.copy}
-                              rule={shown.rule}
-                              upper={state.place === "upper"}
-                              selected={selectedKey}
-                              hovered={hovered}
-                              onSelect={select}
-                              busy={stale}
-                              label={shown.copy.LAYOUT.orderedTab}
-                            />
-                          </>
-                        )}
-                      </>
-                    ) : (
+                              )}
+                              {/* In the narrow layout, where the actions hide in Menu, the way to download or
+                                    print the list sits beside Find, and both move under the line on a phone. */}
+                              <span className={styles.findActions}>
+                                {findToggle}
+                                {method.listExportButton}
+                              </span>
+                            </div>
+                            {linkLostLine}
+                            {scopeOpen && !found ? (
+                              <p className={styles.scopeDetail} id="screening-scope-detail">
+                                {shown.copy.scope(shown.rule).scopeDetail}
+                              </p>
+                            ) : null}
+                            {findPanel}
+                            {found && listed.length === 0 ? (
+                              <p className={styles.scopeDetail}>{shown.copy.LAYOUT.findNoneHint}</p>
+                            ) : null}
+                          </header>
+                          <OrderedList
+                            rows={listed}
+                            schools={schools}
+                            copy={shown.copy}
+                            rule={shown.rule}
+                            upper={state.place === "upper"}
+                            selected={selectedKey}
+                            hovered={hovered}
+                            onSelect={select}
+                            busy={stale}
+                            label={shown.copy.LAYOUT.orderedTab}
+                          />
+                        </>
+                      )}
+                    </>
+                    {/* The records to verify follow the schools in order, under a heading that says why they have no
+                        place yet. A link, a saved view or a guide that names them opens the list here. */}
+                    {incomplete.length > 0 ? (
                       <>
-                        <header className={styles.listHead}>
-                          <div className={styles.findRow}>
-                            <h2 className={styles.queueTitle}>{shown.copy.TERMS.queue.label}</h2>
-                            {/* The method details filter from the list's head, on the other tab. */}
-                            {method.on ? null : findToggle}
-                          </div>
-                          {method.on ? null : findPanel}
-                          {method.on ? null : findStatus(queued.length, incomplete.length, "queue")}
-                          {method.on ? null : linkLostLine}
-                          {/* The lead says none when there is no incomplete record; then there is nothing to group or
-                              put in order. */}
+                        <header
+                          className={`${styles.listHead} ${styles.queueHead}`}
+                          id="screening-queue"
+                          data-region="queue-head"
+                        >
+                          <h3 className={styles.queueTitle}>{shown.copy.termsFor(shown.rule).queue.label}</h3>
+                          {/* The find control above the list holds for both parts; this line says what it leaves here. */}
+                          {found && !method.on ? (
+                            <p className={styles.scopeLine} data-region="queue-find">
+                              {copy.LAYOUT.findShowing(queued.length, incomplete.length, "queue", findWords)}
+                            </p>
+                          ) : null}
                           <p className={styles.queueLead} data-term="queue">
                             {shown.copy.IDEAS.queue.short}
                           </p>
-                          {incomplete.length > 0 ? (
-                            <>
-                              {/* The paper's two groups, counted from the list on screen. */}
-                              <p className={styles.queueGroups} data-region="queue-groups">
-                                {shown.copy.STRINGS.queueGroups}
-                              </p>
-                              <div data-region="queue-missing">
-                                {method.queueFilter}
-                                <div className={styles.groupBy}>
-                                  <span id="screening-group-by">{shown.copy.LAYOUT.groupBy}</span>
-                                  <div
-                                    className={styles.segmented}
-                                    role="group"
-                                    aria-labelledby="screening-group-by"
+                          <>
+                            {/* The paper's two groups, counted from the list on screen. */}
+                            <p className={styles.queueGroups} data-region="queue-groups">
+                              {shown.copy.STRINGS.queueGroups}
+                            </p>
+                            <div data-region="queue-missing">
+                              {method.queueFilter}
+                              <div className={styles.groupBy}>
+                                <span id="screening-group-by">{shown.copy.LAYOUT.groupBy}</span>
+                                <div
+                                  className={styles.segmented}
+                                  role="group"
+                                  aria-labelledby="screening-group-by"
+                                >
+                                  <button
+                                    type="button"
+                                    aria-pressed={state.qgroup === "province"}
+                                    onClick={() => groupBy("province")}
                                   >
-                                    <button
-                                      type="button"
-                                      aria-pressed={state.qgroup === "province"}
-                                      onClick={() => groupBy("province")}
-                                    >
-                                      {shown.copy.LAYOUT.byProvince}
-                                    </button>
-                                    <button
-                                      type="button"
-                                      aria-pressed={state.qgroup === "evidence"}
-                                      onClick={() => groupBy("evidence")}
-                                    >
-                                      {shown.copy.LAYOUT.missingFilters}
-                                    </button>
-                                  </div>
+                                    {shown.copy.LAYOUT.byProvince}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    aria-pressed={state.qgroup === "evidence"}
+                                    onClick={() => groupBy("evidence")}
+                                  >
+                                    {shown.copy.LAYOUT.missingFilters}
+                                  </button>
                                 </div>
                               </div>
-                              {/* Each grouping has its own order sentence. */}
-                              <p className={styles.scopeLine} data-region="queue-order">
-                                {method.queueShowing}
-                                {state.qgroup === "province"
-                                  ? shown.copy.STRINGS.queueOrder
-                                  : shown.copy.STRINGS.queueOrderMissing}
-                              </p>
-                            </>
-                          ) : null}
+                            </div>
+                            {/* Each grouping has its own order sentence. */}
+                            <p className={styles.scopeLine} data-region="queue-order">
+                              {method.queueShowing}
+                              {state.qgroup === "province"
+                                ? shown.copy.STRINGS.queueOrder
+                                : shown.copy.STRINGS.queueOrderMissing}
+                            </p>
+                          </>
                         </header>
-                        {queued.length === 0 && incomplete.length > 0 ? (
-                          <p className={styles.state}>
-                            {/* The plain screen's line above already says none is left, and by what. */}
-                            {method.on
-                              ? shown.copy.LAYOUT.emptyIncompleteFiltered
-                              : shown.copy.LAYOUT.findNoneHint}
-                          </p>
+                        {/* The plain screen's line above already says none is left, and by what. */}
+                        {queued.length === 0 && method.on ? (
+                          <p className={styles.state}>{shown.copy.LAYOUT.emptyIncompleteFiltered}</p>
                         ) : null}
                         <IncompleteList
                           rows={queued}
@@ -1193,7 +1150,7 @@ function Workspace() {
                           label={shown.copy.LAYOUT.incompleteTab}
                         />
                       </>
-                    )}
+                    ) : null}
                   </>
                 )}
               </div>
@@ -1225,7 +1182,9 @@ function Workspace() {
       <p className={styles.toast} role="status" aria-live="polite" data-on={toast ? "" : undefined}>
         {toast?.message}
       </p>
-      {print ? <PrintView {...print} /> : null}
+      {print.map((part) => (
+        <PrintView key={part.kind} {...part} />
+      ))}
     </div>
   );
 }

@@ -35,6 +35,23 @@ describe("copy link", () => {
   });
 });
 
+/**
+ * The heading over the one list of every school. Ways it could go wrong: the records to verify are counted as the
+ * total less the wrong number; one school reads "1 schools"; a list with no record to verify says "then 0 to verify";
+ * a list with none in order says "0 in order".
+ */
+describe("the heading over the list of every school", () => {
+  it("says how many schools there are and how many are in order", () => {
+    expect(LAYOUT.listCount(30, 21)).toBe("30 schools: 21 in order, then 9 to verify");
+    expect(LAYOUT.listCount(2, 1)).toBe("2 schools: 1 in order, then 1 to verify");
+  });
+  it("leaves out the part that holds no school", () => {
+    expect(LAYOUT.listCount(25, 25)).toBe("25 schools, all in order");
+    expect(LAYOUT.listCount(1, 1)).toBe("1 school, all in order");
+    expect(LAYOUT.listCount(3, 0)).toBe("3 schools, none in order yet");
+  });
+});
+
 describe("the guide rail's status lines", () => {
   it("count steps and sections, in the singular for one", () => {
     expect(GUIDE.stepCount(4)).toBe("4-step guide");
@@ -54,7 +71,7 @@ describe("the guide rail's status lines", () => {
       "Not in the list yet",
     ]);
     expect(v.queue.onScreen(LAYOUT.incompleteTab)).toBe(
-      'The "Not in the list yet" tab, grouped by what to verify'
+      'The "Not in the list yet" part of the list, grouped by what to verify'
     );
     // A name a user may save is at most 60 characters, and the seeds fit.
     for (const n of Object.values(v).map((x) => x.name)) expect(n.length).toBeLessThanOrEqual(60);

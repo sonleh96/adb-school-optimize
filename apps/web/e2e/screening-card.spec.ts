@@ -12,7 +12,8 @@
  *  3. An incomplete record's card has no reasons, or prints "null"      -> "an incomplete record's card..."
  *  4. The paper's persistence flag shows under another rule, or for a school without it, or a flag only just over
  *     the line does not say so                                          -> "the persistence flag..."
- *  5. The card's arrows leave the list's order, or the card states a count beside its rank that contradicts it
+ *  5. The card's arrows leave the list's order, stop at the end of the schools in order instead of going on to the
+ *     records to verify below them, or the card states a count beside its rank that contradicts it
  *     ("14 of 22" beside "10th to 17th")                                -> "the card steps..."
  *  5b. The numbers jump as the card is read (1, 3, then 2), or the words that group the reasons stop being true
  *                                                                       -> "the card numbers its reasons in reading order..."
@@ -42,7 +43,7 @@ import {
   orderedRow,
   queuedRow,
   settledMark,
-  tab,
+  listCount,
   test,
   useMockDataset,
   waitForMap,
@@ -258,7 +259,13 @@ test("the card steps through the list on screen, and states no count that could 
   await expect(orderedRow(page, "Sample School 15")).toHaveAttribute("aria-pressed", "true");
   await expect(card(page).locator("[class*=cardBar]")).not.toContainText(/\d+ of \d+/);
 
-  await tab(page, /Not in the list yet/).click();
+  // The list goes on past the last school in order to the records to verify, and the arrows go with it.
+  await orderedRow(page, "Sample School 25").click();
+  await card(page).getByRole("button", { name: "Next school" }).click();
+  await expect(queuedRow(page, "Sample School 21")).toHaveAttribute("aria-pressed", "true");
+  await expect(place(page)).toHaveText("Cannot be put in order yet");
+  await card(page).getByRole("button", { name: "Previous school" }).click();
+  await expect(orderedRow(page, "Sample School 25")).toHaveAttribute("aria-pressed", "true");
   await queuedRow(page, "Sample School 24").click();
   await expect(card(page).getByRole("button", { name: "Next school" })).toBeDisabled();
 });
@@ -486,7 +493,7 @@ test("no schools at all shows one sentence and Check again, with every action of
   await expect(state.getByRole("button", { name: "Check again" })).toBeVisible();
   await expect(page.locator("[role=alert][data-failure]")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Copy link" })).toBeDisabled();
-  await expect(tab(page, /The list/)).toBeDisabled();
+  await expect(listCount(page)).toBeHidden();
   await expect(page.locator("[data-region=rule-change]")).toBeDisabled();
   await expect(page.locator(INCOMPLETE)).toHaveCount(0);
   // The API's own 404s for an empty store are expected.
@@ -504,7 +511,7 @@ test("a failed load shows one sentence and Retry, with every action off", async 
   const failure = page.locator("[role=alert][data-failure]");
   await expect(failure).toContainText(LOAD_FAILED);
   await expect(page.getByRole("button", { name: "Copy link" })).toBeDisabled();
-  await expect(tab(page, /Not in the list yet/)).toBeDisabled();
+  await expect(listCount(page)).toBeHidden();
   expect(problems.length).toBeGreaterThan(0);
   problems.length = 0;
 });
