@@ -58,6 +58,7 @@ export default async function SignInPage({
           <>
             <form action={verifyCode} className={styles.form}>
               <input type="hidden" name="next" value={next} />
+              <input type="hidden" name="email" value={email} />
               <label htmlFor="code">{SIGN_IN.codeLabel}</label>
               <input
                 id="code"

@@ -14,7 +14,7 @@ export const SIGN_IN = Object.freeze({
   /** On the button while the email is being sent, so a second click does not ask again. */
   sending: "Sending the code",
   /** The second step, once the code is sent. */
-  sent: (email: string) => `We emailed a code to ${email}. Enter it here within an hour.`,
+  sent: (email: string) => `We emailed a code to ${email}. Enter it here within 15 minutes.`,
   /** The second step, when a code went to this address in the last minute and no new one was sent. */
   alreadySent: (email: string) =>
     `We emailed a code to ${email} in the last minute. Enter that code, or ask for a new one in a minute.`,
@@ -36,6 +36,7 @@ export const SIGN_IN = Object.freeze({
       "Signing in is not set up for this site yet. Ask the project team to finish setting it up.",
     delivery:
       "We could not send the email. Try again in a moment, and tell the project team if it keeps happening.",
-    restart: "That sign-in took too long to finish. Ask for a new code below.",
+    restart: "That sign-in has ended. Ask for a new code below.",
+    busy: "We could not check the code just now. Try again in a minute, and tell the project team if it keeps happening.",
   }),
 });

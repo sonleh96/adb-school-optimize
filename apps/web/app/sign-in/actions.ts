@@ -6,18 +6,9 @@ import { redirect } from "next/navigation";
 import { getAuthConfig, isAllowedEmail, safeNextPath } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabaseServer";
 
-import { CODE_STEP_COOKIE, CODE_STEP_SECONDS, codeFromInput } from "./code";
+import { CODE_STEP_COOKIE, CODE_STEP_SECONDS, codeCheckError, codeFromInput, isResendTooSoon } from "./code";
 
 const back = (query: string, next: string) => `/sign-in?${query}&next=${encodeURIComponent(next)}`;
-
-/**
- * Supabase refuses a second email to one address within a minute, with this code and a message naming the seconds
- * left. The first email's code still works then, so the page goes on to the code step. The project-wide hourly cap
- * answers with the same code and no seconds, and nothing was sent, so that one is a delivery error.
- */
-function isResendTooSoon(error: { code?: string; message: string }): boolean {
-  return error.code === "over_email_send_rate_limit" && /\bafter \d+ seconds?\b/.test(error.message);
-}
 
 /** The first step: email a code to an allowlisted address, then show the code step. */
 export async function requestCode(formData: FormData) {
@@ -60,7 +51,11 @@ export async function verifyCode(formData: FormData) {
   const next = safeNextPath(String(formData.get("next") ?? ""));
   const cookieStore = await cookies();
   const email = cookieStore.get(CODE_STEP_COOKIE)?.value ?? "";
-  if (!isAllowedEmail(email)) redirect(back("error=restart", next));
+  // The form names the address its page showed. Another tab that asked for another address since then has replaced
+  // the cookie, and this code was sent to the first address, so the reader starts again rather than being told a
+  // right code is wrong.
+  const shown = String(formData.get("email") ?? "");
+  if (!isAllowedEmail(email) || shown !== email) redirect(back("error=restart", next));
 
   const token = codeFromInput(String(formData.get("code") ?? ""));
   if (!token) redirect(back("step=code&error=code", next));
@@ -70,16 +65,15 @@ export async function verifyCode(formData: FormData) {
 
   // `email` covers both emails Supabase sends: "Confirm signup" on a first sign-in and "Magic link" after that.
   const { error } = await supabase.auth.verifyOtp({ email, token, type: "email" });
-  if (error) redirect(back("step=code&error=code", next));
+  if (error) redirect(back(`step=code&error=${codeCheckError(error)}`, next));
 
   const {
     data: { user },
   } = await supabase.auth.getUser();
+  cookieStore.delete({ name: CODE_STEP_COOKIE, path: "/sign-in" });
   if (!user || !isAllowedEmail(user.email)) {
     await supabase.auth.signOut();
     redirect(back("error=allowlist", next));
   }
-
-  cookieStore.delete({ name: CODE_STEP_COOKIE, path: "/sign-in" });
   redirect(next);
 }
