@@ -5,6 +5,10 @@ import type { CopyRuleId } from "./model";
 import { RULE_IDS, rule } from "./rules";
 import { type Segments, nameSegment, seg, textOf } from "./segments";
 
+// How the files' first line names a Mosaic version's release: after the data version, in brackets.
+const fromRelease = (release: string | null): string =>
+  release ? ` (location data from Mosaic ${release})` : "";
+
 /** The remove button's name for a saved view, with the name a person gave the view marked. */
 export const removeViewSegments = (name: string): Segments =>
   seg`Remove the saved view ${nameSegment(name, "saved-view")}`;
@@ -12,10 +16,6 @@ export const removeViewSegments = (name: string): Segments =>
 export const savedViewSegments = (name: string): Segments => [nameSegment(name, "saved-view")];
 
 /** What a saved view's key names, in plain words, and what the screen shows when the data no longer has it. */
-// How the files' first line names a Mosaic version's release: after the data version, in brackets.
-const fromRelease = (release: string | null): string =>
-  release ? ` (location data from Mosaic ${release})` : "";
-
 const LOST: Readonly<Record<string, { readonly missing: string; readonly instead: string } | undefined>> = {
   rule: { missing: "the rule", instead: "the paper's main rule" },
   compare: { missing: "the other rule in the comparison", instead: "no comparison" },
@@ -164,9 +164,9 @@ export const LAYOUT = Object.freeze({
   // reads as it always has.
   listMade: (name: string, label: string, day: string, version: string, release: string | null = null) =>
     `Schools to look at first under ${name} (${label}), made on ${day} from data version ${version}${fromRelease(release)}.`,
-  // The line beside the caveat on screen: the list's data version in the words `listMade` gives the download and the
+  // The line beside the caveat on screen: the list's data version as `listMade` names it in the download and the
   // printout, so the screen and the files cannot name it differently, the day the team loaded that data, and the
-  // Mosaic release its location data came from.
+  // Mosaic release its location data came from, which the files give in brackets.
   dataVersion: (version: string, loaded: string, release: string | null = null) =>
     `Data version ${version}, loaded ${loaded}${release ? `, location data from Mosaic ${release}` : ""}.`,
   // The first line of the records' printout. They are no order to look in, so it never says "look at first".

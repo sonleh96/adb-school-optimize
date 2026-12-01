@@ -1,7 +1,7 @@
 /**
  * Where a data version's values came from, read from the API's `sources` and put into words. A version built only
- * from the study's files has no release and no sourced inputs, so every line that names a source reads as it did
- * before Mosaic: nothing here adds words to the paper's version.
+ * from the study's files has no release and no sourced inputs, so the help text, the data version line and the
+ * files' first line read as they did before Mosaic. Only the method details' sources line names its files.
  */
 import { formatCount, joinList } from "./format";
 import type { InputSource } from "../types";
@@ -22,7 +22,7 @@ export const INPUT_OF_FIELD: Readonly<Record<string, SourcedInput>> = {
 export interface SourcedInputWords {
   /** The short names of the sources the value comes from, such as "CAMS forecasts". */
   readonly names: readonly string[];
-  /** How many measured values Mosaic rated, and how many of those it rated low. */
+  /** How many measured values Mosaic rated high, medium or low (not `unknown`), and how many of those low. */
   readonly rated: number;
   readonly low: number;
 }
@@ -50,10 +50,10 @@ export function dataSources(
   for (const field of mosaic?.fields ?? []) {
     const input = INPUT_OF_FIELD[field.field];
     if (!input || field.source_names.length === 0) continue;
-    const levels = Object.values(field.confidence_levels);
+    const levels = field.confidence_levels;
     inputs[input] = {
       names: field.source_names,
-      rated: levels.reduce((a, b) => a + b, 0),
+      rated: (levels.high ?? 0) + (levels.medium ?? 0) + (levels.low ?? 0),
       low: field.confidence_levels.low ?? 0,
     };
   }
@@ -76,5 +76,5 @@ export function sourceSentence(sources: DataSources | null | undefined, input: S
   if (words.low === 0) return `${from}.`;
   if (words.low === words.rated)
     return `${from}, which rates the reliability of every one of these figures as low.`;
-  return `${from}, which rates the reliability of ${formatCount(words.low)} of its ${formatCount(words.rated)} figures as low.`;
+  return `${from}, which rates the reliability as low for ${formatCount(words.low)} of the ${formatCount(words.rated)} schools it rated.`;
 }
