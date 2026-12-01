@@ -1,0 +1,53 @@
+# A local Supabase Auth with the production project's sign-in settings, for the browser test of signing in with a
+# code (apps/web/e2e/sign-in-code.spec.ts). Start it from the repository root with
+# `supabase start --workdir infra/supabase`; docs/authentication.md says how to run the test against it.
+# Only Auth, its database and the mail catcher are needed, so the rest stays off.
+project_id = "rise-png"
+
+[db]
+major_version = 17
+
+[studio]
+enabled = false
+
+[realtime]
+enabled = false
+
+[storage]
+enabled = false
+
+[edge_runtime]
+enabled = false
+
+[analytics]
+enabled = false
+
+# The mail catcher, where the test reads the code. Its web page and API are on this port.
+[local_smtp]
+enabled = true
+port = 54324
+
+[auth]
+enabled = true
+site_url = "http://127.0.0.1:3105"
+# As in production: a first sign-in creates the user, and the app's allowlist decides who gets in.
+enable_signup = true
+
+[auth.email]
+enabled = true
+# As in production: "Confirm email" is on, so a first sign-in gets the "Confirm signup" email.
+enable_confirmations = true
+# As in production: one email per address per minute.
+max_frequency = "60s"
+otp_length = 6
+otp_expiry = 900
+
+# The two emails a sign-in can send carry the code, not a link. Production's dashboard holds the same text
+# (Authentication, Emails), pasted from this file.
+[auth.email.template.confirmation]
+subject = "Your RISE-PNG sign-in code"
+content_path = "./supabase/templates/sign-in-code.html"
+
+[auth.email.template.magic_link]
+subject = "Your RISE-PNG sign-in code"
+content_path = "./supabase/templates/sign-in-code.html"

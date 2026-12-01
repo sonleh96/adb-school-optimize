@@ -167,7 +167,10 @@ Before the cutover, in the Supabase dashboard of `nstwxfavgdgvxwvqxeem`, under A
    Add the redirect URLs `https://adb-school-optimize.vercel.app/auth/callback**` and `https://adb-school-optimize-*-sonleh96s-projects.vercel.app/auth/callback**`.
 3. Leave "Allow new users to sign up" on, so an adb.org reader can sign in without an invite.
    Check that "Confirm email" is on, and leave it on: sign-ups stay safe only with it (see `docs/authentication.md`).
-4. Rehearse on a preview, as below, and sign in there with an adb.org address.
+4. Set the "Confirm signup" and "Magic link" email templates to `infra/supabase/supabase/templates/sign-in-code.html`, with the subject "Your RISE-PNG sign-in code".
+   Check that "Email OTP Length" is 6.
+   adb.org's mail filter opens links, so a link template leaves readers an expired link (see `docs/authentication.md`).
+5. Rehearse on a preview, as below, and sign in there with an adb.org address.
    Check the workspace, a school's card and a CSV export, and check that an address outside the allowlist is refused.
 
 Rehearse:

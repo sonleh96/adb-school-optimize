@@ -156,6 +156,28 @@
   color: var(--ink-2);
 }
 
+/* The code reads as one number, its digits evenly spaced, so a person can check it against the email at a glance. */
+.form input.code {
+  font: 500 18px/1 var(--sans);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.2em;
+}
+
+/* Back to the first step: quieter than the button, still clearly a thing to press. */
+.restart {
+  display: inline-block;
+  margin-top: 14px;
+  font-size: 13px;
+  color: var(--navy);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.restart:focus-visible {
+  outline: 2px solid var(--navy);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
 .hint {
   margin: 14px 0 0;
   font-size: 13px;
