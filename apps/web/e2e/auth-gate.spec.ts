@@ -8,7 +8,7 @@
  *  4. The homepage's footer or the sign-in page loses its way to one of the three pages
  *                                                                         -> "the homepage's footer and the sign-in..."
  *
- * The pages and routes come from reading app/ itself, so a page added later is held behind sign-in by this file
+ * The pages, routes and metadata files come from reading app/ itself, so one added later is held behind sign-in by this file
  * without an edit; only the public list below is written by hand, and it is the list the proxy should hold.
  */
 import { readdirSync } from "node:fs";
@@ -31,7 +31,16 @@ const CALLBACK = "/auth/callback";
 /** What a page's script asks for: refused with a 401, not sent to the sign-in page. */
 const SCRIPT = /^\/(?:api\/|auth\/(?:token|user)$)/;
 
-/** Every page (`page.tsx`) and route (`route.ts`) under app/, as the address it answers at. */
+/** Next's metadata files, each with the address it answers at. */
+const METADATA: [RegExp, (name: string) => string][] = [
+  [/^robots\.(ts|js|txt)$/, () => "robots.txt"],
+  [/^sitemap\.(ts|js|xml)$/, () => "sitemap.xml"],
+  [/^manifest\.(ts|js|json|webmanifest)$/, () => "manifest.webmanifest"],
+  [/^(icon|apple-icon|opengraph-image|twitter-image)\.(ts|tsx|js|jsx)$/, (name) => name.split(".")[0]],
+  [/^(icon|apple-icon|opengraph-image|twitter-image|favicon)\.\w+$/, (name) => name],
+];
+
+/** Every page (`page.tsx`), route (`route.ts`) and metadata file under app/, as the address it answers at. */
 function appAddresses(): { pages: string[]; routes: string[] } {
   const app = path.resolve(__dirname, "../app");
   const pages: string[] = [];
@@ -51,6 +60,10 @@ function appAddresses(): { pages: string[]; routes: string[] } {
       const address = `/${segments.join("/")}`;
       if (/^page\.(tsx?|jsx?|mdx)$/.test(entry.name)) pages.push(address);
       if (/^route\.(tsx?|jsx?)$/.test(entry.name)) routes.push(address);
+      // A metadata file is a route too: robots.ts is /robots.txt, an icon.svg is /icon.svg, an
+      // opengraph-image.tsx is /opengraph-image.
+      const meta = METADATA.find(([file]) => file.test(entry.name));
+      if (meta) routes.push(`${address === "/" ? "" : address}/${meta[1](entry.name)}`);
     }
   };
   walk(app, []);
@@ -92,6 +105,7 @@ test("every other page and route under app/, and any address no page has, still 
   for (const known of ["/screening", "/explore", ...Object.values(PUBLIC_PAGES).map((p) => p.href)])
     expect(pages, known).toContain(known);
   expect(routes).toContain("/auth/token");
+  expect(routes).toEqual(expect.arrayContaining(["/robots.txt", "/manifest.webmanifest", "/icon.svg"]));
 
   const publicAddresses = new Set([...PUBLIC_PAGE_PATHS, ...PUBLIC_FILES, CALLBACK]);
   // Every page and route the public list leaves out, then addresses no page has: one that starts as a public page
@@ -101,6 +115,8 @@ test("every other page and route under app/, and any address no page has, still 
     "/nowhere",
     "/methods",
     "/method/x",
+    "/METHOD",
+    "/%6Dethod",
     "/about/x",
     "/privacy/x",
     "/sign-in/x",
@@ -109,6 +125,12 @@ test("every other page and route under app/, and any address no page has, still 
     "/api/v1/nowhere",
   ];
   expect(guarded.length).toBeGreaterThan(10);
+  // A trailing slash is the same page: Next sends it to the address without one, and nowhere else.
+  for (const { href } of PUBLIC_LINKS) {
+    const slash = await request.get(`${ORIGIN}${href}/`, { maxRedirects: 0 });
+    expect(slash.status(), `${href}/`).toBe(308);
+    expect(new URL(slash.headers()["location"], ORIGIN).pathname, `${href}/`).toBe(href);
+  }
   for (const address of guarded) {
     const response = await request.get(`${ORIGIN}${address}`, { maxRedirects: 0 });
     if (SCRIPT.test(address)) {
