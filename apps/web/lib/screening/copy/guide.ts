@@ -98,7 +98,8 @@ export const GUIDE = Object.freeze({
     range: Object.freeze({ name: "A school with a range of ranks" }),
     queue: Object.freeze({
       name: "Not in the list yet",
-      onScreen: (incompleteTab: string) => `The "${incompleteTab}" tab, grouped by what to verify`,
+      onScreen: (incompleteTab: string) =>
+        `The "${incompleteTab}" part of the list, grouped by what to verify`,
     }),
   }),
   // Show only in presentation mode; see KEYS.
@@ -215,7 +216,7 @@ export const GUIDE = Object.freeze({
                 : count === 0
                   ? "Every school is in the list"
                   : `${count} schools are not in the list yet`,
-            onScreen: 'The "Not in the list yet" tab and its list',
+            onScreen: 'The "Not in the list yet" heading and the schools under it',
           },
           {
             key: "group",

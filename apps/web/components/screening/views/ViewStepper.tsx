@@ -16,7 +16,7 @@ import { applyPatch } from "@/lib/screening/workspace/state";
 
 import { Sentence } from "../Sentence";
 import { useWorkspaceState, useWorkspaceStore } from "../WorkspaceProvider";
-import { scrollIntoPanel, scrollPanelToTop, whenPresent } from "../guide/dom";
+import { scrollIntoPanel, scrollPanelTo, scrollPanelToTop, whenPresent } from "../guide/dom";
 import { useActed, useKeyboardRef, useLayerStore, useLayers } from "../guide/GuidanceProvider";
 import { Rings } from "../guide/Rings";
 import type { GuideData } from "../guide/types";
@@ -78,6 +78,7 @@ export function ViewStepper({
     if (step.scroll === "top")
       for (const selector of ['[data-region="ranked-list"]', '[data-region="queue-list"]'])
         wait(selector, scrollPanelToTop);
+    if (step.scroll === "queue") wait('[data-region="queue-head"]', scrollPanelTo);
     if (step.scroll === "card") wait('[data-region="inspector-place"]', scrollPanelToTop);
     const lastGroup = step.targets[step.targets.length - 1];
     const lastTarget = lastGroup?.[lastGroup.length - 1];

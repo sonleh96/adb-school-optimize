@@ -46,14 +46,14 @@ describe("the records to verify", () => {
       expect(text, text).not.toMatch(/missing information|information (about them|about it) is missing/i);
   });
 
-  it("are named on their tab as the map key and the guide name them, and the lead says why (5)", () => {
+  it("are named under their heading as the map key and the guide name them, and the lead says why (5)", () => {
     const { copy: P } = bound("", "additive_no_u");
     const step = GUIDE.tasks.find((task) => task.id === "q4")!;
     expect(P.LAYOUT.incompleteTab).toBe(P.LAYOUT.keyRing);
     expect(P.termsFor("additive_no_u").queue.label).toBe(`${P.LAYOUT.keyRing} (${P.counts.queue})`);
     expect(step.title.toLowerCase()).toContain(P.LAYOUT.keyRing.toLowerCase());
-    expect(step.steps[0].onScreen).toContain(`"${P.LAYOUT.incompleteTab}" tab`);
-    // Inside the tab, the lead says they are records to verify before they can be put in order.
+    expect(step.steps[0].onScreen).toContain(`"${P.LAYOUT.incompleteTab}" heading`);
+    // Under the heading, the lead says they are records to verify before they can be put in order.
     expect(P.IDEAS.queue.short).toMatch(/not in the list yet because their records need verifying first\./);
   });
 

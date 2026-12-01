@@ -128,6 +128,7 @@ describe("every fixed string follows the writing rules", () => {
       valueRange: ["0.487", "0.537"],
       underRule: ["Rank in the list", "the combined-factors rule with urgency (S)"],
       groupMany: [3],
+      listCount: [30, 21],
       tooltipMissing: ["classroom count blank, power source blank"],
       tipNotComputed: ["Need first"],
       savedToast: [3],
@@ -156,7 +157,6 @@ describe("every fixed string follows the writing rules", () => {
     };
     const LAYOUT_SENTENCES = new Set([
       "workspaceHint",
-      "rowHintQueue",
       "fingerprints",
       "afterDownload",
       "emptyFiltered",

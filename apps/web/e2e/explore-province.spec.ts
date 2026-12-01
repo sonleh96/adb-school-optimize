@@ -214,7 +214,7 @@ for (const [dataset, listed, queued, top] of [
   // The default dataset holds 17 schools with one rank, so all of them are in the top 20.
   ["default", 22, 3, 17],
 ] as const)
-  test(`adds up to the list the page holds and to the workspace's two tabs, dataset ${dataset}`, async ({
+  test(`adds up to the list the page holds and to the workspace's list heading, dataset ${dataset}`, async ({
     page,
     context,
   }) => {
@@ -230,9 +230,8 @@ for (const [dataset, listed, queued, top] of [
       await expect(section(page).locator("[data-region=province-top]")).toContainText(WORDS.top(top, MAIN));
     await page.goto("/screening");
     await waitForMap(page);
-    await expect(page.getByRole("tab", { name: /The list/ })).toHaveText(`The list(${listed})`);
-    await expect(page.getByRole("tab", { name: /Not in the list yet/ })).toHaveText(
-      `Not in the list yet(${queued})`
+    await expect(page.locator("[data-region=list-count]")).toHaveText(
+      `${listed + queued} schools: ${listed} in order, then ${queued} to verify`
     );
   });
 

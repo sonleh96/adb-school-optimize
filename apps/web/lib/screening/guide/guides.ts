@@ -33,7 +33,7 @@ export interface StepView {
   /** Groups of selectors; each group is one ring round the union of its elements. */
   readonly targets: readonly (readonly string[])[];
   /** What to scroll when the step lands: the list to its top, the card to its top, or the target into view. */
-  readonly scroll: "top" | "card" | "target" | null;
+  readonly scroll: "top" | "queue" | "card" | "target" | null;
   /** The step points at the map, so the narrow layout shows the map band and a one-line guide bar. */
   readonly onMap: boolean;
 }
@@ -361,8 +361,8 @@ export function stepView(
         title: text(call<string>(sc.title, count)),
         body: [para(firstSentences(TERMS.queue.help, 2))],
         patch: { view: "queue" },
-        targets: [[region("queue-tab")], [region("queue-list")]],
-        scroll: "top",
+        targets: [[region("queue-head")], [region("queue-list")]],
+        scroll: "queue",
       };
     }
     case "q4.group": {
@@ -381,7 +381,7 @@ export function stepView(
           [`[data-slot="column"] ${region("queue-missing")}`],
           [`${region("queue-list")} > li:first-child`],
         ],
-        scroll: "top",
+        scroll: "queue",
       };
     }
     case "q4.school":

@@ -29,7 +29,7 @@ export const PrintView = memo(function PrintView({
   rows: readonly PrintRow[];
 }) {
   return (
-    <section className={styles.print} data-region="print" aria-label={title}>
+    <section className={styles.print} data-region="print" data-kind={kind} aria-label={title}>
       <h2 className={styles.printTitle}>{title}</h2>
       {lines.map((line) => (
         <p key={line} className={styles.printLine}>
