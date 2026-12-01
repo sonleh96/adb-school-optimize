@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { getImageProps, type ImageProps } from "next/image";
 
-import { AdbLogo } from "@/components/AdbLogo";
 import { LeftOutMotif, RangeMotif, RunsMotif } from "@/components/home/Motifs";
-import { HOME, KEEP_TOGETHER, MAIN_SHARES, figuresFor, type Figure, type Phrase } from "@/lib/home/copy";
+import { Masthead, People, SiteFooter, TOOL, Unbroken, Weights } from "@/components/home/Site";
+import { HOME, figuresFor, type Figure, type Phrase } from "@/lib/home/copy";
+import { PUBLIC_PAGES } from "@/lib/home/pages";
 import { readHomeCounts } from "@/lib/home/counts";
 import { HIDE_FAILED_PICTURES } from "@/lib/home/hideFailedPictures";
 import { LAYOUT } from "@/lib/screening/copy/words";
@@ -24,26 +25,6 @@ export const metadata: Metadata = {
   title: HOME.meta.title,
   description: HOME.meta.description,
 };
-
-/**
- * Where the homepage's links go in the tool: the list, its "Not in the list yet" tab, the guides' first card, and the
- * explore page's charts of every school.
- */
-const TOOL = {
-  list: "/screening",
-  queue: "/screening?view=queue",
-  guides: "/screening?guide=start",
-  explore: "/explore",
-} as const;
-
-/** The main method's weights as the bar draws them: school need, district context, then the four smaller parts. */
-const SEGMENTS = (Object.entries(MAIN_SHARES) as [keyof typeof MAIN_SHARES, number][]).map(
-  ([key, share]) => ({
-    key,
-    share,
-    group: key === "N" || key === "A" ? key : "small",
-  })
-);
 
 /** The alt text of a picture that only decorates: screen readers skip it, and the words beside it say everything. */
 const DECORATIVE = "";
@@ -108,32 +89,6 @@ function PhraseText({ phrase }: { phrase: Phrase }) {
   );
 }
 
-/** Text whose names and grades stay on one line (`KEEP_TOGETHER`): `split` puts each one at an odd index. */
-function Unbroken({ text }: { text: string }) {
-  return text.split(KEEP_TOGETHER).map((part, i) =>
-    i % 2 === 0 ? (
-      part
-    ) : (
-      <span key={i} className={styles.together}>
-        {part}
-      </span>
-    )
-  );
-}
-
-/** The people to write to, each with their full address as the link's text. */
-function People({ className }: { className: string }) {
-  return (
-    <ul className={className}>
-      {HOME.contact.people.map((person) => (
-        <li key={person.email}>
-          {person.name}, <a href={`mailto:${person.email}`}>{person.email}</a>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 /** A rank with its ordinal set small and raised, as the list sets it. */
 function Rank({ text }: { text: string }) {
   const [, number = text, ordinal = ""] = text.match(/^(\d+)(\D*)$/) ?? [];
@@ -182,12 +137,6 @@ function Figures({ figures }: { figures: readonly Figure[] | null }) {
 export default async function HomePage() {
   const figures = figuresFor(await readHomeCounts(process.env.SCREENING_API_ORIGIN ?? ""));
   const { example } = HOME.use;
-  const footerLinks = [
-    [HOME.footer.links.open, TOOL.list],
-    [HOME.footer.links.explore, TOOL.explore],
-    [HOME.footer.links.queue, TOOL.queue],
-    [HOME.footer.links.guides, TOOL.guides],
-  ] as const;
 
   return (
     <div className={`${homeFonts} ${styles.page}`}>
@@ -197,16 +146,7 @@ export default async function HomePage() {
         {HOME.skip}
       </a>
 
-      <header className={styles.masthead}>
-        <div className={`${styles.wrap} ${styles.mastInner}`}>
-          <AdbLogo className={styles.logo} label={LAYOUT.logoAria} />
-          <p className={styles.mastName}>{LAYOUT.productName}</p>
-          <p className={styles.mastSub}>{LAYOUT.productSub}</p>
-          <a className={`${styles.button} ${styles.primary} ${styles.mastButton}`} href={TOOL.list}>
-            {HOME.open}
-          </a>
-        </div>
-      </header>
+      <Masthead home />
 
       <main id="main" tabIndex={-1} className={styles.main}>
         <section className={styles.hero} aria-labelledby="home-title">
@@ -288,30 +228,7 @@ export default async function HomePage() {
             </h2>
             <p className={styles.lead}>{HOME.method.lead}</p>
 
-            <div className={styles.panel}>
-              <h3 className={styles.panelTitle}>{HOME.method.weightsTitle}</h3>
-              <div className={styles.shareBar} aria-hidden="true">
-                {SEGMENTS.map((s) => (
-                  <span
-                    key={s.key}
-                    className={styles.segment}
-                    data-factor={s.group}
-                    style={{ flexGrow: s.share }}
-                  />
-                ))}
-              </div>
-              <ul className={styles.shareList}>
-                {HOME.method.weights.map((w) => (
-                  <li key={w.key} className={styles.shareItem} data-factor={w.key}>
-                    <span className={styles.shareValue}>{w.share}</span>{" "}
-                    <span className={styles.shareName}>{w.name}</span>{" "}
-                    <span className={styles.shareLine}>
-                      <Unbroken text={w.line} />
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            <Weights />
 
             <div className={styles.notes}>
               <h3 className={styles.panelTitle}>{HOME.method.notesTitle}</h3>
@@ -333,6 +250,9 @@ export default async function HomePage() {
                 })}
               </ol>
             </div>
+            <a className={`${styles.arrowLink} ${styles.moreLink}`} href={PUBLIC_PAGES.method.href}>
+              {HOME.method.more}
+            </a>
           </div>
         </section>
 
@@ -423,41 +343,15 @@ export default async function HomePage() {
         </section>
       </main>
 
-      <footer className={styles.footer}>
-        <div className={`${styles.wrap} ${styles.footGrid}`}>
-          <div className={styles.footBrand}>
-            <span className={styles.plate}>
-              <AdbLogo className={styles.footLogo} label={LAYOUT.logoAria} />
-            </span>
-            <div>
-              <p className={styles.footName}>{LAYOUT.productName}</p>
-              <p className={styles.footSub}>{LAYOUT.productSub}</p>
-            </div>
-          </div>
-          <nav className={styles.footNav} aria-label={HOME.footer.navLabel}>
-            <ul>
-              {footerLinks.map(([label, href]) => (
-                <li key={href}>
-                  <a href={href}>{label}</a>
-                </li>
-              ))}
-            </ul>
-          </nav>
-          <div className={styles.footContact}>
-            <p className={styles.footContactTitle}>{HOME.footer.contactTitle}</p>
-            <People className={styles.footPeople} />
-          </div>
-        </div>
-        <div className={styles.wrap}>
-          <ul className={styles.credits} aria-label={HOME.images.creditsLabel}>
-            {HOME.images.credits.map((credit) => (
-              <li key={credit.href}>
-                <a href={credit.href}>{credit.text}</a>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </footer>
+      <SiteFooter>
+        <ul className={styles.credits} aria-label={HOME.images.creditsLabel}>
+          {HOME.images.credits.map((credit) => (
+            <li key={credit.href}>
+              <a href={credit.href}>{credit.text}</a>
+            </li>
+          ))}
+        </ul>
+      </SiteFooter>
     </div>
   );
 }

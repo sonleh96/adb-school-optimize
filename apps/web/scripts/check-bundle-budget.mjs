@@ -24,6 +24,10 @@ const routes = {
   "/screening": { file: `${dist}/server/app/screening.html`, budgetBytes: 230 * 1024 },
   "/": { file: `${dist}/server/app/index.html`, budgetBytes: 138 * 1024 },
   "/explore": { file: `${dist}/server/app/explore.html`, budgetBytes: 154 * 1024 },
+  // The public method, about and privacy pages are server markup like the homepage, so they share its budget.
+  "/method": { file: `${dist}/server/app/method.html`, budgetBytes: 138 * 1024 },
+  "/about": { file: `${dist}/server/app/about.html`, budgetBytes: 138 * 1024 },
+  "/privacy": { file: `${dist}/server/app/privacy.html`, budgetBytes: 138 * 1024 },
 };
 // The map's libraries, by a string only they hold. They must stay out of the first load: each is larger than the
 // whole budget's headroom, and on a phone the List shows no map until Map is chosen.

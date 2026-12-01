@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 
 import { AdbLogo } from "@/components/AdbLogo";
 import { getAuthConfig, isAllowedEmail, isAuthRequired, safeNextPath } from "@/lib/auth";
+import { PUBLIC_LINKS } from "@/lib/home/pages";
 import { SIGN_IN } from "@/lib/screening/copy/sign-in";
 import { LAYOUT } from "@/lib/screening/copy/words";
 import { requestCode, verifyCode } from "@/app/sign-in/actions";
@@ -95,6 +96,15 @@ export default async function SignInPage({
         )}
         {!configured ? <p className={styles.hint}>{SIGN_IN.unavailable}</p> : null}
       </section>
+      <nav className={styles.more} aria-label={SIGN_IN.moreLabel}>
+        <ul>
+          {PUBLIC_LINKS.map((link) => (
+            <li key={link.href}>
+              <a href={link.href}>{link.label}</a>
+            </li>
+          ))}
+        </ul>
+      </nav>
     </main>
   );
 }
