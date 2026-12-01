@@ -1,7 +1,7 @@
 # RISE-PNG release runbook
 
 This runbook covers local verification, production releases, rollback, and the first-hour performance check for RISE-PNG.
-Sign-in is off in production (`AUTH_REQUIRED` is unset on Cloud Run and Vercel).
+Sign-in is off in production (`AUTH_REQUIRED` is unset on Cloud Run and Vercel) until someone runs [Turn sign-in on](#turn-sign-in-on).
 The steps that apply only with sign-in on say so.
 
 ## Release gates
@@ -60,7 +60,7 @@ The web app deploys to production from `main`: Vercel builds every push to `main
 6. Check the tag's URL:
    - `GET /` returns 200 with `X-Request-ID` and `X-Content-Type-Options: nosniff`.
      Use `/` on Cloud Run: its front end answers `/healthz` itself with a 404, so the request never reaches the API.
-   - `GET /openapi.json` lists the routes the release adds, and `GET /api/v1/screening/rules` returns 200.
+   - `GET /openapi.json` lists the routes the release adds, and `GET /api/v1/screening/rules` returns 200, with a token when sign-in is on.
    - `python services/api/scripts/check_exp21.py <tag url> <EXP-21 results dir> <report.json>` passes: the `additive_u` list of `paper-2026-10-12` still equals EXP-21.
      The results dir is `experiments/decision_rules/EXP-21-v0.1.0-20261012/results` under the methodology reference root; with sign-in on, the script reads a token from `API_TOKEN`.
    - With sign-in on: an unauthenticated `/api/v1` request returns the structured 401, and an allowlisted token returns 200.
@@ -148,10 +148,96 @@ If the database's crosswalk hashes differently in any way, even by a change of c
 12. Record the new Cloud Run revision, image digest, Vercel deployment ID and applied migrations, and the rollback commands with the previous values from step 1.
 13. Monitor for one hour, as below, and keep the release owner available.
 
-### Before turning sign-in on
+### Turn sign-in on
 
-Configure the Supabase redirects, allowlists and server-only variables from `docs/authentication.md` and the Cloud Run variables from `infra/cloud-run/README.md`.
-Then sign in with one allowlisted account and check the workspace, a school's card and a CSV export, and check that an unlisted account is refused and that a preflight from a random origin gets no allow-origin header.
+Sign-in keeps `/screening`, `/explore` and every `/api/v1` read behind an allowlisted Supabase session.
+`/`, `/healthz` on the web and `GET /` on the API stay public.
+The homepage loses its counts, because it reads them from the API without a token (`apps/web/lib/home/counts.ts`).
+[Frontend authentication](authentication.md) explains each setting.
+
+The web switches first and the API second.
+A web with sign-in on works against an API with it off, since the API ignores the token it does not need.
+An API with sign-in on behind a web with it off refuses every read, and the workspace shows an error to everyone.
+
+Before the cutover, in the Supabase dashboard of `nstwxfavgdgvxwvqxeem`, under Authentication:
+
+1. Configure custom SMTP, turn off its link tracking, and raise the email rate limit.
+   The built-in sender allows two emails an hour for the whole project.
+2. Set the Site URL to `https://adb-school-optimize.vercel.app`.
+   Add the redirect URLs `https://adb-school-optimize.vercel.app/auth/callback**` and `https://adb-school-optimize-*-sonleh96s-projects.vercel.app/auth/callback**`.
+3. Leave "Allow new users to sign up" on, so an adb.org reader can sign in without an invite.
+   Check that "Confirm email" is on, and leave it on: sign-ups stay safe only with it (see `docs/authentication.md`).
+4. Rehearse on a preview, as below, and sign in there with an adb.org address.
+   Check the workspace, a school's card and a CSV export, and check that an address outside the allowlist is refused.
+
+Rehearse:
+
+1. Deploy the serving image with sign-in on and no traffic:
+
+   ```bash
+   gcloud run deploy rise-png-api --project adb-sr --region asia-southeast1 \
+     --image <serving image digest> --no-traffic --tag signin-<yyyymmdd> \
+     --update-env-vars AUTH_REQUIRED=true,AUTH_ALLOWED_EMAIL_DOMAINS=adb.org
+   ```
+
+   `SUPABASE_URL` is already set on the service.
+   The API needs no Supabase key: it reads the project's public signing keys from its JWKS endpoint.
+
+2. Check the tag's URL: `GET /` returns 200, and `/api/v1/screening/inputs`, `/results`, `/rules` and `/exports/top.csv` return the structured 401 without a token.
+3. From the repository root of a clean checkout of `main`, build a preview against the tag with sign-in on.
+   The values live on that deployment only, so no project variable changes:
+
+   ```bash
+   vercel deploy --yes --scope sonleh96s-projects \
+     --build-env API_PROXY_TARGET=<tag url> --env API_PROXY_TARGET=<tag url> \
+     --env AUTH_REQUIRED=true --env SUPABASE_URL=https://nstwxfavgdgvxwvqxeem.supabase.co \
+     --env SUPABASE_ANON_KEY=<publishable key> --env AUTH_ALLOWED_EMAIL_DOMAINS=adb.org \
+     --env AUTH_SITE_URL=<preview url>
+   ```
+
+   Pass the same `--env` values as `--build-env` too, so the build that prerenders the homepage sees them.
+   Read the key from a file, as in `--env SUPABASE_ANON_KEY="$(cat <file>)"`, so it stays out of the terminal.
+
+4. On the preview: `/screening` and `/explore` redirect to `/sign-in`, `/` renders without counts, and `/healthz` returns 200.
+   Sign in, open the workspace, a card and a CSV export.
+5. Remove the tag afterwards: `gcloud run services update-traffic rise-png-api --project adb-sr --region asia-southeast1 --remove-tags signin-<yyyymmdd>`.
+   The service's template now carries the rehearsal's variables, and the next `gcloud run deploy` would inherit them.
+   Until the cutover, deploy the serving image again with `--no-traffic --remove-env-vars AUTH_REQUIRED,AUTH_ALLOWED_EMAIL_DOMAINS` to put the template back.
+
+Cut over:
+
+1. Record the Vercel production deployment ID and the serving Cloud Run revision, for the rollback.
+2. Add the web's Production variables, each with `vercel env add <name> production --scope sonleh96s-projects`: `AUTH_REQUIRED=true`, `SUPABASE_URL=https://nstwxfavgdgvxwvqxeem.supabase.co`, `SUPABASE_ANON_KEY` (mark it sensitive), `AUTH_SITE_URL=https://adb-school-optimize.vercel.app` and `AUTH_ALLOWED_EMAIL_DOMAINS=adb.org`.
+3. Redeploy production so the variables take effect: `vercel redeploy <production deployment url> --environment production --scope sonleh96s-projects`.
+4. Check the web: an anonymous `/screening` redirects to `/sign-in`, `/healthz` returns 200, and a signed-in adb.org reader sees the workspace.
+   The API is still open at this point, so the homepage keeps its counts.
+5. Deploy the API with sign-in on under a tag, as in the rehearsal's first step, and check the tag's URL as in its second.
+6. Move all traffic to it: `gcloud run services update-traffic rise-png-api --project adb-sr --region asia-southeast1 --to-tags signin-<yyyymmdd>=100`.
+7. Check the API without a token.
+   This prints `401`:
+
+   ```bash
+   curl -s -o /dev/null -w '%{http_code}\n' https://rise-png-api-73728254844.asia-southeast1.run.app/api/v1/screening/inputs
+   ```
+
+   `GET /` on the same origin still returns 200.
+
+8. Check that a signed-in reader's workspace, card and CSV export still load in production.
+9. The homepage drops its counts at its next hourly read.
+   Redeploy the web, as in step 3, to drop them at once.
+
+From the cutover on, the release checks that read the API need a token.
+A signed-in reader's `/auth/token` on the web returns one in `accessToken`, valid for an hour; `check_exp21.py` reads it from `API_TOKEN`.
+
+Roll back in the opposite order, API first:
+
+1. `gcloud run services update-traffic rise-png-api --project adb-sr --region asia-southeast1 --to-revisions <recorded revision>=100`.
+   Anonymous reads return 200 again.
+   The service's template still carries `AUTH_REQUIRED`, so the next `gcloud run deploy` would turn sign-in back on for the API alone and break every read.
+   Deploy the recorded revision's image again with `--no-traffic --remove-env-vars AUTH_REQUIRED,AUTH_ALLOWED_EMAIL_DOMAINS` to put the template back.
+2. Remove `AUTH_REQUIRED` from the web's Production variables with `vercel env rm AUTH_REQUIRED production --scope sonleh96s-projects`, then redeploy as in step 3.
+   `vercel rollback <recorded deployment id>` works too, but then a push to `main` no longer moves the production domain until a `vercel promote`.
+3. Check that an anonymous `/screening` loads its list.
 
 ## First-hour monitoring
 
