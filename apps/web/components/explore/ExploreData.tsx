@@ -2,12 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-import {
-  type ListedVersion,
-  chosenData,
-  dataInSearch,
-  replaceAddressParam,
-} from "@/lib/screening/data-choice";
+import { type ListedVersion } from "@/lib/screening/data-choice";
+import { chosenData, dataInSearch, replaceAddressParam } from "@/lib/screening/data-address";
 import { isEmptyStore } from "@/lib/screening/errors";
 import {
   ScreeningPin,

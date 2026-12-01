@@ -2,7 +2,7 @@
 
 import { type ReactNode, useEffect, useState } from "react";
 
-import { dataInSearch, screeningHref } from "@/lib/screening/data-choice";
+import { dataInSearch, screeningHref } from "@/lib/screening/data-address";
 
 /**
  * The way back to the workspace, on the data this page shows: a reader who chose the paper's data there and came here
