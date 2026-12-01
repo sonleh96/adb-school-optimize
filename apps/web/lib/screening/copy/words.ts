@@ -17,6 +17,7 @@ export const savedViewSegments = (name: string): Segments => [nameSegment(name, 
 
 /** What a saved view's key names, in plain words, and what the screen shows when the data no longer has it. */
 const LOST: Readonly<Record<string, { readonly missing: string; readonly instead: string } | undefined>> = {
+  data: { missing: "the data version", instead: "the default data" },
   rule: { missing: "the rule", instead: "the paper's main rule" },
   compare: { missing: "the other rule in the comparison", instead: "no comparison" },
   school: { missing: "the school", instead: "no school selected" },

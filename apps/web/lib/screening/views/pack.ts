@@ -28,10 +28,10 @@ export const stateOf = (view: Pick<SavedView, "q">, known: Known): WorkspaceStat
   stateFromSearch(view.q, known);
 
 /**
- * The keys whose values the loaded data decides: a rule it has a run for, a school, a province, a district or a
- * remoteness class.
+ * The keys whose values the loaded data decides: a data version the API holds, a rule it has a run for, a school, a
+ * province, a district or a remoteness class.
  */
-const DATA_KEYS = new Set<StateKey>(["rule", "compare", "school", "hover", "prov", "dist", "loc"]);
+const DATA_KEYS = new Set<StateKey>(["data", "rule", "compare", "school", "hover", "prov", "dist", "loc"]);
 
 /**
  * The keys a view's stored state names that the loaded data no longer holds (a school since removed, a rule the API
@@ -46,6 +46,7 @@ export function droppedKeys(q: string, known: Known): StateKey[] {
     legacyKeys: null,
     places: null,
     localities: null,
+    versions: null,
   };
   return (Object.keys(KEYS) as StateKey[]).filter((key) => {
     const value = params.get(key);
