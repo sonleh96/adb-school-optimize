@@ -7,6 +7,8 @@
  *     whether the import names the module by a relative path or by the `@/` alias, and for the screen's own code
  *     as well as the copy's.
  *  2. The on-demand copy is built twice, or from other counts than the list's. One bound copy gives one promise.
+ *  3. The public pages' copy, which reads How this works whole and may, reaches a page's script, so a client
+ *     component ships How this works up front                            -> "no client component imports..."
  */
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
@@ -18,6 +20,12 @@ import { copyFor } from "@/lib/screening/copy";
 const WEB = path.resolve(__dirname, "../../..");
 const COPY = path.join(WEB, "lib/screening/copy");
 const ON_DEMAND = ["explainer", "glossary", "guide", "later", "method"];
+/**
+ * The public pages' copy reads How this works whole. Only server components import it (the method, about, privacy and
+ * sign-in pages, and the homepage's parts), which send markup and no script, so it costs the bundle nothing; the
+ * budget in scripts/check-bundle-budget.mjs measures those pages too.
+ */
+const SERVER_ONLY = [path.join(WEB, "lib/home/pages.ts")];
 
 /** Every .ts and .tsx file under a folder. */
 function sources(dir: string): string[] {
@@ -56,12 +64,23 @@ describe("what loads up front", () => {
     ...sources(path.join(WEB, "components")),
     ...sources(path.join(WEB, "app")),
   ].filter((f) => !ON_DEMAND.some((n) => f === path.join(COPY, `${n}.ts`)));
+  const upFront = screen.filter((f) => !SERVER_ONLY.includes(f));
 
   it("imports none of the on-demand modules statically, by any path", () => {
-    expect(screen.length).toBeGreaterThan(50);
-    for (const file of screen)
+    expect(upFront.length).toBeGreaterThan(50);
+    for (const file of upFront)
       expect(
         staticImports(file).filter((s) => onDemand(file, s) !== null),
+        path.relative(WEB, file)
+      ).toEqual([]);
+  });
+
+  it("no client component imports the public pages' copy", () => {
+    const clients = screen.filter((f) => /^\s*["']use client["']/.test(readFileSync(f, "utf8")));
+    expect(clients.length).toBeGreaterThan(10);
+    for (const file of clients)
+      expect(
+        staticImports(file).filter((s) => /(?:^@\/lib\/home|\/home)\/pages$/.test(s)),
         path.relative(WEB, file)
       ).toEqual([]);
   });

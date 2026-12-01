@@ -4,72 +4,25 @@
  * Syntax error" and a signed-out person's browser reads HTML as the app's manifest. The check that keeps the rest
  * behind sign-in must not loosen with it.
  *
- * The shared app server runs with sign-in off, so this file starts its own, from the same build, with
- * AUTH_REQUIRED=true, on a port the system reports free, and waits for that server's own "Ready" line: a port picked
- * by arithmetic can belong to another checkout's run. It ends the server's whole process group, since `next start`
- * runs the server as a child. No Supabase project is configured, so the sign-in page offers no form; that does not
- * change which paths the proxy lets through.
+ * The server with sign-in required comes from ./signed-in-required.ts.
  */
-import { type ChildProcess, spawn } from "node:child_process";
-import { createServer } from "node:net";
-import path from "node:path";
-
 import { HOME } from "../lib/home/copy";
 
 import { expect, test } from "./screening-helpers";
+import { type SignedInRequired, startSignedInRequired } from "./signed-in-required";
 
 test.describe.configure({ mode: "serial", timeout: 90_000 });
 
-let server: ChildProcess | null = null;
+let server: SignedInRequired | null = null;
 let ORIGIN = "";
 
-const freePort = () =>
-  new Promise<number>((resolve, reject) => {
-    const probe = createServer();
-    probe.once("error", reject);
-    probe.listen(0, "127.0.0.1", () => {
-      const { port } = probe.address() as { port: number };
-      probe.close(() => resolve(port));
-    });
-  });
-
 test.beforeAll(async () => {
-  const root = path.resolve(__dirname, "..");
-  const port = await freePort();
-  ORIGIN = `http://127.0.0.1:${port}`;
-  const child = spawn(
-    process.execPath,
-    [path.join(root, "node_modules/next/dist/bin/next"), "start", "-H", "127.0.0.1", "-p", String(port)],
-    {
-      cwd: root,
-      detached: true,
-      env: {
-        ...process.env,
-        AUTH_REQUIRED: "true",
-        AUTH_BYPASS_LOCAL: "false",
-        SUPABASE_URL: "",
-        SUPABASE_ANON_KEY: "",
-      },
-      stdio: ["ignore", "pipe", "inherit"],
-    }
-  );
-  server = child;
-  await new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`No app with sign-in required on ${ORIGIN}`)), 60_000);
-    child.stdout!.on("data", (chunk) => {
-      if (!String(chunk).includes("Ready")) return;
-      clearTimeout(timer);
-      resolve();
-    });
-    child.once("exit", (code) => {
-      clearTimeout(timer);
-      reject(new Error(`The app with sign-in required exited with ${code}`));
-    });
-  });
+  server = await startSignedInRequired();
+  ORIGIN = server.origin;
 });
 
 test.afterAll(() => {
-  if (server?.pid) process.kill(-server.pid, "SIGTERM");
+  server?.stop();
   server = null;
 });
 

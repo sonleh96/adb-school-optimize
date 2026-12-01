@@ -9,6 +9,7 @@
 import { ArrowLeft } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
+import { paragraphs } from "@/lib/paragraphs";
 import { type Segments, textOf } from "@/lib/screening/copy";
 import type { GuideId } from "@/lib/screening/guide/machine";
 import { useScreeningRules } from "@/lib/screening/hooks";
@@ -29,28 +30,6 @@ const SHOW_ME: Record<string, GuideId> = {
   rules: "q5",
   limits: "q3",
 };
-const SOURCE = /^Source:/;
-
-/** Sentences in paragraphs of up to three; the source line stands on its own. */
-function paragraphs(sentences: readonly string[]): string[] {
-  const out: string[] = [];
-  let run: string[] = [];
-  for (const sentence of sentences) {
-    if (SOURCE.test(sentence)) {
-      if (run.length) out.push(run.join(" "));
-      out.push(sentence);
-      run = [];
-      continue;
-    }
-    run.push(sentence);
-    if (run.length === 3) {
-      out.push(run.join(" "));
-      run = [];
-    }
-  }
-  if (run.length) out.push(run.join(" "));
-  return out;
-}
 
 /** A paragraph with the worked example's names marked, when it holds the example. */
 function withNames(paragraph: string, example: Segments | null): ReactNode {
