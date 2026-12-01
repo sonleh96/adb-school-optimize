@@ -1,8 +1,8 @@
 # RISE-PNG release runbook
 
 This runbook covers local verification, production releases, rollback, and the first-hour performance check for RISE-PNG.
-Sign-in is off in production (`AUTH_REQUIRED` is unset on Cloud Run and Vercel) until someone runs [Turn sign-in on](#turn-sign-in-on).
-The steps that apply only with sign-in on say so.
+Sign-in is on in production since 2026-12-01 (`AUTH_REQUIRED=true` on Cloud Run and Vercel; see [Turn sign-in on](#turn-sign-in-on)).
+The steps that apply only with sign-in on say so, and they apply to every release until sign-in is turned off.
 
 ## Release gates
 
@@ -46,25 +46,37 @@ The web app deploys to production from `main`: Vercel builds every push to `main
    The database does not track migrations, so the previous release record is where the newest applied file is written down.
 2. Back up the database with `pg_dump -Fc -n public --no-owner --no-privileges`, keep the file outside the repository, and write down the restore command next to it.
    `pg_dump` must be the server's major version or newer (Postgres 17 on the current project).
+   Without a local client, run it from Docker, with the URL in the environment and not on the command line: `docker run --rm -e DATABASE_URL -v <backup dir>:/out postgres:17 sh -c 'pg_dump -Fc -n public --no-owner --no-privileges "$DATABASE_URL" -f /out/<file>.dump'`.
    Supabase Pro keeps daily backups as well.
 3. Apply the new files in `infra/sql`, in file order: `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f <file>`.
    Each file from `005` on wraps itself in one transaction; `001` to `004` do not, so a fresh database takes those with `psql -1`.
    Migrations are additive, apart from drops of objects nothing reads, so the live API keeps working on the new schema.
-   When the release loads a screening input version, load it after the migrations with `load_screening_inputs`.
-   A load into a database that already holds a version never changes the version readers see; `set_default_input_version` moves the default as its own step, and [Mosaic as the source of the scoring inputs](mosaic-input.md) says when.
+   When the release loads a screening input version, load it after the migrations with `load_screening_inputs`, and only once the API that serves production reads the stored default.
+   A load into a database that already holds a version never changes the default it stores; `set_default_input_version` moves the default as its own step, and [Mosaic as the source of the scoring inputs](mosaic-input.md) says when.
+   But an API built before `009_default_input_version.sql` (any image built before the merge of #68, `5eb8081b5`) ignores the stored default and serves the newest version, so a load under it switches every reader's list at once.
+   With such an API serving, deploy the new API and move traffic to it (steps 4 to 9) first, then load.
+   On 2026-12-01 the Mosaic version was loaded under the 17 November API, and readers got Mosaic's list by default for five minutes until the new API took the traffic.
    A switch started while a new version is loading waits for that load to commit, because both take the same lock.
    A database whose versions predate `009_default_input_version.sql` gets its newest version marked as the default when the file is applied, so readers keep the list they had.
 4. Build the API image from the release commit and tag it `<yyyymmdd>-<short sha>`.
 5. Deploy it with no traffic under a release tag: `gcloud run deploy rise-png-api --project adb-sr --region asia-southeast1 --image <image> --no-traffic --tag rel-<yyyymmdd>`.
+   While sign-in is on, add `--update-env-vars AUTH_REQUIRED=true,AUTH_ALLOWED_EMAIL_DOMAINS=adb.org` to every deploy.
+   A new revision copies the service's template, not the serving revision, and a rehearsal or a rollback may have left the template with sign-in off.
+   On 2026-12-01 a release revision came up with sign-in off for that reason.
    `gcloud run services describe rise-png-api --project adb-sr --region asia-southeast1` prints the tag's URL.
 6. Check the tag's URL:
+   - While sign-in is on, check this first: `GET /api/v1/screening/rules` without a token returns the structured 401.
+     A tag gives its revision a public address that bypasses the traffic split, so a revision with sign-in off serves the data to anyone from the moment it is tagged.
+     If it returns 200, deploy again at once with the sign-in variables under the same tag; the tag then moves to the new revision and the open one has no address left.
    - `GET /` returns 200 with `X-Request-ID` and `X-Content-Type-Options: nosniff`.
      Use `/` on Cloud Run: its front end answers `/healthz` itself with a 404, so the request never reaches the API.
    - `GET /openapi.json` lists the routes the release adds, and `GET /api/v1/screening/rules` returns 200, with a token when sign-in is on.
    - `python services/api/scripts/check_exp21.py <tag url> <EXP-21 results dir> <report.json>` passes: the `additive_u` list of `paper-2026-10-12` still equals EXP-21.
      The results dir is `experiments/decision_rules/EXP-21-v0.1.0-20261012/results` under the methodology reference root; with sign-in on, the script reads a token from `API_TOKEN`.
-   - With sign-in on: an unauthenticated `/api/v1` request returns the structured 401, and an allowlisted token returns 200.
+   - With sign-in on: an allowlisted token returns 200.
 7. Build a preview of the release commit against the tag: from the repository root of a clean checkout of that commit, run `vercel deploy --yes --scope sonleh96s-projects --build-env API_PROXY_TARGET=<tag url>`.
+   With sign-in on, pass the sign-in values too, as in step 3 of the sign-in rehearsal under [Turn sign-in on](#turn-sign-in-on).
+   If the checkout is not linked to the Vercel project, link it with `vercel link --yes --project adb-school-optimize --scope sonleh96s-projects`, not with `vercel deploy --yes` alone, which makes a new project named after the folder; then delete the `.env.local` the link writes.
    The Vercel project's root directory is `apps/web`, and the CLI uploads the working tree as it is on disk.
    A preview calls the API through its own `/api/v1` proxy, and `API_PROXY_TARGET` picks the proxy's target (`apps/web/scripts/api-origin.mjs`).
    `NEXT_PUBLIC_API_BASE_URL` must stay a Production-only variable in Vercel: set for Preview, it sends the preview's browser straight to the production API and the check below proves nothing.
@@ -96,6 +108,8 @@ It needs migrations `009`, `010` and `011` applied and the crosswalk loaded, sin
 The load adds a version and never moves the default, so readers keep seeing `paper-2026-10-12` until someone runs `set_default_input_version`.
 
 1. Set `MOSAIC_API_URL` to the Mosaic service and `MOSAIC_API_KEY` to a key that holds the `research` tier.
+   The school app's key is the Secret Manager secret `mosaic-api-key` in project `adb-sr`; set it for the one command with `MOSAIC_API_KEY="$(gcloud secrets versions access latest --secret mosaic-api-key --project adb-sr)"`.
+   Its organisation, `school-app`, has 60 metered Mosaic calls a day, and a load uses one.
    The URL must be `https`, or plain `http` to `127.0.0.1`, `::1` or `localhost`.
    The loader follows no redirect, so point it at the host that answers.
    It ignores `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY` and their lowercase forms, and connects to that host directly.
@@ -142,6 +156,8 @@ If the database's crosswalk hashes differently in any way, even by a change of c
 9. Release first the side that works with the other's old version.
    That is usually the API, because its changes are additive; if neither side does, announce a short break.
    Move all traffic to the new revision: `gcloud run services update-traffic rise-png-api --project adb-sr --region asia-southeast1 --to-tags rel-<yyyymmdd>=100`.
+   Then list the tags with `gcloud run services describe rise-png-api --project adb-sr --region asia-southeast1 --format='yaml(status.traffic)'`, and remove every tag on a revision that runs with sign-in off: `--remove-tags <tag>`.
+   An old release's tag keeps its revision reachable at its own address; on 2026-12-01 `rel-20261117` still served data anonymously after sign-in was turned on.
 10. Merge the release branch into `main` with a merge commit.
    Vercel builds the merge with the Production variables and moves the production domain to it.
 11. Check production: `/screening` and `/explore` load their data, every `/api/v1` call returns 200, and `check_exp21.py` passes against the production API.
@@ -216,6 +232,7 @@ Cut over:
    The API is still open at this point, so the homepage keeps its counts.
 5. Deploy the API with sign-in on under a tag, as in the rehearsal's first step, and check the tag's URL as in its second.
 6. Move all traffic to it: `gcloud run services update-traffic rise-png-api --project adb-sr --region asia-southeast1 --to-tags signin-<yyyymmdd>=100`.
+   Then remove every tag on a revision that runs with sign-in off, as in step 9 of the release; until then those revisions serve the data to anyone at their tag's address.
 7. Check the API without a token.
    This prints `401`:
 
