@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { PART_KEYS, partColumns } from "@/lib/explore/parts";
 import { type CopySchool, bindCopy, dataSources, inList, isCopyRuleId } from "@/lib/screening/copy";
 import { EXPLORE } from "@/lib/screening/copy/explore";
+import { replaceAddressParam } from "@/lib/screening/data-address";
 import { legacyKeysOf } from "@/lib/screening/school-ids";
 import type { InputsResponse, ResultsResponse, RulesResponse } from "@/lib/screening/types";
 
@@ -25,12 +26,7 @@ const markedInAddress = (): string | null =>
  * Keeps the marked school in the address, as `/screening` keeps an open school, so a link opens the page with it
  * marked. Each choice replaces the address rather than adding to the history: Back leaves the page.
  */
-function writeMarked(id: string | null) {
-  const url = new URL(window.location.href);
-  if (id) url.searchParams.set("school", id);
-  else url.searchParams.delete("school");
-  window.history.replaceState(window.history.state, "", url);
-}
+const writeMarked = (id: string | null) => replaceAddressParam("school", id);
 
 /** The schools of the list by province, each by the name the tool shows it by, both in alphabetical order. */
 function groupsOf(

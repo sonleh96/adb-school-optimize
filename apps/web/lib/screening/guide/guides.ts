@@ -72,8 +72,11 @@ export interface GuideContext {
  * a key the workspace gains (the method details' `analyst`, `mode`, `panel` and the rest) fails the typecheck here
  * until it is given its starting value.
  */
-/** Every key but `pane`: the narrow layout shows a step's band whatever the reader chose, and keeps the choice. */
-export const BASE: { readonly [K in Exclude<StateKey, "pane">]: Patch[K] } = Object.freeze({
+/**
+ * Every key but `pane` and `data`: the narrow layout shows a step's band whatever the reader chose, and a step points
+ * at the schools of the data on screen, so both keep the reader's choice.
+ */
+export const BASE: { readonly [K in Exclude<StateKey, "pane" | "data">]: Patch[K] } = Object.freeze({
   rule: PRIMARY_RULE,
   compare: null,
   view: "ranked",
@@ -103,7 +106,7 @@ export const BASE: { readonly [K in Exclude<StateKey, "pane">]: Patch[K] } = Obj
 });
 
 /** The keys a step owns, in `BASE`'s order. */
-export const STEP_KEYS = Object.keys(BASE) as Exclude<StateKey, "pane">[];
+export const STEP_KEYS = Object.keys(BASE) as Exclude<StateKey, "pane" | "data">[];
 
 const text = (value: string): Segments => [value];
 const para = (value: string | Segments, lead?: string): Paragraph => ({

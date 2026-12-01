@@ -10,7 +10,7 @@
  *  - the recorded comparison of the main rule and the urgency sensitivity, which the statement under the switch reads.
  * Later reads follow the state: the list of the rule being compared with, and the comparison of another pair.
  */
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import {
   type BoundCopy,
@@ -24,6 +24,7 @@ import {
   isCopyRuleId,
   pairwiseFromCompare,
 } from "@/lib/screening/copy";
+import { isListed } from "@/lib/screening/data-choice";
 import { type ListView, isEmptyStore, listView } from "@/lib/screening/errors";
 import {
   type RulePair,
@@ -108,6 +109,8 @@ export interface ScreeningData {
    */
   statement: string | null;
   comparison: Comparison | null;
+  /** The link named a data version the API does not hold, so the screen shows the default data instead. */
+  dataLost: boolean;
   retry: () => void;
 }
 
@@ -131,13 +134,29 @@ export function useScreeningData(): ScreeningData {
   useEffect(() => {
     if (ruleIds) store.setKnown({ ruleIds: new Set(ruleIds), defaultRule });
   }, [store, ruleIds, defaultRule]);
+  // The data versions a link may name. An API that lists none offers no choice, so any `data` falls back to the default.
+  const versions = useMemo(() => (rules.data ? (rules.data.input_versions ?? []) : null), [rules.data]);
+  const [dataLost, setDataLost] = useState(false);
+  useEffect(() => {
+    if (!versions) return;
+    const named = store.snapshot().data;
+    store.setKnown({
+      versions: new Set(versions.map((v) => v.input_version)),
+      defaultVersion: versions.find((v) => v.is_default)?.input_version ?? null,
+    });
+    if (named !== null && !isListed(versions, named)) setDataLost(true);
+  }, [store, versions]);
+  // A link that names data waits for the rules to say the API holds it, so an unknown version asks for no list and
+  // never shows a failure: it falls back to the default list.
+  const dataKnown = state.data === null || (!!versions && isListed(versions, state.data));
+  const reading = urlRead && dataKnown;
 
   const requested = shownRule(state, { ...store.known(), defaultRule });
   const placement: Placement | undefined = state.place === "upper" ? "upper" : undefined;
-  const results = useScreeningResults(urlRead ? { rule: requested, placement } : null);
+  const results = useScreeningResults(reading ? { rule: requested, placement } : null);
   // Every school's stored inputs in one read: the rows' reasons and missing details need no request per school.
-  const inputs = useScreeningInputs(urlRead);
-  const mainCompare = useScreeningCompare(urlRead ? MAIN_PAIR : null);
+  const inputs = useScreeningInputs(reading);
+  const mainCompare = useScreeningCompare(reading ? MAIN_PAIR : null);
 
   const data = results.data;
   const shownId = data && isCopyRuleId(data.run.rule_id) ? data.run.rule_id : null;
@@ -172,12 +191,19 @@ export function useScreeningData(): ScreeningData {
   const pairCompare = pair ? (isMainPair ? mainCompare.data : otherCompare.data) : mainCompare.data;
   const ruleNames = state.analyst ? "lettered" : "plain";
   const others = [mainList.data, urgencyList.data, fromList.data];
-  const shown = useMemo((): ShownList | null => {
-    if (!data || !shownId || !inputs.data) return null;
-    // A list kept while another loads is the previous rule's: only lists of their own rule count.
+  // While other data loads, its list and its inputs arrive one after the other, and until both are in, each read
+  // still holds the previous data's: nothing is true of a list and inputs of two data versions.
+  const switching = !!data && !!inputs.data && data.run.input_version !== inputs.data.input_version;
+  const fresh = useMemo((): ShownList | null => {
+    if (!data || !shownId || !inputs.data || switching) return null;
+    const of = data.run.input_version;
+    // A list kept while another loads is the previous rule's or the previous data's: only lists of their own rule
+    // and of the shown data count.
     const lists = [
       data,
-      ...others.filter((l): l is ResultsResponse => !!l && l.run.rule_id !== data.run.rule_id),
+      ...others.filter(
+        (l): l is ResultsResponse => !!l && l.run.rule_id !== data.run.rule_id && l.run.input_version === of
+      ),
     ];
     const unique = lists.filter((l, i) => lists.findIndex((m) => m.run.rule_id === l.run.rule_id) === i);
     const version = rules.data?.input_versions?.find((v) => v.input_version === data.run.input_version);
@@ -187,7 +213,7 @@ export function useScreeningData(): ScreeningData {
       view: shownId,
       inputs: inputs.data,
       lists: unique,
-      compare: pairCompare,
+      compare: pairCompare?.input_version === of ? pairCompare : undefined,
       ruleNames,
       sources,
     });
@@ -204,6 +230,7 @@ export function useScreeningData(): ScreeningData {
     data,
     shownId,
     inputs.data,
+    switching,
     pairCompare,
     mainList.data,
     urgencyList.data,
@@ -212,13 +239,18 @@ export function useScreeningData(): ScreeningData {
     rules.data,
   ]);
 
+  // The list on screen stays, marked as out of date, until both halves of the other data are in.
+  const [kept, setKept] = useState<ShownList | null>(null);
+  if (fresh && fresh !== kept) setKept(fresh);
+  const shown = fresh ?? (switching ? kept : null);
+
   const idleCopy = useMemo(() => copyFor({ ruleNames }), [ruleNames]);
 
   const view = listView(
     { hasData: Boolean(rules.data), isPlaceholderData: false, error: rules.error },
     {
-      hasData: Boolean(data && inputs.data),
-      isPlaceholderData: results.isPlaceholderData,
+      hasData: Boolean(data && inputs.data && shown),
+      isPlaceholderData: results.isPlaceholderData || inputs.isPlaceholderData || switching,
       error: results.error ?? inputs.error,
     },
     // Until the rules name the default, a list asked for by default is a guess whose failure is not the page's.
@@ -287,6 +319,7 @@ export function useScreeningData(): ScreeningData {
       (data !== undefined && data.rows.length === 0),
     retrying: (rules.isFetching || results.isFetching) && view.kind !== "ready",
     comparison,
+    dataLost,
     retry: () => {
       void rules.refetch();
       void results.refetch();
