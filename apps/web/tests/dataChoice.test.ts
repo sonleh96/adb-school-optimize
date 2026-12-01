@@ -16,7 +16,8 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { chosenData, dataInSearch, exploreHref, screeningHref } from "@/lib/screening/data-choice";
+import { exploreHref } from "@/lib/screening/data-choice";
+import { chosenData, dataInSearch, screeningHref } from "@/lib/screening/data-address";
 import { dataOptions } from "@/lib/screening/data-options";
 import type { RuleId } from "@/lib/screening/types";
 import { viewQuery } from "@/lib/screening/views/views";

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { PART_KEYS, partColumns } from "@/lib/explore/parts";
 import { type CopySchool, bindCopy, dataSources, inList, isCopyRuleId } from "@/lib/screening/copy";
 import { EXPLORE } from "@/lib/screening/copy/explore";
-import { replaceAddressParam } from "@/lib/screening/data-choice";
+import { replaceAddressParam } from "@/lib/screening/data-address";
 import { legacyKeysOf } from "@/lib/screening/school-ids";
 import type { InputsResponse, ResultsResponse, RulesResponse } from "@/lib/screening/types";
 
