@@ -94,6 +94,7 @@ import {
   shareSentence,
   urgencyNote,
 } from "./rules";
+import type { DataSources } from "./sources";
 import { buildScope, buildStrings } from "./strings";
 import { type TermKey, buildTerms } from "./terms";
 import { HELP, KEYS, LAYOUT } from "./words";
@@ -118,6 +119,11 @@ export type CopyData = {
   readonly margins?: Partial<Record<PersistenceRule, number>>;
   /** How each persistence test was drawn (its own list's provenance block), by rule, for the method details. */
   readonly tests?: Partial<Record<PersistenceRule, PersistenceTest>>;
+  /**
+   * Where the data version's values came from (`dataSources`): the help text and the method details name a Mosaic
+   * version's sources and release from it. Absent, or a version of the study's files, they read as before.
+   */
+  readonly sources?: DataSources | null;
 } & (
   | { readonly schools?: readonly CopySchool[]; readonly counts?: CountBag }
   | { readonly schools?: readonly PlacedSchool[]; readonly counts: CountBag }
@@ -161,7 +167,8 @@ export function copyFor(data: CopyData = {}) {
   // TERMS and the ideas are worded without any group size, the explainer from the paper's main rule, and what a
   // screen shows under a rule comes from that rule's own counts (`termsFor`, `scope`).
   const main = countsOf(withCounts(), PRIMARY_RULE) ?? {};
-  const terms = buildTerms(groupFree(c));
+  const sources = data.sources ?? null;
+  const terms = buildTerms(groupFree(c), undefined, undefined, sources);
   const countsFor = (ruleId: CopyRuleId): CountBag => {
     const own = countsOf(withCounts(), ruleId);
     if (own === c) return own;
@@ -207,10 +214,12 @@ export function copyFor(data: CopyData = {}) {
      */
     methodFor: (ruleId: CopyRuleId): Promise<Method> =>
       loadMethod().then((m) =>
-        m.buildMethod({ counts: countsFor(ruleId), reads: ruleReads(ruleId), tests: data.tests })
+        m.buildMethod({ counts: countsFor(ruleId), reads: ruleReads(ruleId), tests: data.tests, sources })
       ),
     /** The terms worded for one rule: its group sizes and the inputs it reads. */
-    termsFor: (ruleId: CopyRuleId) => buildTerms(countsFor(ruleId), ruleReads(ruleId), ruleId),
+    termsFor: (ruleId: CopyRuleId) => buildTerms(countsFor(ruleId), ruleReads(ruleId), ruleId, sources),
+    /** Where the data version's values came from, or null when the API did not say. */
+    sources,
     groupsSentence: (ruleId: CopyRuleId) => groupsSentence(countsOf(withCounts(), ruleId), ruleReads(ruleId)),
     urgencyDefinition: () => urgencyDefinition(c),
     urgencyNote: (id: CopyRuleId, opts?: WithoutCounts) => urgencyNote(id, withCounts(opts)),

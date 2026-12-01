@@ -12,6 +12,10 @@ export const removeViewSegments = (name: string): Segments =>
 export const savedViewSegments = (name: string): Segments => [nameSegment(name, "saved-view")];
 
 /** What a saved view's key names, in plain words, and what the screen shows when the data no longer has it. */
+// How the files' first line names a Mosaic version's release: after the data version, in brackets.
+const fromRelease = (release: string | null): string =>
+  release ? ` (location data from Mosaic ${release})` : "";
+
 const LOST: Readonly<Record<string, { readonly missing: string; readonly instead: string } | undefined>> = {
   rule: { missing: "the rule", instead: "the paper's main rule" },
   compare: { missing: "the other rule in the comparison", instead: "no comparison" },
@@ -156,14 +160,18 @@ export const LAYOUT = Object.freeze({
   downloadList: "Download the list",
   listFirstLine: "Its first line names the method, the date and the data version.",
   listMore: (n: number) => `And ${formatCount(n)} more in the file.`,
-  listMade: (name: string, label: string, day: string, version: string) =>
-    `Schools to look at first under ${name} (${label}), made on ${day} from data version ${version}.`,
+  // `release` is the Mosaic release a version's location data came from; null for the study's own files, whose line
+  // reads as it always has.
+  listMade: (name: string, label: string, day: string, version: string, release: string | null = null) =>
+    `Schools to look at first under ${name} (${label}), made on ${day} from data version ${version}${fromRelease(release)}.`,
   // The line beside the caveat on screen: the list's data version in the words `listMade` gives the download and the
-  // printout, so the screen and the files cannot name it differently, and the day the team loaded that data.
-  dataVersion: (version: string, loaded: string) => `Data version ${version}, loaded ${loaded}.`,
+  // printout, so the screen and the files cannot name it differently, the day the team loaded that data, and the
+  // Mosaic release its location data came from.
+  dataVersion: (version: string, loaded: string, release: string | null = null) =>
+    `Data version ${version}, loaded ${loaded}${release ? `, location data from Mosaic ${release}` : ""}.`,
   // The first line of the records' printout. They are no order to look in, so it never says "look at first".
-  queueMade: (name: string, label: string, day: string, version: string) =>
-    `Schools not in the list yet under ${name} (${label}), made on ${day} from data version ${version}.`,
+  queueMade: (name: string, label: string, day: string, version: string, release: string | null = null) =>
+    `Schools not in the list yet under ${name} (${label}), made on ${day} from data version ${version}${fromRelease(release)}.`,
   rankHead: "Rank",
   printList: "Print the list",
   // The research team's file, the API's own: the plain sheet's second choice and the method sheet's download.

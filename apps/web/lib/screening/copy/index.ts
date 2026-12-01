@@ -103,6 +103,7 @@ export {
   type FactorKey,
 } from "./rules";
 export { SIGN_IN } from "./sign-in";
+export { dataSources, sourceSentence, type DataSources, type SourcedInput } from "./sources";
 export { inList, partFigure, partOwnSentence, partStanding } from "./standing";
 export { buildScope, buildStrings, STRINGS } from "./strings";
 export { buildTerms, term, TERMS, type TermKey } from "./terms";
