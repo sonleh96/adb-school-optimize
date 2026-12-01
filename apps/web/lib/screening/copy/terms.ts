@@ -240,9 +240,12 @@ export function buildTerms(
       line: "An air-pollution index assigned to the school's location, taken on its worst 1 day in 20.",
       help: [
         `It is the 95th percentile of daily air-quality index values assigned to the school, rescaled against the values near the low and high ends of ${allRecords(c)}.`,
-        known(c, "airMissing")
-          ? `${capitalise(countWord(c.airMissing))} ${plural(c.airMissing, "school that can be put in order has", "schools that can be put in order have")} no air-quality figure.`
-          : "",
+        // A count of 0 says every school has a figure, not that none of them has none.
+        known(c, "airMissing") && c.airMissing === 0
+          ? "Every school that can be put in order has an air-quality figure."
+          : known(c, "airMissing")
+            ? `${capitalise(countWord(c.airMissing))} ${plural(c.airMissing, "school that can be put in order has", "schools that can be put in order have")} no air-quality figure.`
+            : "",
         "It is a separate measure from emissions and land cover and is never added to them.",
         sourceSentence(sources, "air") ?? "",
       ]
