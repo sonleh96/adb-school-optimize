@@ -1,7 +1,7 @@
 "use client";
 
 import type { Method } from "@/lib/screening/copy/method";
-import { dataOptions } from "@/lib/screening/data-choice";
+import { dataOptions } from "@/lib/screening/data-options";
 import { useScreeningRules } from "@/lib/screening/hooks";
 
 import { useWorkspaceData, useWorkspaceStore } from "../WorkspaceProvider";

@@ -1,4 +1,3 @@
-import { dataSources } from "./copy/sources";
 import type { InputSource } from "./types";
 
 /**
@@ -49,29 +48,3 @@ export const isListed = (versions: readonly ListedVersion[], version: string): b
  */
 export const chosenData = (versions: readonly ListedVersion[], named: string | null): string | null =>
   named !== null && versions.some((v) => v.input_version === named && !v.is_default) ? named : null;
-
-/** One option of the method details' choice of data. */
-export interface DataOption {
-  readonly version: string;
-  /** The Mosaic release the version takes its inputs from; null for a version built only from the study's files. */
-  readonly release: string | null;
-  readonly isDefault: boolean;
-}
-
-/** The Mosaic release a version was built from, or null for the study's own files. */
-const releaseOf = (version: ListedVersion): string | null =>
-  dataSources(version.input_version, version.sources)?.release ?? null;
-
-/**
- * The versions a reader can choose between, Mosaic's first, or null when the API holds one version or none, so there
- * is nothing to choose.
- */
-export function dataOptions(versions: readonly ListedVersion[] | null | undefined): DataOption[] | null {
-  if (!versions || versions.length < 2) return null;
-  const options = versions.map((v) => ({
-    version: v.input_version,
-    release: releaseOf(v),
-    isDefault: v.is_default === true,
-  }));
-  return [...options.filter((o) => o.release !== null), ...options.filter((o) => o.release === null)];
-}
