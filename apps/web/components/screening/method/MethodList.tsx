@@ -285,6 +285,11 @@ export function MethodListHead({
           {hasRanges ? scope.scopeRanked : scope.scopeComplete}
         </p>
       )}
+      {method.sources ? (
+        <p className={`${base.scopeLine} ${styles.placeLine}`} data-region="data-sources">
+          {method.sources}
+        </p>
+      ) : null}
       {hasRanges ? (
         <p className={`${base.scopeLine} ${styles.placeLine}`} data-region="list-order">
           {upper ? scope.listOrderUpper : scope.listOrder}{" "}

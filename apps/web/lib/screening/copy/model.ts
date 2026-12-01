@@ -5,6 +5,7 @@
  * Nothing here is an API shape. `adapter.ts` builds these from the screening API's responses.
  * A missing source cell is `null` everywhere, never 0 and never an empty string.
  */
+import type { SourcedInput } from "./sources";
 
 /** The seven rules the copy has words for. */
 export type CopyRuleId =
@@ -244,6 +245,11 @@ export interface CopySchool extends PlacedSchool {
    * is unknown for it, never false.
    */
   readonly persistence?: Partial<Record<PersistenceRule, PersistenceFlag>>;
+  /**
+   * What Mosaic said about each input it supplied, by the copy's input names: `none_found` is a looked-for absence,
+   * other statuses say why a value is missing. Absent for the study's files, and for a school read from a list.
+   */
+  readonly statuses?: Readonly<Partial<Record<SourcedInput, string>>>;
 }
 
 /** What `countsFrom` reads. Every field is optional because a caller may only know some of the school. */
