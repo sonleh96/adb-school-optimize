@@ -13,6 +13,8 @@
  *  5. The low reliability Mosaic gives a value is missing from the help text, said in more than one sentence, or said
  *     of an input Mosaic did not rate low.
  *  6. The new words break the copy system's rules: a banned word, a dash, a dangling clause.
+ *  7. A version where every school has an air-quality figure, as Mosaic's has, says "No schools ... have no
+ *     air-quality figure", a double negative.
  *
  * The schools are the API's own saved responses for invented schools (`e2e/fixtures/screening`), and the sources
  * are shaped as the API sends them for `PNG-2025.2`. No real school or value appears here.
@@ -233,7 +235,7 @@ describe("a version with no sources", () => {
 describe("the Mosaic version", () => {
   it("names the release in the data version line", () => {
     expect(LAYOUT.dataVersion("mosaic-png-2025-2", DAY, mosaic.release)).toBe(
-      `Data version mosaic-png-2025-2, loaded ${DAY}, location data from Mosaic PNG-2025.2.`
+      `Data version mosaic-png-2025-2, loaded ${DAY}. Six of its inputs, such as air quality and how many people live nearby, come from the Mosaic data service, release PNG-2025.2.`
     );
   });
 
@@ -328,5 +330,15 @@ describe("the new words", () => {
       buildMethod({ sources: s }).sources!,
     ];
     for (const line of lines) expect(textProblems(line), line).toEqual([]);
+  });
+});
+
+// 7 -------------------------------------------------------------------------------------------
+
+describe("an air-quality count of 0", () => {
+  it("says every school has a figure", () => {
+    const help = buildTerms({ airMissing: 0, ranked: 20, all: 30 }).air_quality.help;
+    expect(help).toContain("Every school that can be put in order has an air-quality figure.");
+    expect(help).not.toMatch(/\bno air-quality figure/);
   });
 });
