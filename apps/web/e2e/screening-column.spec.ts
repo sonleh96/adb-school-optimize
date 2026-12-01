@@ -31,7 +31,9 @@ import {
   ruleChange,
   openWorkspace,
   orderedRow,
-  tab,
+  atPanelTop,
+  listCount,
+  queueHead,
   test,
   waitForMap,
   waitForWorkspaceHook,
@@ -76,21 +78,24 @@ test("a pasted link reproduces the screen, and the URL follows every change", as
   await expect(changed(page).locator("[data-region=changed-example]")).toHaveText(`Example${EXAMPLE_BACK}`);
   await expect(page.locator("#screening-scope-detail")).toHaveText(SCOPE_DETAIL);
   // The run's own counts: one school fewer can be put in order with urgency.
-  await expect(tab(page, /The list/)).toHaveText("The list(21)");
-  await expect(tab(page, /Not in the list yet/)).toHaveText("Not in the list yet(4)");
+  await expect(listCount(page)).toHaveText("25 schools: 21 in order, then 4 to verify");
+  await expect(queueHead(page).locator("h3")).toHaveText("Not in the list yet (4)");
 
   await changed(page).getByRole("button", { name: "Hide this comparison" }).click();
   await expect(changed(page)).toHaveCount(0);
   expect(search(page)).toBe("?rule=additive_u&scope=1&guide=start");
 
-  await tab(page, /Not in the list yet/).click();
-  await page.getByRole("button", { name: "Show less" }).waitFor({ state: "detached" });
-  expect(search(page)).toBe("?rule=additive_u&view=queue&scope=1&guide=start");
+  // A record to verify chosen names the part of the list it is in; closing its card keeps that part.
+  await page.locator(`${INCOMPLETE} button`).first().click();
+  await expect.poll(() => new URL(page.url()).searchParams.get("view")).toBe("queue");
+  await page.keyboard.press("Escape");
+  await expect.poll(() => search(page)).toBe("?rule=additive_u&view=queue&scope=1&guide=start");
 
-  // The same link, opened again, is the same screen. The rule area is not part of the address: it opens closed.
+  // The same link, opened again, is the same screen, at the records to verify. The rule area is not part of the
+  // address: it opens closed.
   await page.reload();
   await waitForMap(page);
-  await expect(tab(page, /Not in the list yet/)).toHaveAttribute("aria-selected", "true");
+  await expect.poll(() => atPanelTop(page, "[data-region=queue-head]")).toBe(true);
   await expect(ruleChange(page)).toHaveText("Change how the list is ordered");
   await openRules(page);
   await expect(mainRule(page, RULE.urgency)).toHaveAttribute("aria-pressed", "true");
@@ -305,13 +310,13 @@ test("the incomplete records are grouped by province or by what is missing, with
   const headings = page.locator(`${INCOMPLETE} > li > div`);
   const rows = page.locator(`${INCOMPLETE} button`);
   const byProvince = page.getByRole("button", { name: "Province", exact: true });
-  const byMissing = page.getByRole("button", { name: "What to verify" });
+  const byMissing = page.getByRole("button", { name: "What to verify", exact: true });
   await expect(byProvince).toHaveAttribute("aria-pressed", "true");
   await expect(headings).toHaveText(["North Province2", "South Province2"]);
   await expect(page.locator("[data-region=queue-order]")).toHaveText(
     "Listed by province, district and school name. This is not an order of priority."
   );
-  await expect(rows.first()).toHaveText("Sample School 21 · North OneTeacher count blank");
+  await expect(rows.first()).toHaveText("Sample School 21 · North OneWhat to verifyTeacher count blank");
   await expect(rows.nth(3).locator("[data-region=queue-chips] > span")).toHaveText([
     "Teacher count blank",
     "District figure missing or unusable",
@@ -377,7 +382,7 @@ test("the controller ignores invalid values, clears with null, reports each chan
   });
   await openRules(page);
   await expect(mainRule(page, RULE.urgency)).toHaveAttribute("aria-pressed", "true");
-  await expect(tab(page, /The list/)).toHaveAttribute("aria-selected", "true");
+  expect(new URL(page.url()).searchParams.get("view")).toBeNull();
 });
 
 test("the note on ranges shows the map key's mark for a range, and no sign of its own", async ({ page }) => {

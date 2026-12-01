@@ -114,8 +114,8 @@ export function viewStep(ctx: ViewContext, view: SavedView): ViewStep {
         ...base,
         body: [para(firstSentences(TERMS.queue.help, 2))],
         onScreen: GUIDE.seedViews.queue.onScreen(copy.LAYOUT.incompleteTab),
-        targets: [[region("queue-tab")], [`${region("queue-list")} > li:first-child`]],
-        scroll: "top",
+        targets: [[region("queue-head")], [`${region("queue-list")} > li:first-child`]],
+        scroll: "queue",
       };
     case null: {
       const school = state.school ? ctx.schools.find((s) => s.id === state.school) : undefined;
@@ -131,7 +131,8 @@ export function viewStep(ctx: ViewContext, view: SavedView): ViewStep {
         onScreen: school ? GUIDE.viewFallbackOnScreen : GUIDE.seedViews.top.onScreen,
         // The line names the whole screen, so no ring singles a part of it out.
         targets: [],
-        scroll: school ? "card" : "top",
+        // A view of the records to verify opens at their heading in the list, as its link does.
+        scroll: school ? "card" : state.view === "queue" ? "queue" : "top",
       };
     }
   }

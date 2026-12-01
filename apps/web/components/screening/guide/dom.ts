@@ -28,6 +28,12 @@ export function scrollPanelToTop(element: Element): void {
   if (box) box.scrollTop = 0;
 }
 
+/** Scrolls `element`'s panel so the element sits at the panel's top. Never animates. */
+export function scrollPanelTo(element: Element): void {
+  const box = scrollParent(element);
+  if (box) box.scrollTop += element.getBoundingClientRect().top - box.getBoundingClientRect().top;
+}
+
 /** Whether an element is laid out and not hidden. */
 export function shows(element: Element): boolean {
   const r = element.getBoundingClientRect();

@@ -72,6 +72,13 @@ export const FN_ARGS: Record<string, unknown[][]> = {
     [10, 'Équipe / mix (S0): "a" b'],
   ],
   "LAYOUT.groupMany": [[2], [5], [1]],
+  "LAYOUT.listCount": [
+    [30, 21],
+    [25, 25],
+    [3, 0],
+    [1, 1],
+    [2, 1],
+  ],
   "LAYOUT.addedBy": [["School need"], ["Air quality"]],
   "LAYOUT.tooltipMissing": [["classroom count blank, power source blank"]],
   "LAYOUT.tipNotComputed": [["Need first"]],

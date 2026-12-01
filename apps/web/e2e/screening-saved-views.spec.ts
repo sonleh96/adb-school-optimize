@@ -438,7 +438,9 @@ test("with the method details on, the tab shows each rule's formula and the file
 test("the note under the heading promises only what a link restores", async ({ page }) => {
   await startList(page);
   const note = section(page).locator("p").first();
-  await expect(note).toContainText("keeps the rule, the list and its tab, the selected school, the grouping");
+  await expect(note).toContainText(
+    "keeps the rule, the part of the list it opens at, the selected school, the grouping"
+  );
   await expect(note).toContainText("The map position is not kept.");
   await expect(note).not.toContainText("and the map position");
 });

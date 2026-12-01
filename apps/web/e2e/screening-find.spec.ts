@@ -8,7 +8,8 @@
  *  5. No school matches and the list is just empty, with no word and no way back         -> "when nothing matches..."
  *  6. The filter is lost on reload or from a copied link, or the screen does not say one is on
  *                                                                                       -> "a link that carries..."
- *  7. The records to verify ignore the filter                                           -> "the records to verify..."
+ *  7. The records to verify ignore the filter, or a name search misses one of them, or says to check the spelling
+ *     of a name it found among them                                                     -> "the records to verify..."
  *  8. Escape in the panel closes the school card instead of the panel, or drops the keyboard user
  *                                                                                       -> "Escape closes the panel..."
  *  9. A chosen province leaves its schools a small cluster on a map of the whole country, or Clear leaves the map
@@ -31,7 +32,16 @@
  */
 import type { Page } from "@playwright/test";
 
-import { MAIN_RULE, ORDERED, expect, markAt, openWorkspace, rowsOf, tab, test } from "./screening-helpers";
+import {
+  MAIN_RULE,
+  ORDERED,
+  expect,
+  markAt,
+  openWorkspace,
+  queueHead,
+  rowsOf,
+  test,
+} from "./screening-helpers";
 
 test.use({ viewport: { width: 1440, height: 900 } });
 test.describe.configure({ timeout: 60_000 });
@@ -169,11 +179,19 @@ test("the records to verify follow the same filter", async ({ page }) => {
     (r) => (r.school as unknown as { province: string }).province === "North Province"
   );
   await openWorkspace(page, "?prov=North+Province");
-  await tab(page, /Not in the list yet/).click();
-  await expect(page.locator("[data-region=queue-list] button[data-school-key]")).toHaveCount(north.length);
-  await expect(status(page)).toHaveText(
+  const queueRows = page.locator("[data-region=queue-list] button[data-school-key]");
+  await expect(queueRows).toHaveCount(north.length);
+  await expect(queueHead(page).locator("[data-region=queue-find]")).toHaveText(
     `${north.length} of the ${queued.length} schools not in the list yet are in North Province.`
   );
+
+  // A name search reaches them too: the one school it finds is under their heading, and no school in order shows.
+  await openWorkspace(page, "?q=school+21");
+  await expect(queueRows).toHaveCount(1);
+  await expect(queueRows).toContainText("Sample School 21");
+  await expect(shownRows(page)).toHaveCount(0);
+  // The spelling was right, so the list does not ask the reader to check it.
+  await expect(page.locator("#screening-list")).not.toContainText("Check the spelling");
 });
 
 test("Escape closes the panel and hands focus back to its button", async ({ page }) => {

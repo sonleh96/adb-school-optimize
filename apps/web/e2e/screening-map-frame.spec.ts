@@ -17,6 +17,7 @@
 import type { Page, Route } from "@playwright/test";
 
 import {
+  INCOMPLETE,
   ORDERED,
   expect,
   helpItem,
@@ -483,7 +484,12 @@ test.describe("a list of over 700 schools", () => {
     const single = original.filter((r) => r.cohort === "complete").length * COPIES;
     expect(original.length * COPIES).toBeGreaterThanOrEqual(700);
     await expect(page.locator(`${ORDERED} > li > button`)).toHaveCount(ordered);
-    await expect(page.getByRole("tab", { name: /The list/ })).toHaveText(`The list(${ordered})`);
+    // Every school is in the one list: the schools in order, then the records to verify.
+    const queued = original.filter((r) => r.cohort === "verification_queue").length * COPIES;
+    await expect(page.locator(`${INCOMPLETE} button`)).toHaveCount(queued);
+    await expect(page.locator("[data-region=list-count]")).toHaveText(
+      `${original.length * COPIES} schools: ${ordered} in order, then ${queued} to verify`
+    );
 
     // Bands from the data: 10, 20, then about a third and two thirds of the schools with one rank, then the last.
     await page.locator("[data-slot=legend]").getByRole("button", { name: "What the map shows" }).click();

@@ -5,8 +5,9 @@
  *  2. A printout ignores the filter on screen, or does not say one is on               -> "a printout holds only..."
  *  3. A printout does not say which method, which day or which data it shows, or drops the caveat
  *                                                                                    -> "a printout holds every school..."
- *  4. The controls, the tabs and the map print over the list                          -> "a printout holds every school..."
- *  5. Printing the records to verify prints the ordered list instead                  -> "on the records to verify..."
+ *  4. The controls, the list's heading and the map print over the list                -> "a printout holds every school..."
+ *  5. The printout leaves out the records to verify the list on screen holds below the schools in order, or prints
+ *     them as the ordered list                                                        -> "a printout holds the records..."
  *  6. The records' printout opens with the list's line, "Schools to look at first", as if they were an order of
  *     priority                                                       -> "on the records to verify...", "with a province..."
  *  7. With a province on, the paper's two groups follow the province's line, so their counts read as the province's
@@ -16,13 +17,15 @@ import { readFileSync } from "node:fs";
 
 import type { Page } from "@playwright/test";
 
-import { MAIN_RULE, ORDERED_COUNT, expect, openWorkspace, rowsOf, tab, test } from "./screening-helpers";
+import { MAIN_RULE, ORDERED_COUNT, expect, openWorkspace, rowsOf, test } from "./screening-helpers";
 
 test.use({ viewport: { width: 1280, height: 800 } });
 test.describe.configure({ timeout: 60_000 });
 
-const printout = (page: Page) => page.locator("[data-region=print]");
-const printed = (page: Page) => printout(page).locator("tbody tr");
+/** The printout's part for the schools in order (`list`), or for the records to verify after them (`queue`). */
+const printout = (page: Page, kind: "list" | "queue" = "list") =>
+  page.locator(`[data-region=print][data-kind=${kind}]`);
+const printed = (page: Page, kind: "list" | "queue" = "list") => printout(page, kind).locator("tbody tr");
 const today = () =>
   new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 const CAVEAT =
@@ -52,7 +55,7 @@ test("a printout holds every school in the list, says what it is, and leaves the
   ]);
   for (const hidden of [
     "[data-testid=screening-map]",
-    "[role=tablist]",
+    "[data-region=list-count]",
     "[data-region=find]",
     "[data-region=actions]",
   ])
@@ -96,14 +99,30 @@ const QUEUE_LEAD = `${queued.length} schools are not in the list yet because the
 const GROUPS = "2 have a detail missing. 1 needs checking for another reason, which its entry names.";
 const QUEUE_ORDER = "Listed by province, district and school name. This is not an order of priority.";
 
-test("on the records to verify, a printout holds the records to verify", async ({ page }) => {
+test("a printout holds the records to verify after the schools in order, from a new page", async ({
+  page,
+}) => {
   await openWorkspace(page);
-  await tab(page, /Not in the list yet/).click();
   await page.emulateMedia({ media: "print" });
-  await expect(printout(page).locator("h2")).toHaveText("RISE-PNG: Not in the list yet");
-  await expect(printout(page).locator("th")).toHaveText(["School", "Province", "District", "What to verify"]);
-  await expect(printed(page)).toHaveCount(queued.length);
-  await expect(printout(page).locator("p")).toHaveText([QUEUE_MADE, QUEUE_LEAD, GROUPS, QUEUE_ORDER, CAVEAT]);
+  await expect(page.locator("[data-region=print]")).toHaveCount(2);
+  await expect(page.locator("[data-region=print]").last()).toHaveAttribute("data-kind", "queue");
+  await expect(printed(page)).toHaveCount(ORDERED_COUNT);
+  await expect(printout(page, "queue").locator("h2")).toHaveText("RISE-PNG: Not in the list yet");
+  await expect(printout(page, "queue").locator("th")).toHaveText([
+    "School",
+    "Province",
+    "District",
+    "What to verify",
+  ]);
+  await expect(printed(page, "queue")).toHaveCount(queued.length);
+  await expect(printout(page, "queue").locator("p")).toHaveText([
+    QUEUE_MADE,
+    QUEUE_LEAD,
+    GROUPS,
+    QUEUE_ORDER,
+    CAVEAT,
+  ]);
+  expect(await printout(page, "queue").evaluate((e) => getComputedStyle(e).breakBefore)).toBe("page");
 });
 
 test("with a province on, the records' printout says what it is, and the groups keep to the count they are of", async ({
@@ -116,9 +135,9 @@ test("with a province on, the records' printout says what it is, and the groups 
   expect(north.length).toBeLessThan(queued.length);
   await openWorkspace(page, "?prov=North+Province&view=queue");
   await page.emulateMedia({ media: "print" });
-  await expect(printed(page)).toHaveCount(north.length);
+  await expect(printed(page, "queue")).toHaveCount(north.length);
   // What it is, then the province's share, then all of them and the paper's groups of all of them, together.
-  await expect(printout(page).locator("p")).toHaveText([
+  await expect(printout(page, "queue").locator("p")).toHaveText([
     QUEUE_MADE,
     `${north.length} of the ${queued.length} schools not in the list yet are in North Province.`,
     QUEUE_LEAD,

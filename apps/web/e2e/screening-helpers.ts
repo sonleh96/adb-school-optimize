@@ -162,7 +162,25 @@ export async function helpItem(page: Page, name: string | RegExp) {
   if ((await button.getAttribute("aria-expanded")) !== "true") await button.click();
   return page.locator("#screening-help-menu").getByRole("button", { name });
 }
-export const tab = (page: Page, name: RegExp) => page.getByRole("tab", { name });
+/** The heading over the one list: how many schools, and how many of them are in order. */
+export const listCount = (page: Page) => page.locator("[data-region=list-count]");
+/** The heading the records to verify start under, below the schools in order. */
+export const queueHead = (page: Page) => page.locator("[data-region=queue-head]");
+/**
+ * Whether the list's panel is scrolled to bring `selector` to its top: within a few pixels, or as far as the panel
+ * scrolls when too little follows it to reach the top (a fixture's three records to verify). A panel at its own top
+ * never counts.
+ */
+export async function atPanelTop(page: Page, selector: string): Promise<boolean> {
+  return page.evaluate((s) => {
+    const element = document.querySelector(s);
+    const panel = document.querySelector("#screening-list");
+    if (!element || !panel || panel.scrollTop === 0) return false;
+    const want = panel.scrollTop + element.getBoundingClientRect().top - panel.getBoundingClientRect().top;
+    const most = panel.scrollHeight - panel.clientHeight;
+    return Math.abs(Math.min(want, most) - panel.scrollTop) <= 4;
+  }, selector);
+}
 
 export const markAt = (page: Page, key: string) =>
   page.evaluate((k) => window.__screeningMapTest?.project(k as never) ?? null, key);
