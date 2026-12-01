@@ -102,9 +102,11 @@ test("a switch whose list arrives after its inputs keeps the list on screen and 
   await twoVersions(page, 1500);
   await page.goto("/screening?analyst=1");
   await waitForMap(page);
+  // Listen before the click: the other data's inputs can arrive before the click resolves.
+  const inputsIn = page.waitForResponse((r) => r.url().includes(`/inputs?input_version=${OTHER}`));
   await tile(page, OTHER).click();
   // The other data's inputs are in and its list is not: the previous list stays.
-  await page.waitForResponse((r) => r.url().includes(`/inputs?input_version=${OTHER}`));
+  await inputsIn;
   await expect(page.locator(`${ORDERED} button`)).toHaveCount(ORDERED_COUNT);
   await expect(versionLine(page)).toContainText(`Data version ${DEFAULT}`);
   await expect(versionLine(page)).toContainText(`Data version ${OTHER}`, { timeout: 10_000 });
