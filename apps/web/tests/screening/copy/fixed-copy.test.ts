@@ -157,7 +157,6 @@ describe("every fixed string follows the writing rules", () => {
     };
     const LAYOUT_SENTENCES = new Set([
       "workspaceHint",
-      "rowHintQueue",
       "fingerprints",
       "afterDownload",
       "emptyFiltered",

@@ -82,7 +82,6 @@ export const LAYOUT = Object.freeze({
   fullComparison: "See the full comparison",
   example: "Example",
   whyKey: "Why",
-  rowHintQueue: "Select a school to see what to verify.",
   why: "Why it sits here",
   whatMissing: "What to verify",
   recordSays: "What the record says",
