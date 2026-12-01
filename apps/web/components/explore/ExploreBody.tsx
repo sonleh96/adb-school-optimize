@@ -57,11 +57,14 @@ export function ExploreBody({
   results,
   inputs,
   failed,
+  dataLost = false,
 }: {
   rules: RulesResponse;
   results: ResultsResponse;
   inputs: InputsResponse;
   failed: string;
+  /** The address named a data version the API does not hold, so the page shows the default data instead. */
+  dataLost?: boolean;
 }) {
   const rule = results.run.rule_id;
   const version = rules.input_versions?.find((v) => v.input_version === results.run.input_version);
@@ -133,6 +136,11 @@ export function ExploreBody({
       <QuestionIndex />
       <div className={styles.controls}>
         <SchoolPicker groups={view.groups} value={school ? school.id : null} onChange={choose} />
+        {dataLost ? (
+          <p className={styles.note} role="status" data-region="link-lost">
+            {copy.LAYOUT.linkPartMissing(["data"])}
+          </p>
+        ) : null}
         {marked && !school ? (
           <p className={styles.note} role="status">
             {EXPLORE.pick.notInList}
