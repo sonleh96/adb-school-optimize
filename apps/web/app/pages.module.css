@@ -1,0 +1,282 @@
+/*
+ * The public pages beside the homepage: the method, about and privacy. They sit inside the homepage's `.page`, so
+ * they read its tokens (colours, corners, type) and keep its masthead and footer; this file sets only the reading
+ * column. It adds no colour: text is the homepage's inks on its paper, white and tint, whose contrast
+ * tests/screening/tokens.test.ts checks.
+ */
+.head {
+  padding-block: clamp(36px, 6vw, 72px) clamp(28px, 4vw, 44px);
+  background: var(--panel);
+  border-bottom: 1px solid var(--hair);
+}
+.title {
+  max-width: 18em;
+  font-size: clamp(34px, 4.6vw, 54px);
+  font-weight: 600;
+  line-height: 1.06;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.lead {
+  max-width: 38em;
+  margin-top: 18px;
+  font-size: clamp(18px, 1.5vw, 20px);
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+.note {
+  max-width: 38em;
+  margin-top: 20px;
+  padding: 14px 18px;
+  border-left: 3px solid var(--navy);
+  border-radius: 0 var(--r-control) var(--r-control) 0;
+  background: var(--navy-tint);
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+/* The contents beside the reading column on a wide screen, above it on a narrower one. */
+.layout {
+  display: grid;
+  gap: 8px;
+  padding-block: clamp(24px, 4vw, 48px) var(--band-y);
+}
+/* A page without contents keeps one reading column, as wide as the column beside the contents. */
+@media (min-width: 1024px) {
+  .layout[data-contents] {
+    grid-template-columns: 240px minmax(0, 46rem);
+    gap: 64px;
+    align-items: start;
+  }
+}
+.contents {
+  padding: 18px 20px;
+  border: 1px solid var(--edge);
+  border-radius: var(--r-card);
+  background: var(--panel);
+}
+@media (min-width: 1024px) {
+  .contents {
+    position: sticky;
+    top: 24px;
+    margin-top: 40px;
+  }
+}
+.contents ol {
+  display: grid;
+  gap: 2px;
+  margin-top: 10px;
+  list-style: none;
+}
+.contents a {
+  display: block;
+  padding-block: 5px;
+  font-size: 15.5px;
+  line-height: 1.4;
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--hair);
+  text-underline-offset: 4px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .contents a:hover {
+    color: var(--navy);
+    text-decoration-color: currentColor;
+  }
+}
+
+.article {
+  min-width: 0;
+  max-width: 46rem;
+}
+.section {
+  padding-top: 40px;
+  scroll-margin-top: 16px;
+}
+.section + .section {
+  margin-top: 40px;
+  border-top: 1px solid var(--hair);
+}
+.sectionTitle {
+  max-width: 20em;
+  font-size: clamp(26px, 2.6vw, 32px);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.statement {
+  max-width: 26em;
+  margin-top: 14px;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+.text {
+  max-width: 40em;
+  margin-top: 14px;
+  font-size: 17px;
+  line-height: 1.65;
+  color: var(--ink-2);
+}
+/* A heading inside a section, such as the district figures under the other inputs. */
+.subTitle {
+  margin-top: 28px;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.012em;
+}
+.text a,
+.people a {
+  color: var(--navy);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+
+/* Terms and their meanings, each under a hairline. */
+.definitions dl {
+  display: grid;
+  margin-top: 10px;
+}
+.definitions dl > div {
+  padding-block: 12px;
+  border-top: 1px solid var(--hair);
+}
+.definitions dt {
+  font-weight: 600;
+}
+.definitions dd {
+  margin-top: 4px;
+  color: var(--ink-2);
+}
+
+/* What the list does and does not do, on paper: two cards, a tick or a dash per line. */
+.columns {
+  display: grid;
+  gap: 16px;
+  margin-top: 24px;
+}
+@media (min-width: 720px) {
+  .columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.column {
+  padding: 20px;
+  border: 1px solid var(--edge);
+  border-radius: var(--r-card);
+  background: var(--panel);
+}
+.columnTitle {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.marks {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+  list-style: none;
+}
+.marks li {
+  position: relative;
+  padding-left: 30px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.marks li::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 0;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--navy-2);
+  border-radius: 50%;
+}
+.marks li::after {
+  content: "";
+  position: absolute;
+}
+.column[data-kind="does"] .marks li::after {
+  top: 8px;
+  left: 7px;
+  width: 6px;
+  height: 10px;
+  border: solid var(--navy);
+  border-width: 0 1.75px 1.75px 0;
+  transform: rotate(45deg);
+}
+.column[data-kind="not"] .marks li::after {
+  top: 12.5px;
+  left: 5px;
+  width: 10px;
+  height: 1.75px;
+  background: var(--navy);
+}
+
+/* The homepage's three numbered notes, one under another in the reading column. */
+.notes {
+  display: grid;
+  gap: 0;
+  margin-top: 8px;
+  list-style: none;
+}
+.notes li {
+  padding-block: 18px 6px;
+  border-top: 2px solid var(--navy);
+}
+.notes li + li {
+  margin-top: 10px;
+}
+.notes h3 {
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.notes p {
+  margin-top: 6px;
+  color: var(--ink-2);
+}
+
+.people {
+  display: grid;
+  gap: 4px;
+  margin-top: 12px;
+  font-size: 17px;
+  color: var(--ink-2);
+  list-style: none;
+}
+
+@media print {
+  .contents {
+    display: none;
+  }
+  .layout {
+    display: block;
+  }
+  .section,
+  .column {
+    break-inside: avoid;
+  }
+}
+
+/* Links to the other public pages, inside a section. */
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  margin-top: 14px;
+  list-style: none;
+}
+.links a {
+  display: inline-block;
+  padding-block: 4px;
+  font-weight: 600;
+  color: var(--navy);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
