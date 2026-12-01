@@ -190,12 +190,19 @@ export function useScreeningData(): ScreeningData {
   const pairCompare = pair ? (isMainPair ? mainCompare.data : otherCompare.data) : mainCompare.data;
   const ruleNames = state.analyst ? "lettered" : "plain";
   const others = [mainList.data, urgencyList.data, fromList.data];
-  const shown = useMemo((): ShownList | null => {
-    if (!data || !shownId || !inputs.data) return null;
-    // A list kept while another loads is the previous rule's: only lists of their own rule count.
+  // While other data loads, its list and its inputs arrive one after the other, and until both are in, each read
+  // still holds the previous data's: nothing is true of a list and inputs of two data versions.
+  const switching = !!data && !!inputs.data && data.run.input_version !== inputs.data.input_version;
+  const fresh = useMemo((): ShownList | null => {
+    if (!data || !shownId || !inputs.data || switching) return null;
+    const of = data.run.input_version;
+    // A list kept while another loads is the previous rule's or the previous data's: only lists of their own rule
+    // and of the shown data count.
     const lists = [
       data,
-      ...others.filter((l): l is ResultsResponse => !!l && l.run.rule_id !== data.run.rule_id),
+      ...others.filter(
+        (l): l is ResultsResponse => !!l && l.run.rule_id !== data.run.rule_id && l.run.input_version === of
+      ),
     ];
     const unique = lists.filter((l, i) => lists.findIndex((m) => m.run.rule_id === l.run.rule_id) === i);
     const version = rules.data?.input_versions?.find((v) => v.input_version === data.run.input_version);
@@ -205,7 +212,7 @@ export function useScreeningData(): ScreeningData {
       view: shownId,
       inputs: inputs.data,
       lists: unique,
-      compare: pairCompare,
+      compare: pairCompare?.input_version === of ? pairCompare : undefined,
       ruleNames,
       sources,
     });
@@ -222,6 +229,7 @@ export function useScreeningData(): ScreeningData {
     data,
     shownId,
     inputs.data,
+    switching,
     pairCompare,
     mainList.data,
     urgencyList.data,
@@ -230,13 +238,18 @@ export function useScreeningData(): ScreeningData {
     rules.data,
   ]);
 
+  // The list on screen stays, marked as out of date, until both halves of the other data are in.
+  const [kept, setKept] = useState<ShownList | null>(null);
+  if (fresh && fresh !== kept) setKept(fresh);
+  const shown = fresh ?? (switching ? kept : null);
+
   const idleCopy = useMemo(() => copyFor({ ruleNames }), [ruleNames]);
 
   const view = listView(
     { hasData: Boolean(rules.data), isPlaceholderData: false, error: rules.error },
     {
-      hasData: Boolean(data && inputs.data),
-      isPlaceholderData: results.isPlaceholderData,
+      hasData: Boolean(data && inputs.data && shown),
+      isPlaceholderData: results.isPlaceholderData || inputs.isPlaceholderData || switching,
       error: results.error ?? inputs.error,
     },
     // Until the rules name the default, a list asked for by default is a guess whose failure is not the page's.

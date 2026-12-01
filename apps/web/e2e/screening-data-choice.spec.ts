@@ -1,0 +1,169 @@
+/**
+ * The reader's choice of data in the method details, end to end. The fixture API holds one data version, so each test
+ * adds a second, synthetic one: the rules list it, and its reads are the fixture's reads renamed. Failure modes and
+ * the test for each:
+ *  1. The choice shows on the first screen, or choosing the other data leaves the address or the data version line
+ *     unchanged, or choosing the default again leaves `data` in the address        -> "the choice..."
+ *  2. The other data's inputs arrive before its list, and the page binds the previous list to the new inputs and
+ *     fails, or blanks the list while the switch loads                               -> "a switch whose list..."
+ *  3. Back after a switch keeps the new data                                         -> "Back..."
+ *  4. A link that names data the API does not hold fails the page, or keeps `data` in the address -> "a link to..."
+ *  5. Switching data closes the open school                                          -> "switching keeps..."
+ *  6. The way to the explore page, or back from it, loses the data                   -> "the explore page..."
+ *  7. The choice cannot be made from the keyboard                                    -> "the choice..."
+ */
+import type { Page } from "@playwright/test";
+
+import {
+  MAIN_RULE,
+  ORDERED,
+  ORDERED_COUNT,
+  expect,
+  keyOf,
+  openWorkspace,
+  orderedNames,
+  test,
+  waitForMap,
+} from "./screening-helpers";
+
+test.describe.configure({ timeout: 60_000 });
+test.use({ viewport: { width: 1440, height: 900 } });
+
+const DEFAULT = "synthetic-fixture-v1";
+const OTHER = "synthetic-paper-v1";
+const RELEASE = "PNG-0000.1";
+
+/**
+ * Serves a second data version beside the fixture's: the default becomes a Mosaic version of `RELEASE`, and `OTHER`
+ * a version of the study's files. A read of `OTHER` is the fixture's read under its name, its list `listDelay` ms late.
+ */
+async function twoVersions(page: Page, listDelay = 0) {
+  await page.route(/\/api\/v1\/screening\//, async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith("/rules")) {
+      const response = await route.fetch();
+      const body = await response.json();
+      const [version] = body.input_versions;
+      const file = { kind: "study_file", name: "invented records", release: null, fields: [] };
+      version.sources = [file, { kind: "mosaic_dataset", name: "school", release: RELEASE, fields: [] }];
+      body.input_versions.push({ ...version, input_version: OTHER, is_default: false, sources: [file] });
+      return route.fulfill({ response, json: body });
+    }
+    if (url.searchParams.get("input_version") !== OTHER) return route.fallback();
+    url.searchParams.delete("input_version");
+    const response = await route.fetch({ url: url.toString() });
+    const body = (await response.text()).replaceAll(DEFAULT, OTHER);
+    if (listDelay && url.pathname.endsWith("/results")) await new Promise((r) => setTimeout(r, listDelay));
+    return route.fulfill({ response, body });
+  });
+}
+
+const choice = (page: Page) => page.locator("[data-region=data-choice]");
+const tile = (page: Page, version: string) => choice(page).locator(`[data-version="${version}"]`);
+const versionLine = (page: Page) => page.locator("[data-region=data-version]:visible");
+const dataInAddress = (page: Page) => new URL(page.url()).searchParams.get("data");
+
+test("the choice sits in the method details, and names the chosen data in the address and on screen", async ({
+  page,
+}) => {
+  await twoVersions(page);
+  await openWorkspace(page);
+  await expect(choice(page)).toHaveCount(0);
+
+  await page.goto("/screening?analyst=1");
+  await waitForMap(page);
+  await expect(tile(page, DEFAULT)).toHaveText(`Mosaic data (default)Data version ${DEFAULT}`);
+  await expect(tile(page, OTHER)).toHaveText(`The paper's dataData version ${OTHER}`);
+  await expect(tile(page, DEFAULT)).toHaveAttribute("aria-pressed", "true");
+  await expect(choice(page)).toContainText(`Mosaic's release ${RELEASE}`);
+
+  await tile(page, OTHER).click();
+  await expect(versionLine(page)).toContainText(`Data version ${OTHER}`);
+  expect(dataInAddress(page)).toBe(OTHER);
+  await expect(tile(page, OTHER)).toHaveAttribute("aria-pressed", "true");
+
+  await tile(page, DEFAULT).click();
+  await expect(versionLine(page)).toContainText(`Data version ${DEFAULT}`);
+  expect(dataInAddress(page)).toBeNull();
+});
+
+test("a switch whose list arrives after its inputs keeps the list on screen and then shows the new one", async ({
+  page,
+}) => {
+  await twoVersions(page, 1500);
+  await page.goto("/screening?analyst=1");
+  await waitForMap(page);
+  await tile(page, OTHER).click();
+  // The other data's inputs are in and its list is not: the previous list stays.
+  await page.waitForResponse((r) => r.url().includes(`/inputs?input_version=${OTHER}`));
+  await expect(page.locator(`${ORDERED} button`)).toHaveCount(ORDERED_COUNT);
+  await expect(versionLine(page)).toContainText(`Data version ${DEFAULT}`);
+  await expect(versionLine(page)).toContainText(`Data version ${OTHER}`, { timeout: 10_000 });
+  await expect(page.locator(`${ORDERED} button`)).toHaveCount(ORDERED_COUNT);
+});
+
+test("Back after a switch returns to the data before", async ({ page }) => {
+  await twoVersions(page);
+  await page.goto("/screening?analyst=1");
+  await waitForMap(page);
+  await tile(page, OTHER).click();
+  await expect(versionLine(page)).toContainText(`Data version ${OTHER}`);
+  await page.goBack();
+  await expect(versionLine(page)).toContainText(`Data version ${DEFAULT}`);
+  expect(dataInAddress(page)).toBeNull();
+});
+
+test("a link to data the API does not hold opens the default list and says so", async ({ page }) => {
+  await twoVersions(page);
+  await page.goto("/screening?data=nowhere");
+  await waitForMap(page);
+  await expect(page.locator(`${ORDERED} button`)).toHaveCount(ORDERED_COUNT);
+  await expect(versionLine(page)).toContainText(`Data version ${DEFAULT}`);
+  expect(dataInAddress(page)).toBeNull();
+  await expect(page.locator("[data-region=link-lost]:visible")).toHaveText(
+    "Part of this link could not be opened: the data version is not in the data, so the screen shows the default data instead."
+  );
+});
+
+test("switching keeps the open school", async ({ page }) => {
+  await twoVersions(page);
+  const key = keyOf(MAIN_RULE, orderedNames(MAIN_RULE)[0]);
+  await page.goto(`/screening?analyst=1&school=${key}`);
+  await waitForMap(page);
+  await expect(page.locator("[data-region=inspector-place]")).toBeVisible();
+  await tile(page, OTHER).click();
+  await expect(versionLine(page)).toContainText(`Data version ${OTHER}`);
+  expect(new URL(page.url()).searchParams.get("school")).toBe(key);
+  await expect(page.locator("[data-region=inspector-place]")).toBeVisible();
+});
+
+test("the explore page reads the chosen data, and its way back keeps it", async ({ page }) => {
+  await twoVersions(page);
+  await page.goto("/screening?analyst=1");
+  await waitForMap(page);
+  await tile(page, OTHER).click();
+  await expect(versionLine(page)).toContainText(`Data version ${OTHER}`);
+  await page.locator("[data-region=method-explore-link]").click();
+  await page.waitForURL(/\/explore/);
+  expect(dataInAddress(page)).toBe(OTHER);
+  await expect(page.locator("[data-region=scope]")).toContainText(`Data version ${OTHER}`);
+  await page.locator("[data-region=screening-link]").click();
+  await page.waitForURL(/\/screening/);
+  await waitForMap(page);
+  await expect(versionLine(page)).toContainText(`Data version ${OTHER}`);
+});
+
+test("the choice can be made from the keyboard", async ({ page }) => {
+  await twoVersions(page);
+  await page.goto("/screening?analyst=1");
+  await waitForMap(page);
+  await tile(page, DEFAULT).focus();
+  await page.keyboard.press("Tab");
+  await expect(tile(page, OTHER)).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(tile(page, OTHER)).toHaveAttribute("aria-pressed", "true");
+  await expect(versionLine(page)).toContainText(`Data version ${OTHER}`);
+  await tile(page, DEFAULT).focus();
+  await page.keyboard.press("Enter");
+  await expect(tile(page, DEFAULT)).toHaveAttribute("aria-pressed", "true");
+});

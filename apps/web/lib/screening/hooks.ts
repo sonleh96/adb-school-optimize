@@ -141,5 +141,7 @@ export function useScreeningInputs(enabled: boolean, own?: Pin) {
     queryKey: screeningKeys.inputs(pin),
     queryFn: enabled ? ({ signal }) => fetchScreeningInputs(pin, signal) : skipToken,
     ...transient,
+    // Other data's inputs keep the previous ones on screen while they load, as a list does.
+    placeholderData: keepPreviousData,
   });
 }
