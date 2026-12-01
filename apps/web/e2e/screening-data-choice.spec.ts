@@ -13,6 +13,9 @@
  *  7. The choice cannot be made from the keyboard, or choosing loses focus because the screen redraws from its first
  *     load                                                                           -> "the choice can be made..."
  *  8. The research file is of the default data while the screen shows other data    -> "the research file..."
+ *  9. A starting saved view, which names no data, switches the screen to the default data -> "a starting view..."
+ * 10. With the guide rail open, a link to data the API does not hold asks the API for that data
+ *                                                                                    -> "with the rail open..."
  */
 import { readFileSync } from "node:fs";
 
@@ -39,14 +42,16 @@ const RELEASE = "PNG-0000.1";
 
 /**
  * Serves a second data version beside the fixture's: the default becomes a Mosaic version of `RELEASE`, and `OTHER`
- * a version of the study's files. A read of `OTHER` is the fixture's read under its name, its list `listDelay` ms late.
+ * a version of the study's files. A read of `OTHER` is the fixture's read under its name, its list `listDelay` ms late
+ * and the rules `rulesDelay` ms late.
  */
-async function twoVersions(page: Page, listDelay = 0) {
+async function twoVersions(page: Page, listDelay = 0, rulesDelay = 0) {
   await page.route(/\/api\/v1\/screening\//, async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname.endsWith("/rules")) {
       const response = await route.fetch();
       const body = await response.json();
+      if (rulesDelay) await new Promise((r) => setTimeout(r, rulesDelay));
       const [version] = body.input_versions;
       const file = { kind: "study_file", name: "invented records", release: null, fields: [] };
       version.sources = [file, { kind: "mosaic_dataset", name: "school", release: RELEASE, fields: [] }];
@@ -187,4 +192,34 @@ test("the research file is of the data on screen", async ({ page }) => {
   ]);
   const record = readFileSync((await file.path())!, "utf8");
   expect(/# input_version: ([^\s",]+)/.exec(record)?.[1]).toBe(OTHER);
+});
+
+test.describe("with the guide rail, as on a first visit", () => {
+  test.use({ firstVisit: true });
+
+  test("a starting view opens on the data on screen", async ({ page }) => {
+    await twoVersions(page);
+    await page.goto(`/screening?data=${OTHER}`);
+    await waitForMap(page);
+    await page.locator("[data-region=saved-views] button[data-view]").first().click();
+    await expect(page).toHaveURL(/gview=/);
+    await expect(versionLine(page)).toContainText(`Data version ${OTHER}`);
+    expect(dataInAddress(page)).toBe(OTHER);
+  });
+
+  test("with the rail open, a link to data the API does not hold asks for nothing of it", async ({
+    page,
+  }) => {
+    // The rules arrive late, so the rail and its saved views are on screen before the data can be checked.
+    await twoVersions(page, 0, 2000);
+    const asked: string[] = [];
+    page.on("request", (request) => {
+      if (request.url().includes("input_version=nowhere")) asked.push(request.url());
+    });
+    await page.goto("/screening?data=nowhere");
+    await waitForMap(page);
+    await expect(page.locator("[data-region=saved-views]")).toBeVisible();
+    await expect(versionLine(page)).toContainText(`Data version ${DEFAULT}`);
+    expect(asked).toEqual([]);
+  });
 });

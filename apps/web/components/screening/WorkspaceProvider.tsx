@@ -10,7 +10,7 @@ import {
   useSyncExternalStore,
 } from "react";
 
-import { ScreeningPin } from "@/lib/screening/hooks";
+import { ScreeningPin, useScreeningRules } from "@/lib/screening/hooks";
 import { PRIMARY_RULE } from "@/lib/screening/rule-pair";
 import { RuleId } from "@/lib/screening/types";
 import { DEFAULT_STATE, type WorkspaceState } from "@/lib/screening/workspace/state";
@@ -70,10 +70,19 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** Every read under the workspace reads the data the state names. */
+/**
+ * Every read under the workspace reads the data the state names, once the rules say the API holds it: a link to data
+ * it does not hold asks for nothing, and falls back to the default when the rules arrive.
+ */
 function PinnedToData({ children }: { children: ReactNode }) {
   const data = useWorkspaceData();
-  return <ScreeningPin inputVersion={data}>{children}</ScreeningPin>;
+  const versions = useScreeningRules().data?.input_versions;
+  const waiting = data !== null && !versions?.some((v) => v.input_version === data);
+  return (
+    <ScreeningPin inputVersion={data} waiting={waiting}>
+      {children}
+    </ScreeningPin>
+  );
 }
 
 function useContextValue(): Context {

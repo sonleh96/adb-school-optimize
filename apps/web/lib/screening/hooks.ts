@@ -53,19 +53,29 @@ const PinContext = createContext<Pin>(NO_PIN);
  */
 export function ScreeningPin({
   inputVersion,
+  waiting = false,
   children,
 }: {
   inputVersion: string | null;
+  /** The data is not yet known to be one the API holds: no read below asks for anything until it is. */
+  waiting?: boolean;
   children: ReactNode;
 }) {
-  const pin = useMemo(() => (inputVersion ? { inputVersion } : NO_PIN), [inputVersion]);
+  const pin = useMemo(
+    () => (waiting ? WAITING : inputVersion ? { inputVersion } : NO_PIN),
+    [inputVersion, waiting]
+  );
   return createElement(PinContext.Provider, { value: pin }, children);
 }
+
+/** The pin while the chosen data is checked, told apart by identity: every read below holds off. */
+const WAITING: Pin = Object.freeze({});
+const isWaiting = (pin: Pin) => pin === WAITING;
 
 /** The pin of the nearest `ScreeningPin`, under any the caller names. */
 const usePin = (own?: Pin): Pin => {
   const pin = useContext(PinContext);
-  return own ? { ...pin, ...own } : pin;
+  return own && !isWaiting(pin) ? { ...pin, ...own } : pin;
 };
 
 /**
@@ -103,7 +113,7 @@ export function useScreeningRules() {
  */
 export function useScreeningResults(asked: ResultsQuery | null) {
   const pin = usePin();
-  const query = asked && { ...pin, ...asked };
+  const query = asked && !isWaiting(pin) ? { ...pin, ...asked } : null;
   return useQuery({
     queryKey: screeningKeys.results(query),
     queryFn: query ? ({ signal }) => fetchScreeningResults(query, signal) : skipToken,
@@ -120,7 +130,7 @@ export function useScreeningSchool(key: SchoolKey | null, own?: Pin) {
   const pin = usePin(own);
   return useQuery({
     queryKey: screeningKeys.school(key, pin),
-    queryFn: key ? () => fetchScreeningSchool(key, pin) : skipToken,
+    queryFn: key && !isWaiting(pin) ? () => fetchScreeningSchool(key, pin) : skipToken,
     ...transient,
   });
 }
@@ -129,7 +139,10 @@ export function useScreeningCompare(pair: RulePair | null, own?: Pin) {
   const pin = usePin(own);
   return useQuery({
     queryKey: screeningKeys.compare(pair, pin),
-    queryFn: pair ? ({ signal }) => fetchScreeningCompare(pair.a, pair.b, pin, signal) : skipToken,
+    queryFn:
+      pair && !isWaiting(pin)
+        ? ({ signal }) => fetchScreeningCompare(pair.a, pair.b, pin, signal)
+        : skipToken,
     ...transient,
     // Other data's comparison of the same two rules keeps the previous one while it loads, as a list does, so the
     // screen does not go back to its first load. Another pair never borrows one.
@@ -145,7 +158,7 @@ export function useScreeningInputs(enabled: boolean, own?: Pin) {
   const pin = usePin(own);
   return useQuery({
     queryKey: screeningKeys.inputs(pin),
-    queryFn: enabled ? ({ signal }) => fetchScreeningInputs(pin, signal) : skipToken,
+    queryFn: enabled && !isWaiting(pin) ? ({ signal }) => fetchScreeningInputs(pin, signal) : skipToken,
     ...transient,
     // Other data's inputs keep the previous ones on screen while they load, as a list does.
     placeholderData: keepPreviousData,
