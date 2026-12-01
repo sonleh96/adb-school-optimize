@@ -1,15 +1,16 @@
 "use client";
 
 import { SlidersHorizontal, X } from "lucide-react";
-import { type KeyboardEvent, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 
 import type { BoundCopy, CopyRuleId, ListedSchool } from "@/lib/screening/copy";
 import type { Method } from "@/lib/screening/copy/method";
 import { type Filters, nameQuery } from "@/lib/screening/filters";
-import { type OrderedRow, neighbour } from "@/lib/screening/list";
+import type { OrderedRow } from "@/lib/screening/list";
 import type { SchoolKey } from "@/lib/screening/types";
 
 import { PlaceText } from "../PlaceText";
+import { arrowKeyHandler } from "../SchoolList";
 import base from "../screening.module.css";
 import styles from "./method.module.css";
 
@@ -94,18 +95,8 @@ export function MethodList({
       ?.scrollIntoView({ block: "nearest" });
   }, [selected]);
 
-  const onKeyDown = (event: KeyboardEvent<HTMLOListElement>) => {
-    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-    const focused = (event.target as HTMLElement).closest<HTMLElement>("[data-school-key]")?.dataset
-      .schoolKey;
-    const next = neighbour(rows, focused ?? selected, event.key === "ArrowDown" ? 1 : -1);
-    if (next === null) return;
-    event.preventDefault();
-    onSelect(next);
-    event.currentTarget
-      .querySelector<HTMLElement>(`[data-school-key="${CSS.escape(next)}"]`)
-      ?.focus({ preventScroll: true });
-  };
+  // At its last row the key goes on to the column, which takes it to the records to verify below.
+  const onKeyDown = arrowKeyHandler(rows, selected, onSelect);
 
   return (
     <>

@@ -27,7 +27,7 @@ import {
   URGENCY_RULE,
   mainRule,
   openRules,
-  tab,
+  listCount,
   expect,
   keyOf,
   listNames,
@@ -115,11 +115,12 @@ test("a slow first load shows that it is loading, with no counts, then the count
     await route.continue();
   });
   await page.goto("/screening");
-  // One loading line and nothing else, so nothing moves when the rule area, the tabs and the rows arrive together.
+  // One loading line and nothing else, so nothing moves when the rule area, the list's heading and the rows arrive
+  // together.
   await expect(page.getByRole("status").filter({ hasText: LAYOUT.loading })).toBeVisible();
-  await expect(page.getByRole("tab")).toHaveCount(0);
+  await expect(listCount(page)).toHaveCount(0);
   await expect(page.locator(`${ORDERED} button`)).toHaveCount(ORDERED_COUNT);
-  await expect(tab(page, /The list/)).toHaveText(`The list(${ORDERED_COUNT})`);
+  await expect(listCount(page)).toHaveText(`25 schools: ${ORDERED_COUNT} in order, then 3 to verify`);
   await waitForMap(page);
 });
 
@@ -223,7 +224,7 @@ test.describe("tells a session that ended, a missing list, a failing service and
         await expect(alert.getByRole("button", { name: "Retry" })).toBeVisible();
       }
       // No counts and no stale list beside a failure.
-      await expect(tab(page, /The list/)).toHaveText("The list");
+      await expect(listCount(page)).toBeHidden();
       await expect(page.locator(ORDERED)).toHaveCount(0);
       expect(problems.some((p) => p.startsWith(`${status}:`))).toBe(true);
       problems.length = 0;

@@ -316,14 +316,14 @@ export function buildTerms(
       label: `Can be put in order${countSuffix(c, "ranked")}`,
       line: groupsSentence(c, reads),
       help: `${GROUPS_MEANING} Schools that show a range have possible ranks among ${orderedPhrase(c)} instead of a single rank.`,
-      where: "Ranked tab count, range sentences, export scope",
+      where: "List heading count, range sentences, export scope",
     },
     queue: {
       technical: `Verification queue${schoolsSuffix(c, "queue")}`,
       label: `Not in the list yet${countSuffix(c, "queue")}`,
       line: "Schools whose records need verifying before they can be put in order: a detail school need uses is missing, or a recorded value needs checking.",
       help: "Each one shows what to verify, and whether a detail is blank or recorded as a value the calculation cannot use, such as 0 classrooms. A recorded 0 is not treated as a mistake or as blank; it needs checking. Not being in the list yet does not mean a school's need is low. They are listed by province, district and school name. This is not an order of priority.",
-      where: "Queue tab, queue map marks, school panel for these schools",
+      where: "Queue part of the list, queue map marks, school panel for these schools",
     },
     not_placed: {
       technical: "Queue status",
@@ -427,7 +427,7 @@ export function buildTerms(
       technical: "Briefing stops",
       label: "Saved views for meetings",
       line: "Views you save to walk a meeting through, one at a time.",
-      help: "A saved view keeps the rule, the list and its tab, the selected school, the grouping, the method details and the comparison, and opens as a link. The map position is not kept.",
+      help: "A saved view keeps the rule, the part of the list it opens at, the selected school, the grouping, the method details and the comparison, and opens as a link. The map position is not kept.",
       where: "Map bar, saved views for meetings",
     },
     compare: {

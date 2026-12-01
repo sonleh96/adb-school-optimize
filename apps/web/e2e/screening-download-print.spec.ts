@@ -8,12 +8,12 @@
  *                                                                        -> "on a phone, the head of the list..."
  *  4. Closing the sheet opened from the head of the list leaves focus somewhere else
  *                                                                        -> "on a phone, the head of the list..."
- *  5. Opened over the records not in the list yet, the sheet prints those records while it shows and downloads the
- *     list, or says the list's schools are on screen                     -> "opened over the records..."
+ *  5. Opened at the records not in the list yet, the sheet prints those records while it shows and downloads the
+ *     list, or says the list's schools are on screen                     -> "opened at the records..."
  */
 import type { Page } from "@playwright/test";
 
-import { ORDERED, ORDERED_COUNT, expect, openWorkspace, tab, test } from "./screening-helpers";
+import { ORDERED, ORDERED_COUNT, expect, openWorkspace, test } from "./screening-helpers";
 
 const ACTION = "Download or print the list";
 const sheet = (page: Page) => page.getByRole("dialog");
@@ -36,16 +36,17 @@ test.describe("at 1440 by 900", () => {
     await expect(print.locator("xpath=following-sibling::button[1]")).toHaveText("Download the list");
   });
 
-  test("opened over the records not in the list yet, the sheet prints the list it shows, and does not say it is on screen", async ({
+  test("opened at the records not in the list yet, the sheet prints the list it shows, and does not say it is on screen", async ({
     page,
   }) => {
-    await openWorkspace(page);
-    await tab(page, /Not in the list yet/).click();
+    await openWorkspace(page, "?view=queue");
     await page.getByRole("button", { name: ACTION }).click();
     await expect(sheet(page).locator("#screening-export-lede")).toHaveText(
       `A spreadsheet or a printout of the ${ORDERED_COUNT} schools in the list, in order, with the main reason for each. Its first line names the method, the date and the data version.`
     );
     await page.emulateMedia({ media: "print" });
+    // The sheet's Print the list prints the schools in order alone, as its line says.
+    await expect(printout(page)).toHaveCount(1);
     await expect(printout(page).locator("h2")).toHaveText(
       "RISE-PNG: Which secondary schools to look at first"
     );
