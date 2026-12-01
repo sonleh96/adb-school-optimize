@@ -16,6 +16,10 @@
  *  9. A starting saved view, which names no data, switches the screen to the default data -> "a starting view..."
  * 10. With the guide rail open, a link to data the API does not hold asks the API for that data
  *                                                                                    -> "with the rail open..."
+ * 11. The saved views file records a view's rule from the default data though the view shows other data
+ *                                                                                    -> "the saved views file..."
+ * 12. The explore page drops a link's unknown data without saying so, or says so for a spelled-out default
+ *                                                                                    -> "the explore page says..."
  */
 import { readFileSync } from "node:fs";
 
@@ -224,4 +228,45 @@ test.describe("with the guide rail, as on a first visit", () => {
     await expect(versionLine(page)).toContainText(`Data version ${DEFAULT}`);
     expect(asked).toEqual([]);
   });
+});
+
+test("the saved views file records a view's rule on the data the view shows", async ({ page, context }) => {
+  await twoVersions(page);
+  // The starting views, which show the default data, and one view saved on the other data.
+  const views = [
+    ...["top", "urgency", "range", "queue"].map((seed) => ({ seed })),
+    { name: "On the other data", q: `data=${OTHER}&rule=additive_no_u` },
+  ];
+  await context.addInitScript(
+    (text) => window.localStorage.setItem("rise-screening-saved-views-v1", text),
+    JSON.stringify({ v: 1, views })
+  );
+  await page.goto("/screening?analyst=1&panel=export&pack=1");
+  await waitForMap(page);
+  const [file] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Download the saved views" }).click(),
+  ]);
+  const pack = JSON.parse(readFileSync((await file.path())!, "utf8"));
+  // The starting views show the default data, under the rule's own key as before; the saved one its own data.
+  expect(pack.method_record.additive_no_u).toContain(`input_version: ${DEFAULT}`);
+  expect(pack.method_record[`additive_no_u (${OTHER})`]).toContain(`input_version: ${OTHER}`);
+});
+
+test("the explore page says when a link's data is not held, and not for the default spelled out", async ({
+  page,
+}) => {
+  await twoVersions(page);
+  const note = page.locator("[data-region=link-lost]");
+  await page.goto("/explore?data=nowhere");
+  await expect(page.locator("[data-region=scope]")).toContainText(`Data version ${DEFAULT}`);
+  await expect(note).toHaveText(
+    "Part of this link could not be opened: the data version is not in the data, so the screen shows the default data instead."
+  );
+  expect(dataInAddress(page)).toBeNull();
+
+  await page.goto(`/explore?data=${DEFAULT}`);
+  await expect(page.locator("[data-region=scope]")).toContainText(`Data version ${DEFAULT}`);
+  await expect(note).toHaveCount(0);
+  expect(dataInAddress(page)).toBeNull();
 });
