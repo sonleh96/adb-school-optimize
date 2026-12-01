@@ -17,6 +17,10 @@
  *  - saved views and guide progress stay in the browser: lib/screening/views/store.ts, lib/screening/guide/machine.ts;
  *  - `rise-sign-in` only when sign-in is off: proxy.ts, lib/signInOff.ts;
  *  - no analytics, and the map's background from CARTO: package.json, next.config.mjs's content policy;
+ *  - asking for a code sets Supabase's PKCE code-verifier cookie with the same defaults: @supabase/ssr forces
+ *    `flowType: "pkce"`, and auth-js writes `<storageKey>-...-code-verifier`;
+ *  - codes go out through a custom SMTP sender: docs/authentication.md, "Custom SMTP is required";
+ *  - Vercel serves the pages and Cloud Run the API: docs/release-runbook.md;
  *  - the API logs the path, status and timing of a request, not who sent it: services/api/app/main.py.
  */
 // Relative imports, as the homepage's copy uses, so the browser tests can read the same words.
@@ -188,17 +192,18 @@ export const PRIVACY = Object.freeze({
       id: "sign-in",
       title: "When you sign in",
       paragraphs: [
-        "To see the list, you sign in with your work email address. The site sends that address to Supabase, the sign-in service it uses, and Supabase emails you a code.",
-        "The first time you sign in, Supabase creates an account that holds your email address, so that you can sign in again later.",
+        "To see the list, you sign in with your work email address. The site sends that address to Supabase, the sign-in service it uses. Supabase emails you a code through an email sending service, which also handles your address.",
+        "The first time you sign in, Supabase creates an account that holds your email address, so that you can sign in again later. Supabase also records when you sign in.",
         `Between asking for the code and typing it in, the site keeps your address in a cookie for up to ${CODE_STEP_MINUTES} minutes. Only the sign-in page reads it.`,
-        `Once you are signed in, Supabase keeps your session in cookies in your browser. They can stay for up to ${SESSION_DAYS} days. Sign out ends the session and removes them.`,
+        `Asking for a code also sets a cookie with a random value that Supabase uses to check the sign-in. It holds nothing about you, and it can stay for up to ${SESSION_DAYS} days.`,
+        `Once you are signed in, Supabase keeps your session in cookies in your browser. They can stay for up to ${SESSION_DAYS} days. Sign out ends the session and removes these cookies. If your session has already ended, clearing this site's cookies in your browser removes them.`,
       ],
     },
     {
       id: "access",
       title: "Who can see the school data",
       paragraphs: [
-        "Only people who sign in with an allowed email address can see the list, the charts of every school or the data behind them. Today that means addresses that end in adb.org.",
+        "Only people who sign in with an allowed email address can see the list, the charts of every school or the data behind them. Today that means addresses at adb.org.",
         "The site checks the address before it sends a code, and again each time the tool reads school data.",
         "The homepage, the method, About RISE-PNG and this page are open to anyone, and hold no school's data.",
       ],
@@ -218,7 +223,8 @@ export const PRIVACY = Object.freeze({
       paragraphs: [
         "The site has no advertising and no analytics or tracking scripts.",
         "The map in the tool loads its background map from CARTO, at basemaps.cartocdn.com. As with any website, CARTO's servers see your browser's IP address when they send it.",
-        "The school data service writes a log line for each request, saying which data was read, whether the read worked and how long it took. It does not record your email address.",
+        "The services that run the site keep their own records of each request, as web hosts do: Vercel for the pages, Google Cloud Run for the school data service, and Supabase for sign-in. These records can include your browser's IP address and which page or data each request named.",
+        "The school data service's own log line for each request says which data was read, whether the read worked and how long it took. It does not record your email address.",
       ],
     },
   ] satisfies readonly PageSection[],
