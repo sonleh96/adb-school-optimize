@@ -183,6 +183,20 @@ def display_name(source_school_name: str) -> str:
     return "'" + source_school_name if looks_like_formula(source_school_name) else source_school_name
 
 
+def _mosaic_lines(version: store.InputVersion) -> list[tuple[str, str]]:
+    """The Mosaic release a version took its inputs from, as its manifest records it; none for the study's files.
+
+    Neither key ends in ``_sha256``: a client counts those lines as the list's source files.
+    """
+    entry = next((e for e in version.source_manifest if e.get("root") == "mosaic" and e.get("release")), None)
+    if entry is None:
+        return []
+    return [
+        ("mosaic_release", entry["release"]),
+        ("mosaic_dataset_version", entry.get("dataset_version", "")),
+    ]
+
+
 def method_record(
     *,
     export: str,
@@ -210,6 +224,7 @@ def method_record(
         ("weights", "; ".join(_format_weight(w) for w in manifest.weights)),
         ("uses_urgency", "yes" if manifest.uses_urgency else "no"),
         ("input_version", version.input_version),
+        *_mosaic_lines(version),
         ("input_sha256", run.input_sha256),
         ("anchors_sha256", run.anchors_sha256),
         ("normalization_anchors", " | ".join(_format_anchor(a) for a in manifest.anchors)),
