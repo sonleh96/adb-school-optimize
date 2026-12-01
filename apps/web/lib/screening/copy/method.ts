@@ -52,7 +52,8 @@ function sourcesLine(sources: DataSources | null | undefined): string | null {
   });
   if (!sources.release || sourced.length === 0)
     return files ? `Data version ${sources.version} comes from the study's files: ${files}.` : null;
-  const lead = `Data version ${sources.version} takes ${joinList(sourced)}, all through Mosaic release ${sources.release}.`;
+  // Each input's sources already join with "and", so the inputs are set apart with semicolons.
+  const lead = `Data version ${sources.version} comes through Mosaic release ${sources.release}: ${sourced.join("; ")}.`;
   return files ? `${lead} Everything else comes from the study's files: ${files}.` : lead;
 }
 

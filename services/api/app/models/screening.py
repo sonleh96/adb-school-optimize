@@ -154,7 +154,7 @@ class PersistenceOut(Out):
 # here is printed as its ID, so a new release never borrows another release's source version.
 MOSAIC_SOURCE_NAMES: dict[tuple[str, str], str] = {
     ("PNG-2025.2", "population.PNG"): "WorldPop R2025A",
-    ("PNG-2025.2", "roads.PNG"): "OpenStreetMap roads from Geofabrik",
+    ("PNG-2025.2", "roads.PNG"): "OpenStreetMap roads",
     ("PNG-2025.2", "air_quality.PNG"): "CAMS forecasts",
     ("PNG-2025.2", "emissions.PNG"): "Climate TRACE v5.10.0",
     ("PNG-2025.2", "land_cover_dynamic_world.PNG"): "Dynamic World 2025",
