@@ -145,6 +145,64 @@ class PersistenceOut(Out):
     limitation: str
 
 
+# ---------------------------------------------------------------------------------------------
+# Where an input version's values came from.
+# ---------------------------------------------------------------------------------------------
+
+# What a reader calls each source a Mosaic release names, by release and source ID. Mosaic's ``list_sources`` gives
+# the full title; these are the short names the help text and method details print. A source ID of a release missing
+# here is printed as its ID, so a new release never borrows another release's source version.
+MOSAIC_SOURCE_NAMES: dict[tuple[str, str], str] = {
+    ("PNG-2025.2", "population.PNG"): "WorldPop R2025A",
+    ("PNG-2025.2", "roads.PNG"): "OpenStreetMap roads",
+    ("PNG-2025.2", "air_quality.PNG"): "CAMS forecasts",
+    ("PNG-2025.2", "emissions.PNG"): "Climate TRACE v5.10.0",
+    ("PNG-2025.2", "land_cover_dynamic_world.PNG"): "Dynamic World 2025",
+    ("PNG-2025.2", "night_lights_monthly.PNG"): "VIIRS monthly night lights",
+    ("PNG-2025.2", "conflict.PNG"): "UCDP GED 26.1",
+}
+# Sources that only place the school, the app's own crosswalk and the school's mapped point, which a column names
+# beside the source of its value. Readers are told where the value comes from, so these are left out of its names.
+MOSAIC_PLACING_SOURCES = frozenset({"school_app_crosswalk.PNG", "entities_osm.PNG"})
+
+
+class SourceKind(str, Enum):
+    STUDY_FILE = "study_file"
+    MOSAIC_DATASET = "mosaic_dataset"
+
+
+class MosaicFieldOut(Out):
+    """One input Mosaic supplied to a version: the sources its column names, and how Mosaic rated its values."""
+
+    field: str
+    source_ids: list[str] = Field(description="Mosaic's source IDs for the column, the crosswalk's included.")
+    source_names: list[str] = Field(
+        description="Short names of the sources the value comes from, in Mosaic's order, without the sources "
+        "that only place the school."
+    )
+    statuses: dict[str, int] = Field(description="How many schools have each Mosaic status for this input.")
+    confidence_levels: dict[str, int] = Field(
+        description="How many measured values have each Mosaic confidence level. Other statuses carry no value "
+        "to rate."
+    )
+
+
+class InputSourceOut(Out):
+    """One entry of the version's manifest: a study file, or the Mosaic dataset body the version was built from."""
+
+    kind: SourceKind
+    name: str
+    path: str | None = Field(description="A study file's path under its root. Null for a Mosaic dataset.")
+    release: str | None = Field(
+        description="The exact Mosaic release, such as PNG-2025.2. Null for a study file."
+    )
+    dataset_version: str | None
+    sha256: str
+    fields: list[MosaicFieldOut] = Field(
+        description="The inputs a Mosaic dataset supplied, in the engine's field order. Empty for a study file."
+    )
+
+
 class InputVersionOut(Out):
     input_version: str
     description: str | None
@@ -156,6 +214,10 @@ class InputVersionOut(Out):
     persistence: list[PersistenceOut] = Field(
         description="Provenance of the persistent-candidate flag of each rule that has one on this version, "
         "ordered by rule id. Empty when this version has none."
+    )
+    sources: list[InputSourceOut] = Field(
+        description="What the version was built from, in manifest order: the study's files, and for a Mosaic "
+        "version the dataset with its release."
     )
 
 
@@ -442,10 +504,25 @@ class SchoolRuleResultWithPersistenceOut(SchoolRuleResultOut, PersistenceFlagsOu
     else, so it cannot be read as another rule's."""
 
 
+class ValueProvenanceOut(Out):
+    """What Mosaic said about one of the school's inputs. A ``none_found`` value is a looked-for absence, such as no
+    emission source within 10 km; ``not_recorded``, ``not_applicable``, ``missing`` and ``failed`` are why an input
+    is null."""
+
+    field: str
+    status: str
+    confidence_level: str
+    reason_code: str
+
+
 class SchoolDetailOut(Out):
     school: SchoolIdentityOut
     inputs: dict[str, float | str | None]
     rules: list[SchoolRuleResultWithPersistenceOut | SchoolRuleResultOut]
+    provenance: list[ValueProvenanceOut] = Field(
+        description="Each Mosaic-supplied input's status and confidence, in the engine's field order. Empty for a "
+        "version built only from the study's files."
+    )
 
 
 class SchoolDetailResponse(SchoolDetailOut):

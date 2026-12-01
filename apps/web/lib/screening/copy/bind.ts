@@ -23,6 +23,7 @@ import {
   testFromResults,
 } from "./adapter";
 import { type BoundCopy, copyFor } from "./bound";
+import type { DataSources } from "./sources";
 import type { CopyRuleId, CopySchool } from "./model";
 import { type RuleNames, isCopyRuleId } from "./rules";
 
@@ -41,6 +42,8 @@ export interface CopyResponses {
   readonly compare?: CompareResponse;
   /** How the sentences name a rule: with its letter (the default) or in plain words. See `CopyData`. */
   readonly ruleNames?: RuleNames;
+  /** Where the lists' data version came from, from the rules' list of versions (`dataSources`). */
+  readonly sources?: DataSources | null;
 }
 
 export interface BoundRecords {
@@ -50,7 +53,7 @@ export interface BoundRecords {
 }
 
 export function bindCopy(responses: CopyResponses): BoundRecords {
-  const { view, inputs, lists, compare, ruleNames } = responses;
+  const { view, inputs, lists, compare, ruleNames, sources } = responses;
   const shown = lists.find((l) => l.run.rule_id === view);
   if (!shown) throw new ParseError(`lists: there is no list for ${view}`);
   for (const l of lists)
@@ -87,6 +90,7 @@ export function bindCopy(responses: CopyResponses): BoundRecords {
       margins,
       tests,
       ruleNames,
+      sources,
       ...(compare ? pairwiseFromCompare(compare) : {}),
     }),
   };

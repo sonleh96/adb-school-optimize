@@ -61,6 +61,7 @@ import type {
 import { countsFrom } from "./counts";
 import { OTHER_GATES } from "./gates";
 import { isCopyRuleId, rule } from "./rules";
+import { INPUT_OF_FIELD } from "./sources";
 
 type Cohort = ListedRow["cohort"];
 const COHORT: Record<Cohort, CopyCohort> = {
@@ -394,7 +395,7 @@ export function schoolFromDetail(detail: SchoolDetailResponse, view: CopyRuleId)
     const id: string = entry.rule.rule_id;
     if (isPersistenceRule(id) && "persistent_candidate" in entry) flags[id] = entry;
   }
-  return buildSchool(
+  const school = buildSchool(
     detail.school,
     detail.inputs,
     view,
@@ -402,6 +403,13 @@ export function schoolFromDetail(detail: SchoolDetailResponse, view: CopyRuleId)
     flags,
     `rules: the school has no result under ${view}`
   );
+  // What Mosaic said about each input it supplied; a version of the study's files says nothing.
+  const statuses = Object.fromEntries(
+    (detail.provenance ?? []).flatMap((p) =>
+      INPUT_OF_FIELD[p.field] ? [[INPUT_OF_FIELD[p.field], p.status]] : []
+    )
+  );
+  return Object.keys(statuses).length ? { ...school, statuses } : school;
 }
 
 /* ------------------------------------------------------------------- the lists */

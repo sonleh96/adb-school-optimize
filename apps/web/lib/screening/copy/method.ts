@@ -14,6 +14,7 @@ import type { CopyRuleId, CountBag, PersistenceRule, PersistenceTest } from "./m
 import { sharedSize } from "./rank";
 import { RULE_IDS, urgencyNote } from "./rules";
 import { type Segments, nameSegment, seg, textOf } from "./segments";
+import type { DataSources, SourcedInput } from "./sources";
 import { STRINGS } from "./strings";
 import { TERMS } from "./terms";
 
@@ -24,6 +25,36 @@ export interface MethodContext {
   readonly reads?: Reads;
   /** How each persistence test was drawn, by rule, from the data. Without it the words state no draws or settings. */
   readonly tests?: Partial<Record<PersistenceRule, PersistenceTest>>;
+  /** Where the data version's values came from. Without it the method details name no sources. */
+  readonly sources?: DataSources | null;
+}
+
+// Each input Mosaic can supply, as the sources line names it, in the order the list reads them.
+const SOURCED: readonly (readonly [SourcedInput, string])[] = [
+  ["reach", "walking reach"],
+  ["air", "air quality"],
+  ["emissions", "nearby emissions"],
+  ["land", "land cover"],
+  ["activity", "night-time light"],
+  ["conflict", "conflict exposure"],
+];
+
+/**
+ * The method details' line on where the data version's values came from: for the study's files, the files; for a
+ * Mosaic version, each input's sources and the release, then the files it still reads. Null without sources.
+ */
+function sourcesLine(sources: DataSources | null | undefined): string | null {
+  if (!sources) return null;
+  const files = sources.files.length ? joinList(sources.files) : null;
+  const sourced = SOURCED.flatMap(([input, name]) => {
+    const words = sources.inputs[input];
+    return words ? [`${name} from ${joinList(words.names)}`] : [];
+  });
+  if (!sources.release || sourced.length === 0)
+    return files ? `Data version ${sources.version} comes from the study's files: ${files}.` : null;
+  // Each input's sources already join with "and", so the inputs are set apart with semicolons.
+  const lead = `Data version ${sources.version} comes through Mosaic release ${sources.release}: ${sourced.join("; ")}.`;
+  return files ? `${lead} Everything else comes from the study's files: ${files}.` : lead;
 }
 
 // "the 16 schools both rules put in order", or the same without a count.
@@ -393,6 +424,8 @@ export function buildMethod(ctx: MethodContext = {}) {
       fixture: (v: string) => `Data generated: ${v}`,
       input: (f: string, h: string) => `Input ${f}: sha256 ${h}`,
     }),
+    // Where the data version's values came from, under the list head.
+    sources: sourcesLine(ctx.sources),
     // A share written as a fraction of the whole number its rule's shares add to (12/19), not a typed 19.
     shareFraction: (n: number, total: number) => `${n}/${total}`,
     shareDenominator,

@@ -321,11 +321,17 @@ function Workspace() {
   const keyboard = useKeyboardLast(root);
 
   const rows = useMemo(() => shown?.response.rows ?? [], [shown]);
-  // Which data the list comes from, beside the caveat: the run's data version and the day that version was loaded,
-  // in the reader's time zone. It shows once the rules have named the version's day.
+  // Which data the list comes from, beside the caveat: the run's data version, the day that version was loaded, in
+  // the reader's time zone, and the Mosaic release its place data came from. It shows once the rules have named the
+  // version's day.
+  const release = shown?.sources?.release ?? null;
   const versionLine =
     shown && shown.loaded
-      ? copy.LAYOUT.dataVersion(shown.response.run.input_version, copy.formatDay(new Date(shown.loaded)))
+      ? copy.LAYOUT.dataVersion(
+          shown.response.run.input_version,
+          copy.formatDay(new Date(shown.loaded)),
+          release
+        )
       : null;
   const { ordered, incomplete } = useMemo(() => splitRows(rows), [rows]);
   const schools = useMemo(() => new Map((shown?.schools ?? []).map((s) => [s.id, s])), [shown]);
@@ -386,10 +392,11 @@ function Workspace() {
     (): PlainList => ({
       rows: plainListRows,
       version: shown?.response.run.input_version ?? "",
+      release,
       status: listStatus,
       where: findWords.district ?? findWords.province,
     }),
-    [plainListRows, shown, listStatus, findWords.district, findWords.province]
+    [plainListRows, shown, release, listStatus, findWords.district, findWords.province]
   );
 
   // One selection serves the list, the map and the card. A school the current rows do not hold is no selection.
@@ -610,7 +617,12 @@ function Workspace() {
     return {
       kind: "queue" as const,
       title: `${P.LAYOUT.productName}: ${P.LAYOUT.incompleteTab}`,
-      lines: queueHead(P, shown.rule, { version: plainList.version, status: queueStatus }, now),
+      lines: queueHead(
+        P,
+        shown.rule,
+        { version: plainList.version, release: plainList.release, status: queueStatus },
+        now
+      ),
       columns: [P.LAYOUT.schoolHead, P.LAYOUT.byProvince, P.LAYOUT.district, P.LAYOUT.whatMissing],
       rows: queued.flatMap((row) => {
         const school = schools.get(row.school.school_key);

@@ -24,6 +24,7 @@ import {
   type Reads,
 } from "./counts";
 import type { CopyRuleId, CountBag, Term } from "./model";
+import { type DataSources, type SourcedInput, sourceSentence } from "./sources";
 
 /* ------------------------------------------------------------- term map */
 // label: what the interface shows. line: one sentence, for tooltips and legends.
@@ -60,7 +61,22 @@ function persistentHelp(c: CountBag, ruleId?: CopyRuleId): string {
  * recorded" means for its groups; without it the terms are worded for a rule that reads every input. Bound
  * per rule as `termsFor(ruleId)`; the bound `TERMS` is worded without group sizes (see `groupFree`).
  */
-export function buildTerms(c: CountBag = {}, reads?: Reads, ruleId?: CopyRuleId) {
+/**
+ * The term map. `sources` names where a Mosaic version's inputs came from: each input it supplied gets one more
+ * sentence in its help text. Without it, or for the study's files, the help text reads as it always has.
+ */
+export function buildTerms(
+  c: CountBag = {},
+  reads?: Reads,
+  ruleId?: CopyRuleId,
+  sources?: DataSources | null
+) {
+  // An input's help text, with the sentence that names its Mosaic source and release when it has one.
+  const sourced = (input: SourcedInput, help: string): string => {
+    const sentence = sourceSentence(sources, input);
+    return sentence ? `${help} ${sentence}` : help;
+  };
+  const fromMosaic = (input: SourcedInput): boolean => sourceSentence(sources, input) !== null;
   const terms = {
     screening: {
       technical: "Inspection screening",
@@ -178,14 +194,20 @@ export function buildTerms(c: CountBag = {}, reads?: Reads, ruleId?: CopyRuleId)
       technical: "Activity-scale deficit",
       label: "Night-time light",
       line: "How little night-time light the district shows, which the research team uses as a sign of economic activity.",
-      help: `Based on satellite night-time light summed over the district, log-scaled and rescaled against the range across ${allRecords(c)}. Higher means less light. It is a district figure and a stand-in, not a direct count of activity.`,
+      help: sourced(
+        "activity",
+        `Based on satellite night-time light summed over the district, log-scaled and rescaled against the range across ${allRecords(c)}. Higher means less light. It is a district figure and a stand-in, not a direct count of activity.`
+      ),
       where: "District context breakdown, reason sentences",
     },
     area_conflict: {
       technical: "Conflict exposure",
       label: "Conflict exposure",
       line: "How many people in the district are exposed to recorded conflict, compared with the rest of the data.",
-      help: `Based on the population exposed to conflict events in the source data, log-scaled and rescaled against the range across ${allRecords(c)}. It is a district figure.`,
+      help: sourced(
+        "conflict",
+        `Based on the population exposed to conflict events in the source data, log-scaled and rescaled against the range across ${allRecords(c)}. It is a district figure.`
+      ),
       where: "District context breakdown, reason sentences",
     },
     area_girls: {
@@ -206,7 +228,10 @@ export function buildTerms(c: CountBag = {}, reads?: Reads, ruleId?: CopyRuleId)
       technical: "Reach, R",
       label: "Walking reach",
       line: "How many people live within modelled walking distance of the school, compared with other schools.",
-      help: `Based on the modelled walking catchment population, log-scaled and rescaled against the range across ${allRecords(c)}. It does not measure how hard the journey is or how many people would benefit from repairs.`,
+      help: sourced(
+        "reach",
+        `Based on the modelled walking catchment population, log-scaled and rescaled against the range across ${allRecords(c)}. It does not measure how hard the journey is or how many people would benefit from repairs.`
+      ),
       where: "Breakdown, reason sentences",
     },
     air_quality: {
@@ -219,6 +244,7 @@ export function buildTerms(c: CountBag = {}, reads?: Reads, ruleId?: CopyRuleId)
           ? `${capitalise(countWord(c.airMissing))} ${plural(c.airMissing, "school that can be put in order has", "schools that can be put in order have")} no air-quality figure.`
           : "",
         "It is a separate measure from emissions and land cover and is never added to them.",
+        sourceSentence(sources, "air") ?? "",
       ]
         .filter(Boolean)
         .join(" "),
@@ -229,11 +255,15 @@ export function buildTerms(c: CountBag = {}, reads?: Reads, ruleId?: CopyRuleId)
       label: "Nearby emissions",
       line: "Greenhouse gases recorded for fixed sources within 10 km of the school.",
       help: [
-        "The sum of yearly CO2-equivalent emissions from fixed point sources within 10 km in the Climate TRACE inventory, log-scaled and rescaled.",
+        // On a Mosaic version the source sentence at the end names the inventory with its version.
+        fromMosaic("emissions")
+          ? "The sum of yearly CO2-equivalent emissions from fixed point sources within 10 km, log-scaled and rescaled."
+          : "The sum of yearly CO2-equivalent emissions from fixed point sources within 10 km in the Climate TRACE inventory, log-scaled and rescaled.",
         known(c, "emissionsNone") && known(c, "ranked")
           ? `${formatCount(c.emissionsNone)} of ${orderedPhrase(c)} have none nearby.`
           : "",
         "It is not a health or climate measure for the school, and it is never added to air quality or land cover.",
+        sourceSentence(sources, "emissions") ?? "",
       ]
         .filter(Boolean)
         .join(" "),
@@ -243,7 +273,11 @@ export function buildTerms(c: CountBag = {}, reads?: Reads, ruleId?: CopyRuleId)
       technical: "Land-cover context, L",
       label: "Land cover (water and flooded vegetation)",
       line: "The share of the area within 500 m of the school that satellite maps class as water or flooded vegetation.",
-      help: "Taken from a 2025 satellite land-cover map, as a fraction from 0 to 1. A value of 0 means none of the area was classed that way. It says nothing about site safety, and it is never added to air quality or emissions.",
+      // On a Mosaic version the source sentence names the map, so the first sentence does not name one too.
+      help: sourced(
+        "land",
+        `${fromMosaic("land") ? "A fraction from 0 to 1" : "Taken from a 2025 satellite land-cover map, as a fraction from 0 to 1"}. A value of 0 means none of the area was classed that way. It says nothing about site safety, and it is never added to air quality or emissions.`
+      ),
       where: "Breakdown, reason sentences",
     },
     score: {

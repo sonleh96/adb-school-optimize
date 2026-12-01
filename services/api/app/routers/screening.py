@@ -12,6 +12,7 @@ from dataclasses import asdict, fields
 from typing import Annotated
 
 from fastapi import APIRouter, Query, Request, Response
+from psycopg.rows import tuple_row
 from pydantic import AfterValidator, BaseModel
 from pydantic_core import PydanticCustomError
 from school_scoring.screening import RULES, Cohort, Rule, TopChange, UnknownRuleError, get_rule
@@ -25,7 +26,10 @@ from ..http_cache import (
     SCREENING_PINNED_CACHE_CONTROL,
     conditional_json,
 )
+from ..ingestion.mosaic_dataset import SCORED_COLUMNS
 from ..models.screening import (
+    MOSAIC_PLACING_SOURCES,
+    MOSAIC_SOURCE_NAMES,
     PERSISTENCE_LIMITATIONS,
     AreaPartsOut,
     CommonRankOut,
@@ -36,6 +40,7 @@ from ..models.screening import (
     ExcludedSchoolOut,
     FiltersOut,
     InputSchoolOut,
+    InputSourceOut,
     InputsResponse,
     InputVersionOut,
     InputVersionsResponse,
@@ -46,6 +51,7 @@ from ..models.screening import (
     ListedRowWithPersistenceOut,
     ManifestOut,
     MaximumTermOut,
+    MosaicFieldOut,
     NeedPartsOut,
     PairwiseMetricsOut,
     PersistenceFrequencyOut,
@@ -68,8 +74,10 @@ from ..models.screening import (
     SchoolRuleResultWithPersistenceOut,
     ScopeCode,
     ScoresOut,
+    SourceKind,
     TopChangeOut,
     TopKOut,
+    ValueProvenanceOut,
     WeightOut,
     persistence_adjacent_rule,
 )
@@ -291,8 +299,105 @@ def _persistence_out(found: store.PersistenceSet | None) -> PersistenceOut | Non
     )
 
 
+# ---------------------------------------------------------------------------------------------
+# Where a version's values came from: its manifest, and what Mosaic said about each value it supplied.
+# ---------------------------------------------------------------------------------------------
+
+# The engine's order of Mosaic's fields, so every response lists them the same way.
+FIELD_ORDER = {c.field: i for i, c in enumerate(SCORED_COLUMNS)}
+
+
+def _has_provenance(connection) -> bool:
+    """Whether 011_input_provenance.sql is applied. Before it, no version has Mosaic provenance to serve."""
+    with connection.cursor(row_factory=tuple_row) as cursor:
+        cursor.execute("select to_regclass('screening_input_provenance') is not null")
+        return cursor.fetchone()[0]
+
+
+def _field_provenance(connection) -> dict[str, list[tuple]]:
+    """By version: one row per field, status, confidence level and source list, with how many schools have it."""
+    if not _has_provenance(connection):
+        return {}
+    with connection.cursor(row_factory=tuple_row) as cursor:
+        cursor.execute(
+            "select input_version, field_name, status, confidence_level, source_ids, count(*) "
+            "from screening_input_provenance group by 1, 2, 3, 4, 5 order by 1, 2, 3, 4"
+        )
+        found: dict[str, list[tuple]] = {}
+        for version, *rest in cursor.fetchall():
+            found.setdefault(version, []).append(tuple(rest))
+        return found
+
+
+def _school_provenance(
+    connection, input_version: str, school_ids: list[str]
+) -> dict[str, list[ValueProvenanceOut]]:
+    """By school ID: what Mosaic said about each of its inputs, in the engine's field order."""
+    if not _has_provenance(connection):
+        return {}
+    with connection.cursor(row_factory=tuple_row) as cursor:
+        cursor.execute(
+            "select school_id, field_name, status, confidence_level, reason_code from screening_input_provenance "
+            "where input_version = %s and school_id = any(%s)",
+            (input_version, school_ids),
+        )
+        found: dict[str, list[ValueProvenanceOut]] = {}
+        for school_id, field, status, level, reason in cursor.fetchall():
+            found.setdefault(school_id, []).append(
+                ValueProvenanceOut(field=field, status=status, confidence_level=level, reason_code=reason)
+            )
+    for values in found.values():
+        values.sort(key=lambda v: FIELD_ORDER.get(v.field, len(FIELD_ORDER)))
+    return found
+
+
+def _mosaic_fields(release: str, rows: list[tuple]) -> list[MosaicFieldOut]:
+    by_field: dict[str, MosaicFieldOut] = {}
+    for field, status, level, source_ids, count in rows:
+        out = by_field.setdefault(
+            field,
+            MosaicFieldOut(
+                field=field,
+                source_ids=list(source_ids),
+                source_names=[
+                    MOSAIC_SOURCE_NAMES.get((release, s), s)
+                    for s in source_ids
+                    if s not in MOSAIC_PLACING_SOURCES
+                ],
+                statuses={},
+                confidence_levels={},
+            ),
+        )
+        out.statuses[status] = out.statuses.get(status, 0) + count
+        if status == "measured":
+            out.confidence_levels[level] = out.confidence_levels.get(level, 0) + count
+    return sorted(by_field.values(), key=lambda f: FIELD_ORDER.get(f.field, len(FIELD_ORDER)))
+
+
+def _sources_out(manifest: list[dict], provenance: list[tuple]) -> list[InputSourceOut]:
+    """The manifest as readers' sources. A Mosaic entry carries the fields it supplied; a study file carries none."""
+    sources = []
+    for entry in manifest:
+        mosaic = entry.get("root") == "mosaic"
+        release = entry.get("release") if mosaic else None
+        sources.append(
+            InputSourceOut(
+                kind=SourceKind.MOSAIC_DATASET if mosaic else SourceKind.STUDY_FILE,
+                name=entry.get("table", ""),
+                path=None if mosaic else entry.get("path"),
+                release=release,
+                dataset_version=entry.get("dataset_version") if mosaic else None,
+                sha256=entry.get("sha256", ""),
+                fields=_mosaic_fields(release, provenance) if mosaic and release else [],
+            )
+        )
+    return sources
+
+
 def _version_out(
-    entry: VersionEntry, persistence: dict[str, dict[str, store.PersistenceSet]]
+    entry: VersionEntry,
+    persistence: dict[str, dict[str, store.PersistenceSet]],
+    provenance: dict[str, list[tuple]],
 ) -> InputVersionOut:
     v = entry.version
     return InputVersionOut(
@@ -306,6 +411,7 @@ def _version_out(
         persistence=[
             _persistence_out(found) for _, found in sorted(persistence.get(v.input_version, {}).items())
         ],
+        sources=_sources_out(v.source_manifest, provenance.get(v.input_version, [])),
     )
 
 
@@ -379,10 +485,11 @@ def get_rules(request: Request):
     with get_db() as connection:
         versions = list(list_versions(connection))
         persistence = store.read_persistence_sets(connection)
+        provenance = _field_provenance(connection)
     body = RulesResponse(
         default_rule_id=DEFAULT_RULE_ID,
         rules=[_rule_out(rule, versions, persistence) for rule in RULES.values()],
-        input_versions=[_version_out(e, persistence) for e in versions],
+        input_versions=[_version_out(e, persistence, provenance) for e in versions],
     )
     return _json(request, body)
 
@@ -392,9 +499,10 @@ def get_input_versions(request: Request):
     with get_db() as connection:
         versions = list_versions(connection)
         persistence = store.read_persistence_sets(connection)
+        provenance = _field_provenance(connection)
     body = InputVersionsResponse(
         default_input_version=next((e.version.input_version for e in versions if e.is_default), None),
-        input_versions=[_version_out(e, persistence) for e in versions],
+        input_versions=[_version_out(e, persistence, provenance) for e in versions],
     )
     return _json(request, body)
 
@@ -540,7 +648,7 @@ def _rule_result_out(
 def _school_details(
     connection, input_version: str, identities: list[SchoolIdentity], package_version: str | None
 ) -> list[SchoolDetailOut]:
-    """Each school under every rule that has a run, with its stored raw inputs."""
+    """Each school under every rule that has a run, with its stored raw inputs and what Mosaic said about them."""
     wanted = {i.source_school_name for i in identities}
     records = {
         r.school_name: r for r in store.read_inputs(connection, input_version) if r.school_name in wanted
@@ -550,6 +658,7 @@ def _school_details(
         for rule_id, run in current_runs(connection, input_version, package_version).items()
     }
     persistence = store.read_persistence(connection, input_version)
+    provenance = _school_provenance(connection, input_version, [i.school_key for i in identities])
     results = {
         rule_id: {
             r.source_school_name: r
@@ -588,6 +697,7 @@ def _school_details(
                 school=_identity_out(identity),
                 inputs={f.name: getattr(records[name], f.name) for f in fields(records[name])},
                 rules=per_rule,
+                provenance=provenance.get(identity.school_key, []),
             )
         )
     return details

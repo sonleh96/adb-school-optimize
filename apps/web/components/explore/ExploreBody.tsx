@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { PART_KEYS, partColumns } from "@/lib/explore/parts";
-import { type CopySchool, bindCopy, inList, isCopyRuleId } from "@/lib/screening/copy";
+import { type CopySchool, bindCopy, dataSources, inList, isCopyRuleId } from "@/lib/screening/copy";
 import { EXPLORE } from "@/lib/screening/copy/explore";
 import { legacyKeysOf } from "@/lib/screening/school-ids";
 import type { InputsResponse, ResultsResponse, RulesResponse } from "@/lib/screening/types";
@@ -68,15 +68,17 @@ export function ExploreBody({
   failed: string;
 }) {
   const rule = results.run.rule_id;
+  const version = rules.input_versions?.find((v) => v.input_version === results.run.input_version);
   const bound = useMemo(() => {
     if (!isCopyRuleId(rule)) return null;
+    const sources = version ? dataSources(version.input_version, version.sources) : null;
     try {
-      return { rule, ...bindCopy({ view: rule, inputs, lists: [results], ruleNames: "plain" }) };
+      return { rule, ...bindCopy({ view: rule, inputs, lists: [results], ruleNames: "plain", sources }) };
     } catch {
       // A list and stored inputs of two data versions, read either side of a reload: nothing here is true of both.
       return null;
     }
-  }, [rule, inputs, results]);
+  }, [rule, inputs, results, version]);
   // A link from before permanent IDs marks the school by its old key: read it as the school's ID, and write that back.
   const [marked, setMarked] = useState<string | null>(() => {
     const id = markedInAddress();
@@ -125,7 +127,6 @@ export function ExploreBody({
           ].filter((line): line is string => line !== null),
         }
       : null;
-  const version = rules.input_versions?.find((v) => v.input_version === results.run.input_version);
   const choose = (id: string | null) => {
     setMarked(id);
     writeMarked(id);
@@ -156,7 +157,11 @@ export function ExploreBody({
         <p className={styles.scope} data-region="scope">
           {EXPLORE.scope(view.listed.length, copy.ruleName(bound.rule))}{" "}
           {version
-            ? copy.LAYOUT.dataVersion(results.run.input_version, copy.formatDay(new Date(version.created_at)))
+            ? copy.LAYOUT.dataVersion(
+                results.run.input_version,
+                copy.formatDay(new Date(version.created_at)),
+                copy.sources?.release ?? null
+              )
             : null}
         </p>
       </div>

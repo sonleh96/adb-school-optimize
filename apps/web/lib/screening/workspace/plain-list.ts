@@ -99,6 +99,8 @@ export interface PlainList {
   readonly rows: readonly PlainRow[];
   /** The data version of the run behind the rows. */
   readonly version: string;
+  /** The Mosaic release the version's location data came from; null or absent for the study's own files. */
+  readonly release?: string | null;
   /** What the find control holds and how many schools it leaves, or null when it holds nothing. */
   readonly status: string | null;
   /** The district or province the screen shows, for the file's name; null when it shows every school. */
@@ -112,11 +114,17 @@ export interface PlainList {
 export function listHead(
   copy: BoundCopy,
   rule: CopyRuleId,
-  list: Pick<PlainList, "version" | "status">,
+  list: Pick<PlainList, "version" | "release" | "status">,
   day: Date
 ): string[] {
   return [
-    copy.LAYOUT.listMade(copy.rulePlainName(rule), copy.ruleLabel(rule), copy.formatDay(day), list.version),
+    copy.LAYOUT.listMade(
+      copy.rulePlainName(rule),
+      copy.ruleLabel(rule),
+      copy.formatDay(day),
+      list.version,
+      list.release
+    ),
     ...(list.status ? [list.status] : []),
     copy.STRINGS.caveatPlain,
   ];
@@ -130,11 +138,17 @@ export function listHead(
 export function queueHead(
   copy: BoundCopy,
   rule: CopyRuleId,
-  list: Pick<PlainList, "version" | "status">,
+  list: Pick<PlainList, "version" | "release" | "status">,
   day: Date
 ): string[] {
   return [
-    copy.LAYOUT.queueMade(copy.rulePlainName(rule), copy.ruleLabel(rule), copy.formatDay(day), list.version),
+    copy.LAYOUT.queueMade(
+      copy.rulePlainName(rule),
+      copy.ruleLabel(rule),
+      copy.formatDay(day),
+      list.version,
+      list.release
+    ),
     ...(list.status ? [list.status] : []),
     copy.IDEAS.queue.short,
     copy.STRINGS.queueGroups,
