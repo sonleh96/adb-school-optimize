@@ -26,7 +26,9 @@ import {
   dataSources,
   inputSentence,
   LAYOUT,
+  missingValueNote,
   schoolFromDetail,
+  sourceSentence,
 } from "@/lib/screening/copy";
 import { buildMethod } from "@/lib/screening/copy/method";
 import { parseWith } from "@/lib/screening/schema";
@@ -115,14 +117,21 @@ describe("the paper's version", () => {
     const after = buildTerms({}, undefined, undefined, paper);
     for (const key of SOURCED_TERMS) expect(after[key].help).toBe(before[key].help);
 
-    const bound = copyFor({ sources: paper });
+    const day = new Date(2026, 11, 3);
     const [first] = listHead(
-      bound,
+      copyFor({ sources: paper }),
       "additive_no_u",
       { version: "paper-2026-10-12", release: paper.release, status: null },
-      new Date()
+      day
     );
-    expect(first).not.toMatch(/Mosaic/);
+    // Word for word the first line a list with no release has always had.
+    const [unsourced] = listHead(
+      copyFor(),
+      "additive_no_u",
+      { version: "paper-2026-10-12", status: null },
+      day
+    );
+    expect(first).toBe(unsourced);
   });
 
   it("lists only the study's files in the method details", () => {
@@ -174,6 +183,13 @@ describe("a none_found value and a missing value on the card", () => {
       "No air-quality figure was found for its location, so it is not counted as 0."
     );
     expect(inputSentence(missing, "air")).toMatch(/^Its air-quality figure is not recorded\./);
+  });
+
+  it("keep that difference in the card's note for a value it cannot show", () => {
+    const none = school("none_found", { aqi_p95_selected: null }, "aqi_p95_selected");
+    const missing = school("missing", { aqi_p95_selected: null }, "aqi_p95_selected");
+    expect(missingValueNote(none, "air")).toMatch(/^No air-quality figure was found for its location/);
+    expect(missingValueNote(missing, "air")).toMatch(/^No air-quality figure is recorded for this school/);
   });
 
   it("say none of the area is water for a none_found land cover", () => {
@@ -243,6 +259,12 @@ describe("the Mosaic version", () => {
     expect(help).not.toContain("the Climate TRACE inventory");
   });
 
+  it("names the land-cover map once, by its source", () => {
+    const help = copyFor({ sources: mosaic }).TERMS.land_cover.help;
+    expect(help.match(/Taken from/g)).toHaveLength(1);
+    expect(help).toContain("Dynamic World 2025 through Mosaic release PNG-2025.2");
+  });
+
   it("lists its own sources in the method details and no file it does not read", () => {
     const line = buildMethod({ sources: mosaic }).sources!;
     expect(line).toContain("air quality from CAMS forecasts");
@@ -266,9 +288,20 @@ describe("low reliability", () => {
   });
 
   it("is said with its count when only some values are low, and not at all when none is", () => {
-    expect(terms.reach.help).toContain("which rates the reliability of 2 of its 22 figures as low.");
+    expect(terms.reach.help).toContain(
+      "which rates the reliability as low for 2 of the 22 schools it rated."
+    );
     expect(terms.land_cover.help).not.toMatch(/reliability/);
     expect(terms.area_activity.help).not.toMatch(/reliability/);
+  });
+
+  it("counts only the values Mosaic rated, not those it rated unknown", () => {
+    const sources = dataSources("mosaic-x", [
+      { ...MOSAIC[2], fields: [field("aqi_p95_selected", ["CAMS forecasts"], { low: 2, unknown: 3 })] },
+    ]);
+    expect(sourceSentence(sources, "air")).toBe(
+      "Taken from CAMS forecasts through Mosaic release PNG-2025.2, which rates the reliability of every one of these figures as low."
+    );
   });
 
   it("never reaches the first screen's lines", () => {

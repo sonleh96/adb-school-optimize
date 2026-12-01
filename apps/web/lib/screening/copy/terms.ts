@@ -273,9 +273,10 @@ export function buildTerms(
       technical: "Land-cover context, L",
       label: "Land cover (water and flooded vegetation)",
       line: "The share of the area within 500 m of the school that satellite maps class as water or flooded vegetation.",
+      // On a Mosaic version the source sentence names the map, so the first sentence does not name one too.
       help: sourced(
         "land",
-        "Taken from a 2025 satellite land-cover map, as a fraction from 0 to 1. A value of 0 means none of the area was classed that way. It says nothing about site safety, and it is never added to air quality or emissions."
+        `${fromMosaic("land") ? "A fraction from 0 to 1" : "Taken from a 2025 satellite land-cover map, as a fraction from 0 to 1"}. A value of 0 means none of the area was classed that way. It says nothing about site safety, and it is never added to air quality or emissions.`
       ),
       where: "Breakdown, reason sentences",
     },

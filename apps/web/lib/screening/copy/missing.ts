@@ -261,11 +261,15 @@ export function missingValueNote(school: CopySchool, key: "need" | InputKey): st
       emissions: "emissions",
       land: "land",
     };
+    // Mosaic looked and found none: a finding it reports, worded apart from a blank in a record.
+    const foundNone = school.statuses?.[key as "air" | "emissions" | "land"] === "none_found";
     const lead = school.unreadable?.includes(reading[key as "air" | "emissions" | "land"])
       ? `The ${what} in the record cannot be read`
-      : raw == null
-        ? `No ${what} is recorded for this school`
-        : `The ${what} recorded for this school cannot be used`;
+      : raw == null && foundNone
+        ? `No ${what} was found for its location`
+        : raw == null
+          ? `No ${what} is recorded for this school`
+          : `The ${what} recorded for this school cannot be used`;
     return `${lead}, so it is not counted as 0.${school.cohort === "interval" ? " The school shows a range of ranks instead of one rank." : ""}`;
   }
   const other = GATE_OF_KEY[key as InputKey];
