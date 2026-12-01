@@ -420,9 +420,12 @@ test("on a 390 and a 360 px phone the card stays within its limit", async ({ pag
   const noStrips = await measure();
   await page.addStyleTag({ content: "[data-region=need-foot] { display: none !important; }" });
   const before = await measure();
-  expect(full.box - noStrips.box).toBeLessThanOrEqual(17);
-  expect(noStrips.box - before.box).toBeLessThanOrEqual(36);
-  expect(full.body - before.body).toBeLessThanOrEqual(17 + 36);
+  // Heights are fractional (the browser lays out in 1/64 px units), so a difference of exactly 17 px can come out a
+  // hair over it. One layout unit of slack keeps the limit, and stops the test failing on some runs and not others.
+  const UNIT = 1 / 64;
+  expect(full.box - noStrips.box).toBeLessThanOrEqual(17 + UNIT);
+  expect(noStrips.box - before.box).toBeLessThanOrEqual(36 + UNIT);
+  expect(full.body - before.body).toBeLessThanOrEqual(17 + 36 + UNIT);
 
   // On a 360 px phone every strip stays inside its own part, and nothing scrolls sideways.
   await page.setViewportSize({ width: 360, height: 740 });

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-import { type ListedVersion } from "@/lib/screening/data-choice";
+import { type ListedVersion, isListed } from "@/lib/screening/data-choice";
 import { chosenData, dataInSearch, replaceAddressParam } from "@/lib/screening/data-address";
 import { isEmptyStore } from "@/lib/screening/errors";
 import {
@@ -38,7 +38,9 @@ function useChosenData(versions: readonly ListedVersion[] | null) {
   useEffect(() => {
     if (asked && chosen === null) replaceAddressParam("data", null);
   }, [asked, chosen]);
-  return chosen;
+  // A version the API does not list, as against its default spelled out, is a part of the link that could not open.
+  const lost = !!asked && !!versions && !isListed(versions, asked);
+  return { data: chosen, lost };
 }
 
 /**
@@ -61,7 +63,7 @@ export function ExploreData({ rule, words }: { rule: string; words: WaitingWords
   const offered = !rules.data || rules.data.rules.some((r) => r.rule_id === rule);
   const shown = (offered ? rule : rules.data!.default_rule_id) as RuleId;
   const versions = useMemo(() => (rules.data ? (rules.data.input_versions ?? []) : null), [rules.data]);
-  const data = useChosenData(versions);
+  const { data, lost } = useChosenData(versions);
   const pin = { inputVersion: data ?? undefined };
   const results = useScreeningResults(data === undefined ? null : { rule: shown, ...pin });
   const inputs = useScreeningInputs(data !== undefined, pin);
@@ -96,7 +98,13 @@ export function ExploreData({ rule, words }: { rule: string; words: WaitingWords
   // The charts' own reads (the other rules' lists) read the same data.
   return (
     <ScreeningPin inputVersion={data ?? null}>
-      <body.Body rules={rules.data} results={results.data} inputs={inputs.data} failed={words.failed} />
+      <body.Body
+        rules={rules.data}
+        results={results.data}
+        inputs={inputs.data}
+        failed={words.failed}
+        dataLost={lost}
+      />
     </ScreeningPin>
   );
 }
