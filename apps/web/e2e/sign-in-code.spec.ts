@@ -13,6 +13,8 @@
  *  5. A wrong code leaves the reader with no way forward.
  *  6. An address outside the allowlist is sent a code.
  *  7. The code step, opened without the address the first step keeps, asks for a code that went nowhere.
+ *  8. A second tab that asks for another address replaces the kept one, and the first tab's right code is then
+ *     checked against the other address and called wrong.
  *
  * It needs the local stack: from the repository root, `supabase start --workdir infra/supabase`, then
  * SIGN_IN_TEST_SUPABASE_URL, SIGN_IN_TEST_SUPABASE_ANON_KEY and SIGN_IN_TEST_MAIL_URL from `supabase status`
@@ -173,6 +175,9 @@ test("while the email is being sent, the button says so and a second click asks 
   await button.click();
   const sending = page.getByRole("button", { name: SIGN_IN.sending });
   await expect(sending).toBeDisabled();
+  // A forced click on a disabled button submits nothing, so this shows the button is off while the email goes out. A
+  // submit that slipped through before the button turned off would meet Supabase's minute and get the code step's
+  // "last minute" note, which the next test covers.
   await sending.click({ force: true });
   await expect(page.getByLabel(SIGN_IN.codeLabel)).toBeVisible();
   await expect(page.locator("p[role=status]")).toHaveText(SIGN_IN.sent(reader));
@@ -225,6 +230,22 @@ test("an address outside the allowlist is refused and sent nothing", async ({ pa
   // Long enough for an email the page did send to have arrived.
   await page.waitForTimeout(2_000);
   expect(await mailTo(outsider)).toEqual([]);
+});
+
+test("a code entered after another tab asked for another address starts again, not called wrong", async ({
+  page,
+  context,
+}) => {
+  const first = newReader();
+  await askForCode(page, first);
+  const code = codeIn(await onlyMailTo(first));
+
+  const other = await context.newPage();
+  await askForCode(other, newReader());
+
+  await enterCode(page, code);
+  await expect(page.locator("p[role=alert]")).toHaveText(SIGN_IN.errors.restart);
+  await expect(page.getByLabel(SIGN_IN.emailLabel)).toBeVisible();
 });
 
 test("the code step opened without a kept address shows the first step", async ({ page }) => {

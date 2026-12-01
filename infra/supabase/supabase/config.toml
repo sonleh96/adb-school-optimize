@@ -40,7 +40,7 @@ enable_confirmations = true
 # As in production: one email per address per minute.
 max_frequency = "60s"
 otp_length = 6
-otp_expiry = 3600
+otp_expiry = 900
 
 # The two emails a sign-in can send carry the code, not a link. Production's dashboard holds the same text
 # (Authentication, Emails), pasted from this file.

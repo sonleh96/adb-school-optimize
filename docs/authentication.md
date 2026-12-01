@@ -64,7 +64,7 @@ Mail filters at large organizations open every link in an email before the reade
 On 2026-12-01 adb.org's filter opened the first sign-in link 39 seconds after it was sent, so the reader never saw a working link.
 A filter cannot type a code, so the emails carry only the code.
 Under Authentication, Emails, set both the "Confirm signup" and the "Magic link" templates to `infra/supabase/supabase/templates/sign-in-code.html`, with the subject "Your RISE-PNG sign-in code".
-Under Authentication, Sign In / Providers, Email, check that "Email OTP Length" is 6 and "Email OTP Expiration" is 3600 seconds, which the page's words assume.
+Under Authentication, Sign In / Providers, Email, set "Email OTP Length" to 6 and "Email OTP Expiration" to 900 seconds, which the page's words assume.
 Until the templates are set, Supabase sends links, and `/auth/callback` still signs a reader in from one.
 
 **One email a minute per address.**
@@ -72,10 +72,16 @@ Supabase refuses a second email to the same address within a minute.
 The first code still works then, so the page goes on to the code step and says a code was sent in the last minute.
 The button turns off and says it is sending while the email goes out, so a second click cannot ask twice.
 
-**Checks share a limit.**
-Supabase allows 30 code checks per 5 minutes from one IP address, and every check comes from the web server's address, not the reader's.
-So readers share the limit: at this project's scale that is room enough, and it also bounds anyone guessing codes.
+**Code checks share one limit.**
+Supabase allows 30 code checks per 5 minutes from one IP address, and every check the page makes comes from the web server's address, not the reader's.
+So readers share the limit, and anyone who posts 30 wrong codes to the page locks every reader out of checking a code for up to 5 minutes.
+The page then says it could not check the code and to try again in a minute, rather than that the code was wrong.
 Raise "Rate limit for token verifications" under Authentication, Rate Limits if many readers sign in at once.
+
+**Guessing codes.**
+The publishable key is public, so anyone can also send guesses straight to Supabase, from as many addresses as they have, each with its own 30 per 5 minutes.
+A code lasts 15 minutes, which keeps the guesses one code can take small, and a new code replaces the last.
+A 6-digit code is what Supabase offers by default; "Email OTP Length" can go up to 10 if guessing becomes a concern.
 
 ## Testing sign-in locally
 

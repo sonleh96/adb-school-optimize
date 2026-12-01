@@ -60,6 +60,7 @@ describe("the sign-in words", () => {
   it("says in each error what happened and what to do next, without blame", () => {
     expect(Object.keys(SIGN_IN.errors).sort()).toEqual([
       "allowlist",
+      "busy",
       "callback",
       "code",
       "configuration",
