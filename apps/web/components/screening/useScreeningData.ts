@@ -16,9 +16,11 @@ import {
   type BoundCopy,
   type CopyRuleId,
   type CopySchool,
+  type DataSources,
   RULE_IDS,
   bindCopy,
   copyFor,
+  dataSources,
   isCopyRuleId,
   pairwiseFromCompare,
 } from "@/lib/screening/copy";
@@ -67,6 +69,8 @@ export interface ShownList {
    * is when this list was made and moves on with every rerun of the same data. Null until the rules name it.
    */
   loaded: string | null;
+  /** Where the list's data version came from, from the rules' list of versions. Null until the rules name it. */
+  sources: DataSources | null;
 }
 
 /**
@@ -176,6 +180,8 @@ export function useScreeningData(): ScreeningData {
       ...others.filter((l): l is ResultsResponse => !!l && l.run.rule_id !== data.run.rule_id),
     ];
     const unique = lists.filter((l, i) => lists.findIndex((m) => m.run.rule_id === l.run.rule_id) === i);
+    const version = rules.data?.input_versions?.find((v) => v.input_version === data.run.input_version);
+    const sources = version ? dataSources(version.input_version, version.sources) : null;
     // Plain words name each rule on the first screen; the method details keep the paper's letters (S0, S, ...).
     const bound = bindCopy({
       view: shownId,
@@ -183,14 +189,15 @@ export function useScreeningData(): ScreeningData {
       lists: unique,
       compare: pairCompare,
       ruleNames,
+      sources,
     });
-    const version = rules.data?.input_versions?.find((v) => v.input_version === data.run.input_version);
     return {
       rule: shownId,
       response: data,
       schools: bound.schools,
       copy: bound.copy,
       loaded: version?.created_at ?? null,
+      sources,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `others` is rebuilt each render; its members are the key.
   }, [

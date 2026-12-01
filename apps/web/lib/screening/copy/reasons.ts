@@ -254,6 +254,9 @@ export function inputSentence(school: CopySchool, key: InputKey): string {
       const q = school.raw.Q_raw;
       if (q != null && school.missing_env?.aqi)
         return "Its air-quality figure is recorded, but the tool cannot use it, so it is not counted as 0.";
+      // Mosaic looked and found no figure: an absence it reports, not a blank in a record.
+      if (q == null && school.statuses?.air === "none_found")
+        return "No air-quality figure was found for its location, so it is not counted as 0.";
       return q == null
         ? "Its air-quality figure is not recorded. An air-pollution index was assigned to each school's location, and none was assigned to this one."
         : `Its air-quality index, a measure of air pollution assigned to its location, reaches ${formatCount(q)} on its worst 1 day in 20.`;
@@ -262,6 +265,9 @@ export function inputSentence(school: CopySchool, key: InputKey): string {
       const e = school.raw.E_raw;
       if (e != null && school.missing_env?.emissions)
         return "Its nearby emissions figure is recorded, but the tool cannot use it, so it is not counted as 0.";
+      // Mosaic looked within 10 km and found no source: that is a finding of none, whatever value it was stored as.
+      if (school.statuses?.emissions === "none_found")
+        return "The Climate TRACE inventory lists no fixed emission sources within 10 km.";
       if (e == null) return "Its nearby emissions figure is not recorded, so it is not counted as 0.";
       return e > 0
         ? `Fixed emission sources within 10 km account for about ${formatApprox(e)} tonnes of CO2-equivalent a year in the Climate TRACE inventory.`
@@ -271,6 +277,8 @@ export function inputSentence(school: CopySchool, key: InputKey): string {
       const l = school.raw.L_raw;
       if (l != null && school.missing_env?.land)
         return "Its land-cover figure is recorded, but the tool cannot use it, so it is not counted as 0.";
+      if (school.statuses?.land === "none_found")
+        return "Satellite maps class none of the area within 500 m as water or flooded vegetation.";
       if (l == null) return "Its land-cover figure is not recorded, so it is not counted as 0.";
       return l > 0
         ? `Satellite maps class ${l < 0.0005 ? "less than 0.1%" : formatPercent(l)} of the area within 500 m as water or flooded vegetation.`

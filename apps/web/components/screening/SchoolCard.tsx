@@ -491,6 +491,10 @@ function WhyItSitsHere({
   );
 }
 
+/** The inputs whose Mosaic status the card can word: the ones it shows a row for. */
+const isSourced = (key: InputKey): key is "reach" | "air" | "emissions" | "land" =>
+  key === "reach" || key === "air" || key === "emissions" || key === "land";
+
 function InNumbers({ copy, rule, school }: { copy: BoundCopy; rule: CopyRuleId; school: CopySchool }) {
   const { LAYOUT, STRINGS, TERMS } = copy;
   const contrib = copy.contributions(school, rule);
@@ -536,7 +540,16 @@ function InNumbers({ copy, rule, school }: { copy: BoundCopy; rule: CopyRuleId; 
             <span className={styles.numFull}>{copy.missingValueNote(school, key)}</span>
           </>
         ) : (
-          <span className={styles.numValue}>{f3(value)}</span>
+          <>
+            <span className={styles.numValue}>{f3(value)}</span>
+            {/* Mosaic looked and found none, such as no emission source within 10 km: a finding, said once here so
+                the 0 is not read as a blank. */}
+            {isSourced(key) && school.statuses?.[key] === "none_found" ? (
+              <span className={styles.numFull} data-region="none-found">
+                {copy.inputSentence(school, key)}
+              </span>
+            ) : null}
+          </>
         )}
       </div>
     );

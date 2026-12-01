@@ -79,14 +79,37 @@ const isoTime = refine(str, (value, path) =>
   Number.isNaN(Date.parse(value)) ? failParse(path, "an ISO time", value) : value
 );
 
+/**
+ * One entry of a data version's manifest: a study file, or Mosaic's school dataset of one release with the inputs
+ * it supplied. For each input, the short names of its sources and how many measured values Mosaic rated at each
+ * level (`high`, `medium`, `low`, `unknown`).
+ */
+const inputSource = obj({
+  kind: looseEnum<"study_file" | "mosaic_dataset">(),
+  name: str,
+  release: nullable(str),
+  fields: list(
+    obj({
+      field: str,
+      source_names: list(str),
+      confidence_levels: dict(int),
+    })
+  ),
+});
+export type InputSource = Infer<typeof inputSource>;
+
 export const rulesResponse = obj({
   default_rule_id: RuleId,
   rules: list(rule),
   /**
    * Every data version loaded, with when it was loaded; the screen names the list's beside the caveat. It only dates
    * that line, so a missing key, a bad entry or a time that is no date reads as no versions, never as a failed page.
+   * `sources` names what each version was built from; an API from before it sends none, and the lines that name a
+   * source then read as they did before.
    */
-  input_versions: tolerant(list(obj({ input_version: str, created_at: isoTime }))),
+  input_versions: tolerant(
+    list(obj({ input_version: str, created_at: isoTime, sources: tolerant(list(inputSource)) }))
+  ),
 });
 export type RulesResponse = Infer<typeof rulesResponse>;
 
@@ -336,6 +359,12 @@ export const schoolDetailResponse = obj({
   school: schoolIdentity,
   /** The school's stored inputs as the record gave them; a blank cell is null. */
   inputs: dict(nullable(scalar)),
+  /**
+   * What Mosaic said about each input it supplied: `none_found` is a looked-for absence, such as no emission source
+   * within 10 km, and `missing`, `failed`, `not_recorded` and `not_applicable` are why an input is null. Empty or
+   * absent for the study's files.
+   */
+  provenance: tolerant(list(obj({ field: str, status: str }))),
   rules: list(
     obj({
       rule: obj({ rule_id: RuleId, label: str }),
