@@ -9,5 +9,5 @@ test("sign-in route explains the configured boundary", async ({ page }) => {
       "Signing in is not set up for this site yet. Ask the project team to finish setting it up."
     )
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Email me a sign-in link" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Email me a code" })).toBeDisabled();
 });

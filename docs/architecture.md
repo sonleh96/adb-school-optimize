@@ -27,7 +27,7 @@ flowchart LR
 - `packages/school_scoring` holds the screening engine.
   It runs inside the loader commands, not in a request.
 - Supabase Postgres/PostGIS stores the inputs, the runs and the results.
-- Sign-in uses Supabase email magic links (see `authentication.md`), and the API checks the token on every request (see `api-security.md`).
+- Sign-in uses a code Supabase emails to the reader (see `authentication.md`), and the API checks the token on every request (see `api-security.md`).
 
 ## Repository structure
 

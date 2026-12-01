@@ -1,6 +1,6 @@
 # Frontend authentication
 
-RISE-PNG uses Supabase email magic links and validates the email allowlist before sending a link and again after session exchange.
+RISE-PNG signs readers in with a 6-digit code that Supabase emails them, and checks the email allowlist before sending a code and again once the code is checked.
 The browser does not receive the Supabase key.
 
 ## Local development
@@ -27,7 +27,9 @@ A request from a page's script, to `/auth/token`, `/auth/user` or `/api/v1/*` on
 A redirect would hand the script the sign-in page's HTML, and the workspace would report a broken answer instead of an ended session.
 
 The browser never talks to Supabase.
-The sign-in form posts to a server action, the callback exchanges the code on the server, and the session lives in HTTP-only cookies.
+The sign-in form posts to a server action, which asks Supabase to email a code, and a second form posts the code, which the server checks with Supabase.
+The address goes from the first step to the second in an HTTP-only cookie that only `/sign-in` reads, so it stays out of the address bar and the logs.
+The session lives in HTTP-only cookies.
 So the content security policy needs no Supabase origin in `connect-src`.
 
 ## Supabase project settings
@@ -46,18 +48,56 @@ With "Allow new users to sign up" off, an allowlisted reader who was never invit
 Leaving sign-ups on is safe only while "Confirm email" stays on.
 The publishable key is public, so anyone can call Supabase's sign-up endpoint directly with any address and a password, skipping the app's allowlist check before a link is sent.
 The web and the API check the allowlist again on every session, but they trust the token's email without checking that it was confirmed.
-With "Confirm email" on, a direct sign-up as someone@adb.org gets no session until that mailbox follows the confirmation link, so only someone who reads that adb.org mailbox gets in.
+With "Confirm email" on, a direct sign-up as someone@adb.org gets no session until the code or link sent to that mailbox is used, so only someone who reads that adb.org mailbox gets in.
 With it off, the same sign-up returns a session that passes both allowlists.
 Check that "Confirm email" is on before turning sign-in on, and never turn it off while sign-ups are on.
-A first sign-in gets Supabase's "Confirm signup" email, and later ones get the "Magic link" email; both links work.
+A first sign-in gets Supabase's "Confirm signup" email, and later ones get the "Magic link" email; the page checks either one's code the same way.
 
 **Custom SMTP is required.**
 Supabase's built-in sender allows two emails an hour for the whole project, and Supabase documents that it delivers only to members of the project's organization.
 On 2026-11-30 a link request for an address outside the organization still returned success, so the sign-in page said "We have emailed you a link" whether or not anything arrived.
 Configure a custom SMTP sender before readers depend on sign-in, then raise "Rate limit for sending emails" to what the readers need.
-Turn off link tracking in the SMTP provider, since a rewritten link no longer verifies.
+Turn off link tracking in the SMTP provider, so the sender does not add links of its own to the email.
 
-**Link scanners.**
-Mail filters at large organizations sometimes open every link in an email before the reader does.
-A sign-in link works once, so a scanner that opens it leaves the reader an expired link.
-If adb.org readers report that their link has expired on first click, that is the likely cause, and the fix is an email template whose link opens a page with a button rather than signing in on the first GET.
+**The emails carry a code, not a link.**
+Mail filters at large organizations open every link in an email before the reader does, and a sign-in link works once.
+On 2026-12-01 adb.org's filter opened the first sign-in link 39 seconds after it was sent, so the reader never saw a working link.
+A filter cannot type a code, so the emails carry only the code.
+Under Authentication, Emails, set both the "Confirm signup" and the "Magic link" templates to `infra/supabase/supabase/templates/sign-in-code.html`, with the subject "Your RISE-PNG sign-in code".
+Under Authentication, Sign In / Providers, Email, set "Email OTP Length" to 6 and "Email OTP Expiration" to 900 seconds, which the page's words assume.
+Until the templates are set, Supabase sends links, and `/auth/callback` still signs a reader in from one.
+
+**One email a minute per address.**
+Supabase refuses a second email to the same address within a minute.
+The first code still works then, so the page goes on to the code step and says a code was sent in the last minute.
+The button turns off and says it is sending while the email goes out, so a second click cannot ask twice.
+
+**Code checks share one limit.**
+Supabase allows 30 code checks per 5 minutes from one IP address, and every check the page makes comes from the web server's address, not the reader's.
+So readers share the limit, and anyone who posts 30 wrong codes to the page locks every reader out of checking a code for up to 5 minutes.
+The page then says it could not check the code and to try again in a minute, rather than that the code was wrong.
+Raise "Rate limit for token verifications" under Authentication, Rate Limits if many readers sign in at once.
+
+**Guessing codes.**
+The publishable key is public, so anyone can also send guesses straight to Supabase, from as many addresses as they have, each with its own 30 per 5 minutes.
+A code lasts 15 minutes, which keeps the guesses one code can take small, and a new code replaces the last.
+A 6-digit code is what Supabase offers by default; "Email OTP Length" can go up to 10 if guessing becomes a concern.
+
+## Testing sign-in locally
+
+`infra/supabase/supabase/config.toml` sets up a local Supabase Auth as production is: "Confirm email" on, one email a minute per address, and the code templates.
+Its mail catcher keeps every email, and `apps/web/e2e/sign-in-code.spec.ts` reads the code from it and signs in.
+From the repository root:
+
+```bash
+supabase start --workdir infra/supabase
+cd apps/web
+npm run build:ci-browser
+SIGN_IN_TEST_SUPABASE_URL=http://127.0.0.1:54321 \
+SIGN_IN_TEST_SUPABASE_ANON_KEY=<ANON_KEY from supabase status> \
+SIGN_IN_TEST_MAIL_URL=http://127.0.0.1:54324 \
+npx playwright test e2e/sign-in-code.spec.ts
+cd ../.. && supabase stop --no-backup --workdir infra/supabase
+```
+
+Without those variables the spec skips, as it does on CI.
