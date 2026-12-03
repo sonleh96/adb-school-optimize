@@ -386,7 +386,10 @@ def _check_threshold_adjacency(
 ) -> None:
     """If the experiment counted the schools near the threshold, the count derived from the table must equal it.
 
-    The band is the one standard-error multiple the rule's paper uses (``store.ADJACENCY_STANDARD_ERRORS``).
+    The experiment counts a school whose lowest frequency lies within the band of the threshold on either side, so a
+    school just below the line counts too. The band is the standard-error multiple the rule's paper uses
+    (``store.ADJACENCY_STANDARD_ERRORS``). What the app marks is narrower: ``store.is_threshold_adjacent`` flags only
+    persistent schools just above the line.
     """
     path = folder / THRESHOLD_ADJACENCY_FILE
     if not path.is_file():
@@ -403,7 +406,7 @@ def _check_threshold_adjacency(
             f"{THRESHOLD_ADJACENCY_FILE} lacks {error!r} or states it wrongly"
         ) from error
     band = store.ADJACENCY_STANDARD_ERRORS[rule_id] * math.sqrt(threshold * (1 - threshold) / draws)
-    derived = sum(store.is_threshold_adjacent(freqs, threshold, band) for _, freqs in rows)
+    derived = sum(abs(min(freqs) - threshold) <= band for _, freqs in rows)
     if (cutoff, stated_draws, count) != (threshold, draws, derived):
         raise ScreeningLoadError(
             f"{THRESHOLD_ADJACENCY_FILE} states cutoff {cutoff}, {stated_draws} draws and {count} school(s) near the "
