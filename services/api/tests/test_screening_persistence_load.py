@@ -728,7 +728,9 @@ def test_a_count_that_leaves_out_the_school_just_below_the_line_is_refused(refer
     frequencies = {**FREQUENCIES_NO_U, "UPPER Case School": (0.796, 0.9, 0.95)}
     relative = write_persistence_files(reference, frequencies, urgency_omitted=True, adjacent_count=1)
 
-    with pytest.raises(ScreeningLoadError, match=r"1 school\(s\) near the threshold, but the table gives .* 2 within 2"):
+    with pytest.raises(
+        ScreeningLoadError, match=r"1 school\(s\) near the threshold, but the table gives .* 2 within 2"
+    ):
         read_persistence_source(reference, relative, "additive_no_u")
 
 
