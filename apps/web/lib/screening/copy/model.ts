@@ -246,8 +246,9 @@ export interface CopySchool extends PlacedSchool {
    */
   readonly persistence?: Partial<Record<PersistenceRule, PersistenceFlag>>;
   /**
-   * What the location data said about each input it supplied, by the copy's input names: `none_found` is a looked-for absence,
-   * other statuses say why a value is missing. Absent for the study's files, and for a school read from a list.
+   * What the location data said about each input it supplied, by the copy's input names: `none_found` is a
+   * looked-for absence, other statuses say why a value is missing. Absent for the study's files, and for a school
+   * read from a list.
    */
   readonly statuses?: Readonly<Partial<Record<SourcedInput, string>>>;
 }

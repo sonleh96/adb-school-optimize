@@ -135,8 +135,8 @@ export const METHOD = Object.freeze({
     title: "Where the figures come from",
     paragraphs: [
       SOURCE_LINE,
-      ...DATA_SOURCES,
       HOME.research.sentences[1],
+      ...DATA_SOURCES,
       TERMS.emissions.line,
       TERMS.land_cover.line,
       HOME.research.sentences[2],

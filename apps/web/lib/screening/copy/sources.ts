@@ -25,7 +25,7 @@ export const INPUT_OF_FIELD: Readonly<Record<string, SourcedInput>> = {
 export interface SourcedInputWords {
   /** The short names of the sources the value comes from, such as "CAMS forecasts". */
   readonly names: readonly string[];
-  /** How many measured values the location data rated high, medium or low (not `unknown`), and how many of those low. */
+  /** How many measured values the location data rated high, medium or low (not `unknown`), and how many low. */
   readonly rated: number;
   readonly low: number;
 }
@@ -90,6 +90,6 @@ export function sourceSentence(sources: DataSources | null | undefined, input: S
   if (!sources?.release || !words) return null;
   const from = `Taken from ${joinList(words.names)}`;
   if (words.low === 0) return `${from}.`;
-  if (words.low === words.rated) return `${from}, whose figures are all rated low for reliability.`;
-  return `${from}, whose figure is rated low for reliability at ${formatCount(words.low)} of the ${formatCount(words.rated)} schools with a rating.`;
+  if (words.low === words.rated) return `${from}; every one of these figures has a low reliability rating.`;
+  return `${from}; the figure has a low reliability rating at ${formatCount(words.low)} of the ${formatCount(words.rated)} schools with a rating.`;
 }

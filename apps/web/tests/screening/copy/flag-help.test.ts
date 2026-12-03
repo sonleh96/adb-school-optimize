@@ -9,7 +9,9 @@
  *  3. One rule's count is said under the other rule, or under a rule the test did not run for, or the help of one
  *     rule's experiment is worded as the other's.
  *  4. A data version with no results from a rule's test, as the updated data has before its test is loaded, leaves a
- *     reader to look for a flag no school can have, or says so of a rule whose test it has.
+ *     reader to look for a flag no school can have, or says so of a rule whose test it has, or of a list whose
+ *     persistence block is malformed rather than absent. The glossary and the guide read the help bound to no rule,
+ *     which says so only when neither test has results.
  * The lists are the API's own saved responses, with the persistence keys taken off a list or its flags set from what
  * a test says (the saved ones hold the circulated rule's only).
  */
@@ -60,6 +62,39 @@ describe("a circulated list with no persistence block", () => {
 
   it("says nothing of the kind under the rule whose own test the data has", () => {
     expect(bound(bare).copy.termsFor("additive_no_u").persistent_flag.help).not.toMatch(/no results/);
+  });
+});
+
+describe("the flag's help bound to no rule, as the glossary and the guide read it", () => {
+  const withoutBlock = (file: string, rule: "additive_u" | "additive_no_u", block: unknown) => {
+    const b = clone(readFixture(file)) as Body;
+    b.persistence = block;
+    for (const row of b.rows) {
+      delete row.persistent_candidate;
+      delete row.lowest_top20_frequency;
+      delete row.threshold_adjacent;
+    }
+    return parseWith(resultsResponse, b, rule);
+  };
+  const NEITHER = / The data shown has no results from either test, so no school shows the flag\.$/;
+  const unbound = (lists: ReturnType<typeof circulated>[]) =>
+    bindCopy({ view: "additive_no_u", inputs, lists: [...lists, ...others] }).copy.TERMS.persistent_flag.help;
+
+  it("says no school shows the flag when neither test has results on the data shown", () => {
+    const s = withoutBlock("results/additive_u.json", "additive_u", null);
+    const s0 = withoutBlock("results/additive_no_u.json", "additive_no_u", null);
+    expect(unbound([s0, s])).toMatch(NEITHER);
+  });
+
+  it("says nothing of the kind when one test has results", () => {
+    const s = withoutBlock("results/additive_u.json", "additive_u", null);
+    expect(unbound([revised, s])).not.toMatch(/no results/);
+  });
+
+  it("says nothing of the kind when a block is malformed rather than absent", () => {
+    const s = withoutBlock("results/additive_u.json", "additive_u", { standard_error: "x" });
+    const s0 = withoutBlock("results/additive_no_u.json", "additive_no_u", null);
+    expect(unbound([s0, s])).not.toMatch(/no results/);
   });
 });
 
