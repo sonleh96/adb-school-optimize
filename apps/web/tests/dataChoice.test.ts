@@ -208,10 +208,19 @@ describe("the options", () => {
 
   it("are named as updated and earlier data, so the later year is not read as the newer data", () => {
     const words = buildMethod().data;
-    expect(words.option("PNG-2025.2", true)).toBe("Updated data, 2025 sources (default)");
-    expect(words.option(null, false)).toBe("Earlier data, October 2026");
-    expect(words.differs("PNG-2025.2")).toBe(
-      "The updated data is what the current version of the paper uses: six of its inputs, such as air quality, emissions and how many people live nearby, come from 2025 sources. The earlier data is what the paper's earlier version, of 12 October 2026, used: every input comes from the study's own files."
+    expect(words.option(UPDATED, "PNG-2025.2", true)).toBe("Updated data, 2025 sources (default)");
+    expect(words.option(PAPER, null, false)).toBe("Earlier data, October 2026");
+    expect(words.differs("PNG-2025.2", PAPER)).toBe(
+      "The updated data is what the current version of the paper uses: six of its inputs, such as air quality, emissions and how many people live nearby, come from 2025 sources. The earlier data is what the earlier version of the paper, of 12 October 2026, used: every input comes from the study's own files."
+    );
+  });
+
+  it("give no date for earlier data whose version ID holds none, rather than a date it does not have", () => {
+    const words = buildMethod().data;
+    expect(words.option("synthetic-paper-v1", null, true)).toBe("Earlier data (default)");
+    expect(words.option("paper-2026-13-40", null, false)).toBe("Earlier data");
+    expect(words.differs("PNG-2025.2", null)).toMatch(
+      /The earlier data is what an earlier version of the paper used: every input comes from the study's own files\.$/
     );
   });
 

@@ -379,8 +379,8 @@ export const schoolDetailResponse = obj({
   /** The school's stored inputs as the record gave them; a blank cell is null. */
   inputs: dict(nullable(scalar)),
   /**
-   * What the location dataset said about each input it supplied: `none_found` is a looked-for absence, such as no emission source
-   * within 10 km, and `missing`, `failed`, `not_recorded` and `not_applicable` are why an input is null. Empty or
+   * What the location data said about each input it supplied: `none_found` is a looked-for absence, such as no
+   * emission source within 10 km, and `missing`, `failed`, `not_recorded` and `not_applicable` are why an input is null. Empty or
    * absent for the study's files.
    */
   provenance: tolerant(list(obj({ field: str, status: str }))),

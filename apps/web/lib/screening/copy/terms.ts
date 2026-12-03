@@ -67,7 +67,8 @@ function persistentHelp(c: CountBag, ruleId?: CopyRuleId, untested: readonly Per
  */
 /**
  * The term map. `sources` names where a version's location inputs came from: each input it supplied gets the words
- * that name its primary sources in its help text. Without it, or for the study's files, the help text reads as it always has.
+ * that name its primary sources in its help text. Without it, or for the study's files, the help text reads as it
+ * always has.
  */
 export function buildTerms(
   c: CountBag = {},

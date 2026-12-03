@@ -265,7 +265,7 @@ export function inputSentence(school: CopySchool, key: InputKey): string {
       const e = school.raw.E_raw;
       if (e != null && school.missing_env?.emissions)
         return "Its nearby emissions figure is recorded, but the tool cannot use it, so it is not counted as 0.";
-      // The location data looked within 10 km and found no source: that is a finding of none, whatever value it was stored as.
+      // The location data looked within 10 km and found no source: a finding of none, whatever value it was stored as.
       if (school.statuses?.emissions === "none_found")
         return "The Climate TRACE inventory lists no fixed emission sources within 10 km.";
       if (e == null) return "Its nearby emissions figure is not recorded, so it is not counted as 0.";

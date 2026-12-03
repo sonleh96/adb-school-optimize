@@ -48,8 +48,8 @@ const RELEASE = "PNG-2025.2";
 
 /**
  * Serves a second data version beside the fixture's: the default becomes a version with location data of `RELEASE`,
- * and `OTHER` a version of the study's files. A read of `OTHER` is the fixture's read under its name, its list `listDelay` ms late
- * and the rules `rulesDelay` ms late.
+ * and `OTHER` a version of the study's files. A read of `OTHER` is the fixture's read under its name, its list
+ * `listDelay` ms late and the rules `rulesDelay` ms late.
  */
 async function twoVersions(page: Page, listDelay = 0, rulesDelay = 0) {
   await page.route(/\/api\/v1\/screening\//, async (route) => {
@@ -91,12 +91,14 @@ test("the choice sits in the method details, and names the chosen data in the ad
   await page.goto("/screening?analyst=1");
   await waitForMap(page);
   await expect(tile(page, DEFAULT)).toHaveText(`Updated data, 2025 sources (default)Data version ${DEFAULT}`);
-  await expect(tile(page, OTHER)).toHaveText(`Earlier data, October 2026Data version ${OTHER}`);
+  // The synthetic version's ID holds no paper date, so its tile gives none.
+  await expect(tile(page, OTHER)).toHaveText(`Earlier dataData version ${OTHER}`);
   await expect(tile(page, DEFAULT)).toHaveAttribute("aria-pressed", "true");
   await expect(choice(page)).toContainText("come from 2025 sources");
   await expect(choice(page)).not.toContainText(RELEASE);
   await expect(versionLine(page)).toContainText("Six of its inputs");
   await expect(versionLine(page)).not.toContainText(RELEASE);
+  await expect(page.locator("body")).not.toContainText(RELEASE);
 
   await tile(page, OTHER).click();
   await expect(versionLine(page)).toContainText(`Data version ${OTHER}`);

@@ -18,6 +18,8 @@
  *  8. A reader-visible string names the service the API read the location data through, or the release's own ID,
  *     or the web app writes that service's name anywhere but the one constant that holds the API's contract string.
  *  9. The year of the sources is read wrong from a release ID, or a release ID with no year leaves the words blank.
+ * 10. The public method page, built without the API, names sources the API no longer gives for the release, or
+ *     leaves one out.
  *
  * The schools are the API's own saved responses for invented schools (`e2e/fixtures/screening`), and the sources
  * are shaped as the API sends them for `PNG-2025.2`. No real school or value appears here.
@@ -39,6 +41,7 @@ import {
   sourceSentence,
   sourcesOf,
 } from "@/lib/screening/copy";
+import { DATA_SOURCES } from "@/lib/screening/copy/definitions";
 import { buildMethod } from "@/lib/screening/copy/method";
 import { parseWith } from "@/lib/screening/schema";
 import { type InputSource, SOURCE_KIND, rulesResponse, schoolDetailResponse } from "@/lib/screening/types";
@@ -75,7 +78,8 @@ const LOCATED: InputSource[] = [
   STUDY_FILES[1],
   {
     kind: SOURCE_KIND.locationData,
-    name: "school dataset",
+    // The API's own name for the entry, which holds the service's name, so a leak of it would show below.
+    name: `${SOURCE_KIND.locationData.split("_")[0]} school dataset`,
     release: RELEASE,
     fields: [
       field("walking_catchment_population", ["WorldPop R2025A", "OpenStreetMap roads"], {
@@ -291,12 +295,14 @@ describe("low reliability", () => {
 
   it("is said once, in one sentence that names CAMS, in the air-quality help text", () => {
     const low = sentences(terms.air_quality.help).filter((s) => /reliability/.test(s));
-    expect(low).toEqual(["Taken from CAMS forecasts, whose figures are all rated low for reliability."]);
+    expect(low).toEqual([
+      "Taken from CAMS forecasts; every one of these figures has a low reliability rating.",
+    ]);
   });
 
   it("is said with its count when only some values are low, and not at all when none is", () => {
     expect(terms.reach.help).toContain(
-      "Taken from WorldPop R2025A and OpenStreetMap roads, whose figure is rated low for reliability at 2 of the 22 schools with a rating."
+      "Taken from WorldPop R2025A and OpenStreetMap roads; the figure has a low reliability rating at 2 of the 22 schools with a rating."
     );
     expect(terms.land_cover.help).not.toMatch(/reliability/);
     expect(terms.area_activity.help).not.toMatch(/reliability/);
@@ -307,7 +313,7 @@ describe("low reliability", () => {
       { ...LOCATED[2], fields: [field("aqi_p95_selected", ["CAMS forecasts"], { low: 2, unknown: 3 })] },
     ]);
     expect(sourceSentence(sources, "air")).toBe(
-      "Taken from CAMS forecasts, whose figures are all rated low for reliability."
+      "Taken from CAMS forecasts; every one of these figures has a low reliability rating."
     );
   });
 
@@ -369,9 +375,9 @@ describe("the service the API read the location data through", () => {
       LAYOUT.queueMade(name, label, DAY, updated.version, updated.release),
       ...listHead(bound, "additive_no_u", head, day),
       method.sources!,
-      method.data.option(updated.release, true),
-      method.data.option(null, false),
-      method.data.differs(updated.release!),
+      method.data.option(updated.version, updated.release, true),
+      method.data.option(october.version, null, false),
+      method.data.differs(updated.release!, october.version),
     ];
     for (const line of lines) {
       expect(line, line).not.toMatch(SERVICE);
@@ -379,22 +385,24 @@ describe("the service the API read the location data through", () => {
     }
   });
 
-  it("is written in the web app's code only in the one constant that holds the API's contract string", () => {
+  it("is written in the web app's files only in the one constant that holds the API's contract string", () => {
     const root = path.resolve(__dirname, "..");
+    // Every file of the web app but what is installed or built: the code, the tests, the served files, the scripts.
+    const SKIP = new Set(["node_modules", ".next", "test-results", "playwright-report", ".git"]);
+    const BINARY = /\.(png|jpe?g|webp|avif|gif|ico|woff2?|ttf|otf|pdf|zip|gz)$/i;
     const files = (dir: string): string[] =>
       readdirSync(dir).flatMap((entry) => {
+        if (SKIP.has(entry)) return [];
         const at = path.join(dir, entry);
-        return statSync(at).isDirectory() ? files(at) : /\.(tsx?|css|mjs|json|md)$/.test(entry) ? [at] : [];
+        return statSync(at).isDirectory() ? files(at) : BINARY.test(entry) ? [] : [at];
       });
-    const found = ["app", "components", "lib"]
-      .flatMap((dir) => files(path.join(root, dir)))
-      .flatMap((file) =>
-        readFileSync(file, "utf8")
-          .split("\n")
-          .flatMap((line, i) =>
-            SERVICE.test(line) ? [`${path.relative(root, file)}:${i + 1}: ${line.trim()}`] : []
-          )
-      );
+    const found = files(root).flatMap((file) =>
+      readFileSync(file, "utf8")
+        .split("\n")
+        .flatMap((line, i) =>
+          SERVICE.test(line) ? [`${path.relative(root, file)}:${i + 1}: ${line.trim()}`] : []
+        )
+    );
     expect(found).toHaveLength(1);
     expect(found[0]).toMatch(/^lib\/screening\/types\.ts:\d+: locationData: "/);
   });
@@ -412,5 +420,24 @@ describe("the year of the sources", () => {
     expect(sourcesOf("PNG-0000.1")).toBe("newer sources");
     expect(sourcesOf("spring")).toBe("newer sources");
     expect(sourcesOf(null)).toBeNull();
+  });
+});
+
+// 10 ------------------------------------------------------------------------------------------
+
+describe("the public method page's sources", () => {
+  it("name every source the API gives for the release, and each input with its own", () => {
+    const api = readFileSync(
+      path.resolve(__dirname, "../../../services/api/app/models/screening.py"),
+      "utf8"
+    );
+    const pattern = new RegExp(`\\("${RELEASE.replace(".", "\\.")}", "[^"]+"\\): "([^"]+)"`, "g");
+    const names = [...api.matchAll(pattern)].map((m) => m[1]);
+    expect(names.length).toBeGreaterThan(5);
+    const page = DATA_SOURCES.join(" ");
+    for (const name of names) expect(page, name).toContain(name);
+    // Each input as the fixture gives its sources, which is how the API names them.
+    expect(page).toContain("conflict exposure, from UCDP GED 26.1 and WorldPop R2025A");
+    expect(page).toContain("air quality, from CAMS forecasts");
   });
 });

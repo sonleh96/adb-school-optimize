@@ -10,8 +10,9 @@ import styles from "./method.module.css";
 
 /**
  * The method details' choice of the data every list is read from: the updated data or the earlier paper's, with a
- * sentence on what differs. Only the method details show it, so the first screen stays as plain as it is. Choosing the default
- * leaves `data` out of the address; choosing the other puts its version there, so a link opens the same list.
+ * sentence on what differs. Only the method details show it, so the first screen stays as plain as it is. Choosing
+ * the default leaves `data` out of the address; choosing the other puts its version there, so a link opens the same
+ * list.
  */
 export function DataChoice({ method }: { method: Method }) {
   const store = useWorkspaceStore();
@@ -22,6 +23,7 @@ export function DataChoice({ method }: { method: Method }) {
   const words = method.data;
   const shown = chosen ?? options.find((o) => o.isDefault)?.version ?? null;
   const release = options.find((o) => o.release !== null)?.release ?? null;
+  const earlier = options.find((o) => o.release === null)?.version ?? null;
   return (
     <section className={styles.data} aria-labelledby="screening-data-choice" data-region="data-choice">
       <span className={base.eyebrow} id="screening-data-choice">
@@ -38,13 +40,13 @@ export function DataChoice({ method }: { method: Method }) {
             onClick={() => store.setState({ data: o.version })}
           >
             <span className={styles.tileWords}>
-              <span className={styles.tileName}>{words.option(o.release, o.isDefault)}</span>
+              <span className={styles.tileName}>{words.option(o.version, o.release, o.isDefault)}</span>
               <span className={styles.tileSource}>{words.version(o.version)}</span>
             </span>
           </button>
         ))}
       </div>
-      {release ? <p className={styles.dataDiffers}>{words.differs(release)}</p> : null}
+      {release ? <p className={styles.dataDiffers}>{words.differs(release, earlier)}</p> : null}
     </section>
   );
 }

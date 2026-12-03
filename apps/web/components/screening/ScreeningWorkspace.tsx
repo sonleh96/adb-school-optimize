@@ -319,8 +319,8 @@ function Workspace() {
 
   const rows = useMemo(() => shown?.response.rows ?? [], [shown]);
   // Which data the list comes from, beside the caveat: the run's data version, the day that version was loaded, in
-  // the reader's time zone, and the release its location data came from, which the line gives as its year. It shows once the rules have named the
-  // version's day.
+  // the reader's time zone, and the release its location data came from, which the line gives as its year. It shows
+  // once the rules have named the version's day.
   const release = shown?.sources?.release ?? null;
   const versionLine =
     shown && shown.loaded
