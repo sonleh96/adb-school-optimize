@@ -10,16 +10,18 @@
  *                                                                                       "a link read outside..."
  *  3. The choice drops the open school                                               -> "switching data keeps..."
  *  4. Back after a switch keeps the new data, so the previous list never returns     -> "Back after a switch..."
- *  5. A saved view on the paper's data reopens on the default                       -> "a saved view..."
+ *  5. A saved view on the earlier data reopens on the default                       -> "a saved view..."
  *  6. The way to the explore page or back to the workspace loses the data            -> "the links..."
- *  7. The choice names the paper's data as Mosaic's, or offers a choice with one version -> "the options..."
+ *  7. The choice puts the earlier data first, offers a choice with one version, or its tiles read the earlier data as
+ *     the newer one or the updated data as the paper's only data                    -> "the options..."
  */
 import { describe, expect, it } from "vitest";
 
 import { exploreHref } from "@/lib/screening/data-choice";
 import { chosenData, dataInSearch, screeningHref } from "@/lib/screening/data-address";
 import { dataOptions } from "@/lib/screening/data-options";
-import type { RuleId } from "@/lib/screening/types";
+import { buildMethod } from "@/lib/screening/copy/method";
+import { type RuleId, SOURCE_KIND } from "@/lib/screening/types";
 import { viewQuery } from "@/lib/screening/views/views";
 import {
   DEFAULT_STATE,
@@ -36,7 +38,7 @@ import {
 } from "@/lib/screening/workspace/store";
 
 const RULE = "additive_no_u" as RuleId;
-const MOSAIC = "mosaic-png-2025-2";
+const UPDATED = "paper-2026-12-04";
 const PAPER = "paper-2026-10-12";
 const SCHOOL = "PNG-SEC-9001";
 
@@ -45,8 +47,8 @@ const loaded: Known = {
   ruleIds: new Set([RULE]),
   defaultRule: RULE,
   schoolKeys: new Set([SCHOOL, "PNG-SEC-9002"]),
-  versions: new Set([MOSAIC, PAPER]),
-  defaultVersion: MOSAIC,
+  versions: new Set([UPDATED, PAPER]),
+  defaultVersion: UPDATED,
 };
 
 /** A browser's address and history with real entries, so Back lands on the entry before. */
@@ -89,11 +91,11 @@ function storeAt(search: string, known: Known = loaded) {
 
 describe("the default list", () => {
   it("carries no data in its link, chosen or spelled out", () => {
-    const chosen = applyPatch(applyPatch(DEFAULT_STATE, { data: PAPER }, loaded), { data: MOSAIC }, loaded);
+    const chosen = applyPatch(applyPatch(DEFAULT_STATE, { data: PAPER }, loaded), { data: UPDATED }, loaded);
     expect(chosen.data).toBeNull();
     expect(searchWithState("", chosen)).toBe("");
 
-    const { page } = storeAt(`?data=${MOSAIC}`);
+    const { page } = storeAt(`?data=${UPDATED}`);
     expect(page.location.search).toBe("");
   });
 
@@ -129,12 +131,12 @@ describe("a version the API does not list", () => {
 
 describe("a link read outside the workspace", () => {
   const versions = [
-    { input_version: MOSAIC, is_default: true },
+    { input_version: UPDATED, is_default: true },
     { input_version: PAPER, is_default: false },
   ];
   it("reads a listed version, and the default or an unknown one as the default", () => {
     expect(chosenData(versions, PAPER)).toBe(PAPER);
-    expect(chosenData(versions, MOSAIC)).toBeNull();
+    expect(chosenData(versions, UPDATED)).toBeNull();
     expect(chosenData(versions, "nowhere")).toBeNull();
     expect(chosenData(versions, null)).toBeNull();
   });
@@ -158,7 +160,7 @@ describe("Back after a switch", () => {
     expect(store.getState().school).toBe(SCHOOL);
   });
 
-  it("returns to the paper's data from the default", () => {
+  it("returns to the earlier data from the default", () => {
     const { store, page } = storeAt(`?data=${PAPER}`);
     store.setState({ data: null });
     expect(page.location.search).toBe("");
@@ -172,9 +174,9 @@ describe("a saved view", () => {
     const onPaper = applyPatch(DEFAULT_STATE, { data: PAPER }, loaded);
     expect(stateFromSearch(viewQuery(onPaper, loaded), loaded).data).toBe(PAPER);
 
-    // Saved on the default, Mosaic's; reopened after the default moved to the paper's data.
+    // Saved on the default, the updated data; reopened after the default moved to the earlier data.
     const q = viewQuery(DEFAULT_STATE, loaded);
-    expect(stateFromSearch(q, { ...loaded, defaultVersion: PAPER }).data).toBe(MOSAIC);
+    expect(stateFromSearch(q, { ...loaded, defaultVersion: PAPER }).data).toBe(UPDATED);
   });
 });
 
@@ -193,19 +195,28 @@ describe("the links between the workspace and the explore page", () => {
 
 describe("the options", () => {
   const file = { kind: "study_file", name: "EXP-15", release: null, fields: [] };
-  const dataset = { kind: "mosaic_dataset", name: "school", release: "PNG-2025.2", fields: [] };
-  const mosaic = { input_version: MOSAIC, is_default: true, sources: [file, dataset] };
-  const paper = { input_version: PAPER, is_default: false, sources: [file] };
+  const dataset = { kind: SOURCE_KIND.locationData, name: "school", release: "PNG-2025.2", fields: [] };
+  const updated = { input_version: UPDATED, is_default: true, sources: [file, dataset] };
+  const october = { input_version: PAPER, is_default: false, sources: [file] };
 
-  it("name Mosaic's version by its release and the paper's by none, Mosaic's first", () => {
-    expect(dataOptions([paper, mosaic])).toEqual([
-      { version: MOSAIC, release: "PNG-2025.2", isDefault: true },
+  it("carry the updated version's release and none for the earlier, the updated first", () => {
+    expect(dataOptions([october, updated])).toEqual([
+      { version: UPDATED, release: "PNG-2025.2", isDefault: true },
       { version: PAPER, release: null, isDefault: false },
     ]);
   });
 
+  it("are named as updated and earlier data, so the later year is not read as the newer data", () => {
+    const words = buildMethod().data;
+    expect(words.option("PNG-2025.2", true)).toBe("Updated data, 2025 sources (default)");
+    expect(words.option(null, false)).toBe("Earlier data, October 2026");
+    expect(words.differs("PNG-2025.2")).toBe(
+      "The updated data is what the current version of the paper uses: six of its inputs, such as air quality, emissions and how many people live nearby, come from 2025 sources. The earlier data is what the paper's earlier version, of 12 October 2026, used: every input comes from the study's own files."
+    );
+  });
+
   it("are not offered when the API holds one version or says nothing", () => {
-    expect(dataOptions([paper])).toBeNull();
+    expect(dataOptions([october])).toBeNull();
     expect(dataOptions([])).toBeNull();
     expect(dataOptions(undefined)).toBeNull();
   });

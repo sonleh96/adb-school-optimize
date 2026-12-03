@@ -28,7 +28,7 @@ import { DEFAULT_COOKIE_OPTIONS } from "@supabase/ssr";
 
 import { CODE_STEP_SECONDS } from "../../app/sign-in/code";
 import { SIGN_IN_OFF_COOKIE } from "../signInOff";
-import { SOURCE_LINE } from "../screening/copy/definitions";
+import { DATA_SOURCES, SOURCE_LINE } from "../screening/copy/definitions";
 import { HOW_IT_WORKS } from "../screening/copy/explainer";
 import { TERMS } from "../screening/copy/terms";
 import { LAYOUT } from "../screening/copy/words";
@@ -135,6 +135,7 @@ export const METHOD = Object.freeze({
     title: "Where the figures come from",
     paragraphs: [
       SOURCE_LINE,
+      ...DATA_SOURCES,
       HOME.research.sentences[1],
       TERMS.emissions.line,
       TERMS.land_cover.line,

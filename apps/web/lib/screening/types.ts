@@ -80,12 +80,23 @@ const isoTime = refine(str, (value, path) =>
 );
 
 /**
- * One entry of a data version's manifest: a study file, or Mosaic's school dataset of one release with the inputs
- * it supplied. For each input, the short names of its sources and how many measured values Mosaic rated at each
- * level (`high`, `medium`, `low`, `unknown`).
+ * The API's names for the two kinds of a data version's manifest entry. The location-data kind keeps the name of the
+ * service the API read that data through; readers never see it, so it is written here once and nowhere else in the
+ * web app (tests/provenance.test.ts holds the copy to that).
+ */
+export const SOURCE_KIND = Object.freeze({
+  studyFile: "study_file",
+  locationData: "mosaic_dataset",
+} as const);
+export type SourceKind = (typeof SOURCE_KIND)[keyof typeof SOURCE_KIND];
+
+/**
+ * One entry of a data version's manifest: a study file, or the location dataset of one release with the inputs it
+ * supplied. For each input, the short names of its primary sources and how many measured values the dataset rated
+ * at each reliability level (`high`, `medium`, `low`, `unknown`).
  */
 const inputSource = obj({
-  kind: looseEnum<"study_file" | "mosaic_dataset">(),
+  kind: looseEnum<SourceKind>(),
   name: str,
   release: nullable(str),
   fields: list(
@@ -368,7 +379,7 @@ export const schoolDetailResponse = obj({
   /** The school's stored inputs as the record gave them; a blank cell is null. */
   inputs: dict(nullable(scalar)),
   /**
-   * What Mosaic said about each input it supplied: `none_found` is a looked-for absence, such as no emission source
+   * What the location dataset said about each input it supplied: `none_found` is a looked-for absence, such as no emission source
    * within 10 km, and `missing`, `failed`, `not_recorded` and `not_applicable` are why an input is null. Empty or
    * absent for the study's files.
    */

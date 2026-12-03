@@ -14,7 +14,7 @@ import type { CopyRuleId, CountBag, PersistenceRule, PersistenceTest } from "./m
 import { sharedSize } from "./rank";
 import { RULE_IDS, urgencyNote } from "./rules";
 import { type Segments, nameSegment, seg, textOf } from "./segments";
-import type { DataSources, SourcedInput } from "./sources";
+import { type DataSources, type SourcedInput, sourcesOf } from "./sources";
 import { STRINGS } from "./strings";
 import { TERMS } from "./terms";
 
@@ -29,7 +29,7 @@ export interface MethodContext {
   readonly sources?: DataSources | null;
 }
 
-// Each input Mosaic can supply, as the sources line names it, in the order the list reads them.
+// Each input the location data can supply, as the sources line names it, in the order the list reads them.
 const SOURCED: readonly (readonly [SourcedInput, string])[] = [
   ["reach", "walking reach"],
   ["air", "air quality"],
@@ -41,7 +41,7 @@ const SOURCED: readonly (readonly [SourcedInput, string])[] = [
 
 /**
  * The method details' line on where the data version's values came from: for the study's files, the files; for a
- * Mosaic version, each input's sources and the release, then the files it still reads. Null without sources.
+ * version with location data, each input's primary sources, then the files it still reads. Null without sources.
  */
 function sourcesLine(sources: DataSources | null | undefined): string | null {
   if (!sources) return null;
@@ -50,10 +50,11 @@ function sourcesLine(sources: DataSources | null | undefined): string | null {
     const words = sources.inputs[input];
     return words ? [`${name} from ${joinList(words.names)}`] : [];
   });
-  if (!sources.release || sourced.length === 0)
+  const from = sourcesOf(sources.release);
+  if (!from || sourced.length === 0)
     return files ? `Data version ${sources.version} comes from the study's files: ${files}.` : null;
   // Each input's sources already join with "and", so the inputs are set apart with semicolons.
-  const lead = `Data version ${sources.version} comes through Mosaic release ${sources.release}: ${sourced.join("; ")}.`;
+  const lead = `Data version ${sources.version} takes these inputs from ${from}: ${sourced.join("; ")}.`;
   return files ? `${lead} Everything else comes from the study's files: ${files}.` : lead;
 }
 
@@ -155,16 +156,21 @@ export function buildMethod(ctx: MethodContext = {}) {
       primaryAria: "Main rule and urgency sensitivity",
       leaveCompare: "Back to the list",
     }),
-    // The choice of the data every list is read from: Mosaic's release or the study's own files, which the paper
-    // scored. Each option names its data version as the line beside the caveat does.
+    // The choice of the data every list is read from: the updated data, whose location inputs come from newer
+    // sources and which the current version of the paper uses, or the study's own files, which the earlier version of
+    // the paper scored (12 October 2026, the date of paper-2026-10-12). "Updated" and "earlier" come first so a reader
+    // who sees two years does not take the later one for the newer data. Each option names its data version as the
+    // line beside the caveat does.
     data: Object.freeze({
       label: "Data",
       aria: "The data the lists are read from",
-      option: (release: string | null, isDefault: boolean) =>
-        `${release ? "Mosaic data" : "The paper's data"}${isDefault ? " (default)" : ""}`,
+      option: (release: string | null, isDefault: boolean) => {
+        const sources = sourcesOf(release);
+        return `${sources ? `Updated data, ${sources}` : "Earlier data, October 2026"}${isDefault ? " (default)" : ""}`;
+      },
       version: (version: string) => `Data version ${version}`,
       differs: (release: string) =>
-        `Mosaic data takes six of the inputs, such as air quality, emissions and how many people live nearby, from Mosaic's release ${release}; the paper's data takes every input from the study's own files, as the paper scored them.`,
+        `The updated data is what the current version of the paper uses: six of its inputs, such as air quality, emissions and how many people live nearby, come from ${sourcesOf(release) ?? "newer sources"}. The earlier data is what the paper's earlier version, of 12 October 2026, used: every input comes from the study's own files.`,
     }),
     list: Object.freeze({
       toUpper: "Show the sensitivity check",

@@ -9,8 +9,8 @@ import base from "../screening.module.css";
 import styles from "./method.module.css";
 
 /**
- * The method details' choice of the data every list is read from: Mosaic's data or the paper's, with one sentence on
- * what differs. Only the method details show it, so the first screen stays as plain as it is. Choosing the default
+ * The method details' choice of the data every list is read from: the updated data or the earlier paper's, with a
+ * sentence on what differs. Only the method details show it, so the first screen stays as plain as it is. Choosing the default
  * leaves `data` out of the address; choosing the other puts its version there, so a link opens the same list.
  */
 export function DataChoice({ method }: { method: Method }) {
