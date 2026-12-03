@@ -241,10 +241,10 @@ describe("the pack", () => {
   it("records a rule once on each data its views show it on, and keeps the default's key as it was (17)", () => {
     const onData: Known = {
       ...known,
-      versions: new Set(["mosaic-1", "paper-1"]),
-      defaultVersion: "mosaic-1",
+      versions: new Set(["updated-1", "paper-1"]),
+      defaultVersion: "updated-1",
     };
-    const states = ["rule=additive_u", "data=paper-1&rule=additive_u", "data=mosaic-1&rule=additive_u"].map(
+    const states = ["rule=additive_u", "data=paper-1&rule=additive_u", "data=updated-1&rule=additive_u"].map(
       (q) => stateOf({ q }, onData)
     );
     const used = rulesUsed(states, onData);
@@ -256,11 +256,11 @@ describe("the pack", () => {
     const file = JSON.parse(
       packText(
         [],
-        used.map((entry) => ({ ...entry, record: record(entry.data ?? "mosaic-1") }))
+        used.map((entry) => ({ ...entry, record: record(entry.data ?? "updated-1") }))
       )
     );
     expect(file.method_record).toEqual({
-      additive_u: ["input_version: mosaic-1"],
+      additive_u: ["input_version: updated-1"],
       "additive_u (paper-1)": ["input_version: paper-1"],
     });
   });

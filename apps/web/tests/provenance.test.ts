@@ -3,22 +3,28 @@
  * details' sources line and the card's sentences, read from the API's `sources` and a school's `provenance`.
  *
  * Failure modes, each with the test that catches it:
- *  1. The paper's version gains Mosaic wording: a release, a Mosaic source or a reliability note appears in a line
- *     that read the same before Mosaic.
+ *  1. The October version, built only from the study's files, gains location-data wording: a source, a year of
+ *     sources or a reliability note appears in a line that read the same before the location data.
  *  2. A `none_found` value reads as missing on the card, or a missing value reads as a finding of none.
  *  3. A version with no `sources` (an API from before them), or a malformed `sources` block, breaks the data version
  *     line or the page's parse.
- *  4. A Mosaic version's line, export first line, help text or method details do not name its release and sources,
- *     or the method details also name a file the version does not read.
- *  5. The low reliability Mosaic gives a value is missing from the help text, said in more than one sentence, or said
- *     of an input Mosaic did not rate low.
+ *  4. The updated version's line, export first line, help text or method details do not say its inputs come from
+ *     2025 sources and name each input's primary sources, or the method details also name a file it does not read.
+ *  5. The low reliability the location data gives a value is missing from the help text, said in more than one
+ *     sentence, or said of an input it did not rate low.
  *  6. The new words break the copy system's rules: a banned word, a dash, a dangling clause.
- *  7. A version where every school has an air-quality figure, as Mosaic's has, says "No schools ... have no
+ *  7. A version where every school has an air-quality figure, as the updated one has, says "No schools ... have no
  *     air-quality figure", a double negative.
+ *  8. A reader-visible string names the service the API read the location data through, or the release's own ID,
+ *     or the web app writes that service's name anywhere but the one constant that holds the API's contract string.
+ *  9. The year of the sources is read wrong from a release ID, or a release ID with no year leaves the words blank.
  *
  * The schools are the API's own saved responses for invented schools (`e2e/fixtures/screening`), and the sources
  * are shaped as the API sends them for `PNG-2025.2`. No real school or value appears here.
  */
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import path from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import {
@@ -31,10 +37,11 @@ import {
   missingValueNote,
   schoolFromDetail,
   sourceSentence,
+  sourcesOf,
 } from "@/lib/screening/copy";
 import { buildMethod } from "@/lib/screening/copy/method";
 import { parseWith } from "@/lib/screening/schema";
-import { type InputSource, rulesResponse, schoolDetailResponse } from "@/lib/screening/types";
+import { type InputSource, SOURCE_KIND, rulesResponse, schoolDetailResponse } from "@/lib/screening/types";
 import { listHead } from "@/lib/screening/workspace/plain-list";
 
 import { KEYS, textProblems } from "./screening/copy/helpers";
@@ -62,13 +69,14 @@ const field = (name: string, names: string[], levels: Record<string, number>) =>
   source_names: names,
   confidence_levels: levels,
 });
-const MOSAIC: InputSource[] = [
+const RELEASE = "PNG-2025.2";
+const LOCATED: InputSource[] = [
   STUDY_FILES[0],
   STUDY_FILES[1],
   {
-    kind: "mosaic_dataset",
-    name: "mosaic school dataset",
-    release: "PNG-2025.2",
+    kind: SOURCE_KIND.locationData,
+    name: "school dataset",
+    release: RELEASE,
     fields: [
       field("walking_catchment_population", ["WorldPop R2025A", "OpenStreetMap roads"], {
         medium: 20,
@@ -82,8 +90,8 @@ const MOSAIC: InputSource[] = [
     ],
   },
 ];
-const paper = dataSources("paper-2026-10-12", STUDY_FILES)!;
-const mosaic = dataSources("mosaic-png-2025-2", MOSAIC)!;
+const october = dataSources("paper-2026-10-12", STUDY_FILES)!;
+const updated = dataSources("paper-2026-12-04", LOCATED)!;
 
 const SOURCED_TERMS = [
   "reach",
@@ -94,7 +102,7 @@ const SOURCED_TERMS = [
   "area_conflict",
 ] as const;
 
-/** A school's detail as the API saves it, with Mosaic's statuses and the inputs they explain. */
+/** A school's detail as the API saves it, with the location data's statuses and the inputs they explain. */
 function detail(
   key: string,
   provenance: { field: string; status: string }[],
@@ -109,21 +117,21 @@ function detail(
 
 // 1 -------------------------------------------------------------------------------------------
 
-describe("the paper's version", () => {
+describe("the October version", () => {
   it("keeps its data version line, export first line and help texts word for word", () => {
-    expect(paper.release).toBeNull();
-    expect(LAYOUT.dataVersion("paper-2026-10-12", DAY, paper.release)).toBe(
+    expect(october.release).toBeNull();
+    expect(LAYOUT.dataVersion("paper-2026-10-12", DAY, october.release)).toBe(
       LAYOUT.dataVersion("paper-2026-10-12", DAY)
     );
     const before = buildTerms();
-    const after = buildTerms({}, undefined, undefined, paper);
+    const after = buildTerms({}, undefined, undefined, october);
     for (const key of SOURCED_TERMS) expect(after[key].help).toBe(before[key].help);
 
     const day = new Date(2026, 11, 3);
     const [first] = listHead(
-      copyFor({ sources: paper }),
+      copyFor({ sources: october }),
       "additive_no_u",
-      { version: "paper-2026-10-12", release: paper.release, status: null },
+      { version: "paper-2026-10-12", release: october.release, status: null },
       day
     );
     // Word for word the first line a list with no release has always had.
@@ -137,7 +145,7 @@ describe("the paper's version", () => {
   });
 
   it("lists only the study's files in the method details", () => {
-    const line = buildMethod({ sources: paper }).sources!;
+    const line = buildMethod({ sources: october }).sources!;
     expect(line).toBe(
       "Data version paper-2026-10-12 comes from the study's files: the school table, EXP-15 and EXP-20."
     );
@@ -219,7 +227,7 @@ describe("a version with no sources", () => {
 
   it("keeps the version and its day when the sources block is malformed", () => {
     const raw = clone(readFixture("rules.json")) as { input_versions: Record<string, unknown>[] };
-    raw.input_versions[0].sources = [{ kind: "mosaic_dataset", release: 7 }];
+    raw.input_versions[0].sources = [{ kind: SOURCE_KIND.locationData, release: 7 }];
     const rules = parseWith(rulesResponse, raw, "rules");
     expect(rules.input_versions?.[0].created_at).toBeTruthy();
     expect(rules.input_versions?.[0].sources).toBeUndefined();
@@ -232,45 +240,44 @@ describe("a version with no sources", () => {
 
 // 4 -------------------------------------------------------------------------------------------
 
-describe("the Mosaic version", () => {
-  it("names the release in the data version line", () => {
-    expect(LAYOUT.dataVersion("mosaic-png-2025-2", DAY, mosaic.release)).toBe(
-      `Data version mosaic-png-2025-2, loaded ${DAY}. Six of its inputs, such as air quality and how many people live nearby, come from the Mosaic data service, release PNG-2025.2.`
+describe("the updated version", () => {
+  it("says six inputs come from 2025 sources in the data version line", () => {
+    expect(LAYOUT.dataVersion("paper-2026-12-04", DAY, updated.release)).toBe(
+      `Data version paper-2026-12-04, loaded ${DAY}. Six of its inputs, such as air quality and how many people live nearby, come from 2025 sources.`
     );
   });
 
-  it("names the method, the date, the data version and the release in the export's first line", () => {
-    const bound = copyFor({ sources: mosaic });
+  it("names the method, the date, the data version and the year of its sources in the export's first line", () => {
+    const bound = copyFor({ sources: updated });
     const day = new Date(2026, 11, 3);
     const [first] = listHead(
       bound,
       "additive_no_u",
-      { version: "mosaic-png-2025-2", release: mosaic.release, status: null },
+      { version: "paper-2026-12-04", release: updated.release, status: null },
       day
     );
     expect(first).toContain(bound.rulePlainName("additive_no_u"));
     expect(first).toContain(bound.formatDay(day));
-    expect(first).toContain("data version mosaic-png-2025-2");
-    expect(first).toContain("PNG-2025.2");
+    expect(first).toContain("data version paper-2026-12-04 (six inputs from 2025 sources).");
   });
 
-  it("names the release's Climate TRACE version in the emissions help text", () => {
-    const help = copyFor({ sources: mosaic }).TERMS.emissions.help;
-    expect(help).toContain("Climate TRACE v5.10.0 through Mosaic release PNG-2025.2");
+  it("names the Climate TRACE version in the emissions help text", () => {
+    const help = copyFor({ sources: updated }).TERMS.emissions.help;
+    expect(help).toContain("Taken from Climate TRACE v5.10.0");
     // The inventory is named once, with its version, not also as the paper's unversioned inventory.
     expect(help).not.toContain("the Climate TRACE inventory");
   });
 
   it("names the land-cover map once, by its source", () => {
-    const help = copyFor({ sources: mosaic }).TERMS.land_cover.help;
+    const help = copyFor({ sources: updated }).TERMS.land_cover.help;
     expect(help.match(/Taken from/g)).toHaveLength(1);
-    expect(help).toContain("Dynamic World 2025 through Mosaic release PNG-2025.2");
+    expect(help).toContain("Taken from Dynamic World 2025.");
   });
 
   it("lists its own sources in the method details and no file it does not read", () => {
-    const line = buildMethod({ sources: mosaic }).sources!;
+    const line = buildMethod({ sources: updated }).sources!;
+    expect(line).toMatch(/^Data version paper-2026-12-04 takes these inputs from 2025 sources: /);
     expect(line).toContain("air quality from CAMS forecasts");
-    expect(line).toContain("Mosaic release PNG-2025.2");
     expect(line).toContain("the school table and EXP-15");
     expect(line).not.toContain("EXP-20");
   });
@@ -279,42 +286,40 @@ describe("the Mosaic version", () => {
 // 5 -------------------------------------------------------------------------------------------
 
 describe("low reliability", () => {
-  const terms = copyFor({ sources: mosaic }).TERMS;
+  const terms = copyFor({ sources: updated }).TERMS;
   const sentences = (text: string) => text.split(/(?<=\.)\s+(?=[A-Z])/);
 
   it("is said once, in one sentence that names CAMS, in the air-quality help text", () => {
     const low = sentences(terms.air_quality.help).filter((s) => /reliability/.test(s));
-    expect(low).toEqual([
-      "Taken from CAMS forecasts through Mosaic release PNG-2025.2, which rates the reliability of every one of these figures as low.",
-    ]);
+    expect(low).toEqual(["Taken from CAMS forecasts, whose figures are all rated low for reliability."]);
   });
 
   it("is said with its count when only some values are low, and not at all when none is", () => {
     expect(terms.reach.help).toContain(
-      "which rates the reliability as low for 2 of the 22 schools it rated."
+      "Taken from WorldPop R2025A and OpenStreetMap roads, whose figure is rated low for reliability at 2 of the 22 schools with a rating."
     );
     expect(terms.land_cover.help).not.toMatch(/reliability/);
     expect(terms.area_activity.help).not.toMatch(/reliability/);
   });
 
-  it("counts only the values Mosaic rated, not those it rated unknown", () => {
-    const sources = dataSources("mosaic-x", [
-      { ...MOSAIC[2], fields: [field("aqi_p95_selected", ["CAMS forecasts"], { low: 2, unknown: 3 })] },
+  it("counts only the values the location data rated, not those it rated unknown", () => {
+    const sources = dataSources("updated-x", [
+      { ...LOCATED[2], fields: [field("aqi_p95_selected", ["CAMS forecasts"], { low: 2, unknown: 3 })] },
     ]);
     expect(sourceSentence(sources, "air")).toBe(
-      "Taken from CAMS forecasts through Mosaic release PNG-2025.2, which rates the reliability of every one of these figures as low."
+      "Taken from CAMS forecasts, whose figures are all rated low for reliability."
     );
   });
 
   it("never reaches the first screen's lines", () => {
-    expect(LAYOUT.dataVersion("mosaic-png-2025-2", DAY, mosaic.release)).not.toMatch(/reliab|low/);
+    expect(LAYOUT.dataVersion("paper-2026-12-04", DAY, updated.release)).not.toMatch(/reliab|low/);
   });
 });
 
 // 6 -------------------------------------------------------------------------------------------
 
 describe("the new words", () => {
-  const sources: DataSources[] = [paper, mosaic];
+  const sources: DataSources[] = [october, updated];
   it.each(sources)("follow the copy system's rules for $version", (s) => {
     const terms = copyFor({ sources: s }).TERMS;
     const lines = [
@@ -340,5 +345,72 @@ describe("an air-quality count of 0", () => {
     const help = buildTerms({ airMissing: 0, ranked: 20, all: 30 }).air_quality.help;
     expect(help).toContain("Every school that can be put in order has an air-quality figure.");
     expect(help).not.toMatch(/\bno air-quality figure/);
+  });
+});
+
+// 8 -------------------------------------------------------------------------------------------
+
+describe("the service the API read the location data through", () => {
+  // The API's contract string for the location-data kind names that service; its name, any way it is cased.
+  const SERVICE = new RegExp(SOURCE_KIND.locationData.split("_")[0], "i");
+
+  it("is never named, nor the release's ID, in a string a reader sees on the updated version", async () => {
+    const bound = copyFor({ sources: updated });
+    const method = buildMethod({ sources: updated });
+    const day = new Date(2026, 11, 3);
+    const name = bound.rulePlainName("additive_no_u");
+    const label = bound.ruleLabel("additive_no_u");
+    const head = { version: "paper-2026-12-04", release: updated.release, status: null };
+    const lines = [
+      ...Object.values(bound.TERMS).flatMap((t) => [t.label, t.line, t.help]),
+      ...Object.values(bound.termsFor("additive_no_u")).flatMap((t) => [t.label, t.line, t.help]),
+      LAYOUT.dataVersion(updated.version, DAY, updated.release),
+      LAYOUT.listMade(name, label, DAY, updated.version, updated.release),
+      LAYOUT.queueMade(name, label, DAY, updated.version, updated.release),
+      ...listHead(bound, "additive_no_u", head, day),
+      method.sources!,
+      method.data.option(updated.release, true),
+      method.data.option(null, false),
+      method.data.differs(updated.release!),
+    ];
+    for (const line of lines) {
+      expect(line, line).not.toMatch(SERVICE);
+      expect(line, line).not.toContain(RELEASE);
+    }
+  });
+
+  it("is written in the web app's code only in the one constant that holds the API's contract string", () => {
+    const root = path.resolve(__dirname, "..");
+    const files = (dir: string): string[] =>
+      readdirSync(dir).flatMap((entry) => {
+        const at = path.join(dir, entry);
+        return statSync(at).isDirectory() ? files(at) : /\.(tsx?|css|mjs|json|md)$/.test(entry) ? [at] : [];
+      });
+    const found = ["app", "components", "lib"]
+      .flatMap((dir) => files(path.join(root, dir)))
+      .flatMap((file) =>
+        readFileSync(file, "utf8")
+          .split("\n")
+          .flatMap((line, i) =>
+            SERVICE.test(line) ? [`${path.relative(root, file)}:${i + 1}: ${line.trim()}`] : []
+          )
+      );
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatch(/^lib\/screening\/types\.ts:\d+: locationData: "/);
+  });
+});
+
+// 9 -------------------------------------------------------------------------------------------
+
+describe("the year of the sources", () => {
+  it("is read from the release's ID, not from its point release", () => {
+    expect(sourcesOf("PNG-2025.2")).toBe("2025 sources");
+    expect(sourcesOf("PNG-2026.10")).toBe("2026 sources");
+  });
+
+  it("falls back to plain words for an ID with no year, and to none for the study's files", () => {
+    expect(sourcesOf("PNG-0000.1")).toBe("newer sources");
+    expect(sourcesOf("spring")).toBe("newer sources");
+    expect(sourcesOf(null)).toBeNull();
   });
 });

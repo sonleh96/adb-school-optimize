@@ -403,7 +403,7 @@ export function schoolFromDetail(detail: SchoolDetailResponse, view: CopyRuleId)
     flags,
     `rules: the school has no result under ${view}`
   );
-  // What Mosaic said about each input it supplied; a version of the study's files says nothing.
+  // What the location data said about each input it supplied; a version of the study's files says nothing.
   const statuses = Object.fromEntries(
     (detail.provenance ?? []).flatMap((p) =>
       INPUT_OF_FIELD[p.field] ? [[INPUT_OF_FIELD[p.field], p.status]] : []

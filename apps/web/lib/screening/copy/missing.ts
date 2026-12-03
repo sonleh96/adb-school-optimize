@@ -261,7 +261,7 @@ export function missingValueNote(school: CopySchool, key: "need" | InputKey): st
       emissions: "emissions",
       land: "land",
     };
-    // Mosaic looked and found none: a finding it reports, worded apart from a blank in a record.
+    // The location data looked and found none: a finding it reports, worded apart from a blank in a record.
     const foundNone = school.statuses?.[key as "air" | "emissions" | "land"] === "none_found";
     const lead = school.unreadable?.includes(reading[key as "air" | "emissions" | "land"])
       ? `The ${what} in the record cannot be read`

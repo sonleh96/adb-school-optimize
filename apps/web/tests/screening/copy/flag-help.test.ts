@@ -8,6 +8,8 @@
  *  2. A true zero reads like the unknown case, or states a school that does not exist.
  *  3. One rule's count is said under the other rule, or under a rule the test did not run for, or the help of one
  *     rule's experiment is worded as the other's.
+ *  4. A data version with no results from a rule's test, as the updated data has before its test is loaded, leaves a
+ *     reader to look for a flag no school can have, or says so of a rule whose test it has.
  * The lists are the API's own saved responses, with the persistence keys taken off a list or its flags set from what
  * a test says (the saved ones hold the circulated rule's only).
  */
@@ -49,9 +51,15 @@ describe("a circulated list with no persistence block", () => {
     expect(countsFromResults(bare, schools)).not.toHaveProperty("flagged");
   });
 
-  it("states no number of schools with the flag, and does not say some have it", () => {
-    expect(help(bare)).not.toMatch(/the flag\.$/);
-    expect(help(bare)).toMatch(/combined-factors rule with urgency \(S\)\.$/);
+  it("states no number of schools with the flag, and says the data has no results from the test", () => {
+    expect(help(bare)).not.toMatch(/\d/);
+    expect(help(bare)).toMatch(
+      /combined-factors rule with urgency \(S\)\. The data shown has no results from that test, so no school shows the flag\.$/
+    );
+  });
+
+  it("says nothing of the kind under the rule whose own test the data has", () => {
+    expect(bound(bare).copy.termsFor("additive_no_u").persistent_flag.help).not.toMatch(/no results/);
   });
 });
 

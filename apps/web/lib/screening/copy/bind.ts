@@ -81,6 +81,10 @@ export function bindCopy(responses: CopyResponses): BoundRecords {
       return test === undefined ? [] : [[l.run.rule_id, test]];
     })
   );
+  // Each rule the stochastic test can run for whose own list says this data has no results from it.
+  const untested = PERSISTENCE_RULES.filter((id) =>
+    lists.some((l) => l.run.rule_id === id && l.persistence === null)
+  );
   return {
     schools,
     copy: copyFor({
@@ -89,6 +93,7 @@ export function bindCopy(responses: CopyResponses): BoundRecords {
       countsByRule,
       margins,
       tests,
+      untested,
       ruleNames,
       sources,
       ...(compare ? pairwiseFromCompare(compare) : {}),
