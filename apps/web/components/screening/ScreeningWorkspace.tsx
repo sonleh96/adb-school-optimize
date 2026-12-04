@@ -1169,6 +1169,7 @@ function Workspace() {
             copy={shown.copy}
             rule={shown.rule}
             version={shown.response.run.input_version}
+            onRetryList={data.retry}
             listed={selectedSchool}
             schools={shown.schools}
             position={position}

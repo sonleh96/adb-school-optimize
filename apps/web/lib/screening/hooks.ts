@@ -1,7 +1,7 @@
 "use client";
 
-import { keepPreviousData, skipToken, useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { type Query, keepPreviousData, skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
 
 import {
   type Pin,
@@ -13,7 +13,7 @@ import {
   fetchScreeningSchool,
 } from "./api";
 import { classifyFailure } from "./errors";
-import type { RuleId, RulesResponse, SchoolKey } from "./types";
+import type { ResultsResponse, RuleId, RulesResponse, SchoolKey } from "./types";
 
 /** Retry what may pass (a failing server, a dropped connection) once; a 401, a 404 or a bad body will not improve. */
 const transient = {
@@ -109,6 +109,42 @@ const askByName = (answer: string | undefined, of: string | undefined, pin: Pin)
   of !== undefined && !pin.inputVersion && answer !== undefined && answer !== of;
 
 /**
+ * Once the data on screen has moved to another version in this tab, a list read that names no version checks with the
+ * API past the browser's copy, which the API lets the browser keep for a minute, so a list read before the move cannot
+ * bring the old version back.
+ */
+let pastBrowserCopy = false;
+
+/** The next list reads check with the API past the browser's copy: a card's record of the version on screen is gone. */
+export function readListsAfresh() {
+  pastBrowserCopy = true;
+}
+
+/**
+ * When the version on screen moves, lists cached from another version are let go, so going back to a rule read before
+ * the move shows its list on the latest data, not the old one: an unused list is dropped, and one in use, such as the
+ * main rule's list the copy reads beside another rule's, is read again.
+ */
+export function useLatestListsOnly(version: string | undefined) {
+  const client = useQueryClient();
+  const last = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (version === undefined) return;
+    const before = last.current;
+    last.current = version;
+    if (before === undefined || before === version) return;
+    pastBrowserCopy = true;
+    const other = (query: Query) => {
+      const asked = query.queryKey[2] as ResultsQuery | null | undefined;
+      const answer = query.state.data as ResultsResponse | undefined;
+      return !asked?.inputVersion && !!answer && answer.run.input_version !== version;
+    };
+    client.removeQueries({ queryKey: ["screening", "results"], type: "inactive", predicate: other });
+    void client.invalidateQueries({ queryKey: ["screening", "results"], type: "active", predicate: other });
+  }, [client, version]);
+}
+
+/**
  * The ordered list of one rule, or nothing while `query` is null.
  * While another rule's list loads, the previous rows stay and `isPlaceholderData` is true, so callers can mark them stale.
  * With `of`, a list of another version is read again by name (see `ofVersion`).
@@ -116,7 +152,7 @@ const askByName = (answer: string | undefined, of: string | undefined, pin: Pin)
 export function useScreeningResults(query: ResultsQuery | null, of?: string) {
   const read = useQuery({
     queryKey: screeningKeys.results(query),
-    queryFn: query ? ({ signal }) => fetchScreeningResults(query, signal) : skipToken,
+    queryFn: query ? ({ signal }) => fetchScreeningResults(query, signal, pastBrowserCopy) : skipToken,
     ...transient,
     placeholderData: keepPreviousData,
   });
