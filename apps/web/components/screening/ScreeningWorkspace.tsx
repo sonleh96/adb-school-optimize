@@ -726,12 +726,10 @@ function Workspace() {
       />
     ) : null;
   // A province or district the link named that the data does not hold.
-  // Or a data version it does not hold.
-  const lostKeys = data.dataLost ? ["data", ...linkLost] : linkLost;
   const linkLostLine =
-    lostKeys.length > 0 ? (
+    linkLost.length > 0 ? (
       <p className={styles.scopeDetail} role="status" data-region="link-lost">
-        {copy.LAYOUT.linkPartMissing(lostKeys)}
+        {copy.LAYOUT.linkPartMissing(linkLost)}
       </p>
     ) : null;
 

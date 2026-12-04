@@ -211,12 +211,9 @@ test("save a fifth view of the screen, open it after a reload, and remove it", a
   await expect(section(page).getByRole("status")).toHaveText("Saved as view 5");
   await expect(viewButtons(page)).toHaveCount(5);
   await expect(viewButtons(page).nth(4)).toHaveText("5Provincial board");
-  // The view names its data and its rule though they are the defaults, so a later change of default does not move it.
+  // The view names its rule though it is the default, so a later change of default does not move it.
   const saved = await page.evaluate((k) => JSON.parse(window.localStorage.getItem(k)!), VIEWS_KEY);
-  expect(saved.views[4]).toEqual({
-    name: "Provincial board",
-    q: `data=synthetic-fixture-v1&rule=additive_no_u&school=${key}`,
-  });
+  expect(saved.views[4]).toEqual({ name: "Provincial board", q: `rule=additive_no_u&school=${key}` });
   // The name a person typed is set apart as a name.
   await expect(viewButtons(page).nth(4).locator("[data-name-kind=saved-view]")).toHaveText(
     "Provincial board"

@@ -113,21 +113,13 @@ export const rulesResponse = obj({
   default_rule_id: RuleId,
   rules: list(rule),
   /**
-   * Every data version loaded, with when it was loaded; the screen names the list's beside the caveat. It dates that
-   * line and lists the data a reader can choose, so a missing key, a bad entry or a time that is no date reads as no
-   * versions, never as a failed page. `is_default` marks the version the API serves when a read names none.
+   * Every data version loaded, with when it was loaded; the screen names the list's beside the caveat. It only dates
+   * that line, so a missing key, a bad entry or a time that is no date reads as no versions, never as a failed page.
    * `sources` names what each version was built from; an API from before it sends none, and the lines that name a
    * source then read as they did before.
    */
   input_versions: tolerant(
-    list(
-      obj({
-        input_version: str,
-        created_at: isoTime,
-        is_default: tolerant(bool),
-        sources: tolerant(list(inputSource)),
-      })
-    )
+    list(obj({ input_version: str, created_at: isoTime, sources: tolerant(list(inputSource)) }))
   ),
 });
 export type RulesResponse = Infer<typeof rulesResponse>;
