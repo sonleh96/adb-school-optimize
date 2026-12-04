@@ -1348,6 +1348,57 @@ li:has(> .row[aria-pressed="true"]) + li > .row::before {
   }
 }
 
+/* ---------- home, the charts page and the guides, at the head of the list ---------- */
+.workspaceNav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--hair-2);
+}
+.root .workspaceNav :is(a, button) {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  cursor: pointer;
+  font: 500 13px/1 var(--sans);
+  color: var(--navy);
+  text-decoration: none;
+  white-space: nowrap;
+}
+/* Wide layouts show the row at the head of the list. The narrow layout's top bar holds it where the bar has room,
+   so a short screen keeps its first school in view; below that width it stays at the head of the list. */
+.inTopBar {
+  display: none;
+}
+
+/* The row's room while its chunk loads: one row of buttons. */
+.navPending {
+  min-height: 45px;
+}
+.root .workspaceNav button:disabled {
+  cursor: default;
+  color: var(--ink-3);
+}
+@media (hover: hover) and (pointer: fine) {
+  .root .workspaceNav :is(a, button:enabled):hover {
+    background: var(--navy-wash);
+  }
+}
+@media (pointer: coarse) {
+  .root .workspaceNav :is(a, button) {
+    min-height: 44px;
+  }
+  .navPending {
+    min-height: 57px;
+  }
+}
+
 /* ---------- the empty card slot says how to fill it ---------- */
 /* Under the actions, or under the map bar when the bar would touch it (MapBar sets --hint-top). Never wider than the
    map right of the zoom buttons. */
@@ -2711,6 +2762,28 @@ li:has(> .row[aria-pressed="true"]) + li > .row::before {
   }
 }
 
+/* The narrow layout's top bar holds the row of Home, the charts page and the guides where it has room for it. */
+@media (min-width: 700px) and (max-width: 1023px) {
+  .inList {
+    display: none;
+  }
+  /* The name and the row share the bar's middle cell: the name at its left, the row at its right. */
+  .topBar .mastName {
+    grid-row: 1;
+  }
+  .topBar .inTopBar {
+    display: flex;
+    flex-wrap: nowrap;
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    padding: 0;
+    border: 0;
+  }
+  .topBar .navPending {
+    min-height: 0;
+  }
+}
 @media (max-width: 1023px) and (max-height: 599px) {
   .root {
     --band: max(160px, 32vh);
