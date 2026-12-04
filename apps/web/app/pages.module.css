@@ -10,7 +10,7 @@
   color: var(--on-navy);
 }
 /* The page's title in white on the deep band, as on the reference's methodology page; its label above in light navy. */
-.head > div > p:first-child {
+.head .headEyebrow {
   color: var(--on-navy-2);
 }
 .title {
@@ -259,6 +259,13 @@
 @media print {
   .contents {
     display: none;
+  }
+  /* On paper the title band is dark words on white, as the navy band and the footer are. */
+  .head {
+    --on-navy: var(--ink);
+    --on-navy-2: var(--ink-2);
+    background: none;
+    color: var(--ink);
   }
   .layout {
     display: block;

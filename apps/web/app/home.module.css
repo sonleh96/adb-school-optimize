@@ -29,8 +29,10 @@
   /* The deep navy of a public page's title band and the footer, after the reference's near-black band. */
   --deep: #0b1a33;
   --edge: color-mix(in srgb, var(--navy) 10%, transparent);
-  /* A raised surface's edge: a hairline ring, not a shadow, as on the reference's flat pages. */
-  --shadow: 0 0 0 1px var(--hair);
+  /* Flat surfaces, as on the reference's pages: a card's own 1 px border is its edge, so nothing casts a shadow. A
+     surface without a border takes `--edge-ring`. */
+  --shadow: none;
+  --edge-ring: 0 0 0 1px var(--hair);
   /* Square corners throughout, after the US Climate Vulnerability Index's methodology page (Son, 4 December 2026). */
   --r-card: 0;
   --r-panel: 0;
@@ -65,8 +67,10 @@
   text-wrap: pretty;
 }
 
-/* Links the hand reaches: a navy ring off the edge, white on the navy surfaces. Never animated. */
-.page a:focus-visible {
+/* Links the hand reaches: a navy ring off the edge, white on the navy surfaces. Never animated. The masthead names its
+   own, because the charts page shares it without this page's root. */
+.page a:focus-visible,
+.masthead a:focus-visible {
   outline: 2px solid var(--navy);
   outline-offset: 3px;
 }
@@ -182,6 +186,13 @@
 .siteNav li a[aria-current="page"] {
   color: var(--navy-2);
   box-shadow: inset 0 -3px 0 var(--navy);
+}
+/* The ring sits inside the link, so its lower edge never lands on the deep band below the bar. */
+.siteNav a:focus-visible {
+  outline-offset: -3px;
+}
+.siteNav .siteNavOpen:focus-visible {
+  outline-color: var(--on-navy);
 }
 @media (hover: hover) and (pointer: fine) {
   .siteNav li a:hover {
@@ -942,7 +953,7 @@
     z-index: 1;
     width: min(100%, 420px);
     background: color-mix(in srgb, var(--paper) 94%, transparent);
-    box-shadow: var(--shadow);
+    box-shadow: var(--edge-ring);
     transform: translateY(-50%);
   }
 }
@@ -956,7 +967,7 @@
   padding: 14px 18px 15px 12px;
   border-radius: 0;
   background: var(--panel);
-  box-shadow: var(--shadow);
+  box-shadow: var(--edge-ring);
 }
 .exampleRow::before {
   content: "";
@@ -1253,6 +1264,7 @@
   /* The pictures stay on screen; on paper the words carry everything, so the credits go with them. */
   .skip,
   .mastButton,
+  .siteNav,
   .actions,
   .arrowLink,
   .footNav,
