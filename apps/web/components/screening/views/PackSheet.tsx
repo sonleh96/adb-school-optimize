@@ -85,7 +85,7 @@ export function usePackSheet(input: PackSheetInput): PackSheet {
     queries: rules.map((rule) => ({
       queryKey: ["screening", "export", "top", rule, PACK_LENGTH, null, null, input.version],
       queryFn: ({ signal }: { signal: AbortSignal }) =>
-        fetchTopList(rule, PACK_LENGTH, { province: null, district: null }, signal),
+        fetchTopList(rule, PACK_LENGTH, { province: null, district: null }, input.version, signal),
       enabled,
       retry: (failures: number, error: Error) =>
         failures < 1 && ["server", "network"].includes(classifyFailure(error)),

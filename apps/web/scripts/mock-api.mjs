@@ -16,11 +16,13 @@ const port = Number(process.env.CI_MOCK_API_PORT ?? 4100);
 // the status to answer with; the body has the API's error envelope shape. A fixture saved with a status of its
 // own (the 404 of the empty dataset) is answered with that status.
 //
+// A read that names the dataset's own version (input_version=...) gets the answer captured without a name, which is
+// the same answer, since each dataset holds one version. A read that names any other version is not answered.
+//
 // A data release, for tests of the screen following the latest data while it is open:
-//   cookie  mock-screening-release=<version>   every answer is the captured one with the dataset's own version
-//           renamed <version>, as the API answers after a release that marks <version> the default. A read that
-//           names <version> or the dataset's own version is answered as the captured read that names none, renamed
-//           to the version it names.
+//   cookie  mock-screening-release=<version>   a read that names no version, or names <version>, gets the captured
+//           answer with the dataset's own version renamed <version>, and the rules list <version> as the default
+//           beside the dataset's own, as the API answers after a release that marks <version> the default.
 //   cookie  mock-screening-cache=api           answers carry the API's Cache-Control headers instead of no-store,
 //           so the browser keeps answers from before a release as it does in production.
 const screeningDir = fileURLToPath(new URL("../e2e/fixtures/screening/", import.meta.url));
@@ -62,9 +64,9 @@ function screeningFixture(dataset, url) {
 /** The version a dataset's captured answers are of, from its captured rules. */
 function datasetVersion(dataset) {
   const entry = dataset.requests.find((e) => e.path.endsWith("/rules") && Object.keys(e.query).length === 0);
-  return entry
-    ? JSON.parse(readFileSync(`${dataset.dir}${entry.file}`, "utf8")).input_versions[0].input_version
-    : null;
+  if (!entry) return null;
+  const rules = JSON.parse(readFileSync(`${dataset.dir}${entry.file}`, "utf8"));
+  return rules.input_versions?.[0]?.input_version ?? null;
 }
 
 // The API's own headers (services/api/app/http_cache.py): a read that names a version keeps longer.
@@ -96,14 +98,17 @@ function answerScreening(request, response, url) {
     return json(response, { error: { code: "mock_failure", message } }, failure);
   }
   const release = choice(request, "mock-screening-release");
-  const own = release ? datasetVersion(dataset) : null;
+  const own = datasetVersion(dataset);
   const named = url.searchParams.get("input_version");
-  let renamed = release;
-  if (release && named !== null && (named === release || named === own)) {
-    renamed = named;
-    url.searchParams.delete("input_version");
+  // A read that names the dataset's own version, or the released one, gets the answer captured without a name: it is
+  // the same answer, since the dataset holds one version. Any other name is not answered.
+  let entry = screeningFixture(dataset, url);
+  let renamed = release && named === null ? release : named;
+  if (!entry && named !== null && (named === own || (release && named === release))) {
+    const unnamed = new URL(url);
+    unnamed.searchParams.delete("input_version");
+    entry = screeningFixture(dataset, unnamed);
   }
-  const entry = screeningFixture(dataset, url);
   if (!entry) {
     const message = `No saved response for ${request.url}`;
     return json(response, { error: { code: "fixture_not_captured", message } }, 501);
@@ -118,7 +123,18 @@ function answerScreening(request, response, url) {
     entry.headers ?? { "Content-Type": "application/json", "Cache-Control": cache }
   );
   const body = readFileSync(`${dataset.dir}${entry.file}`);
-  return response.end(release && own ? body.toString("utf8").replaceAll(own, renamed) : body);
+  if (!own || !renamed || renamed === own) return response.end(body);
+  if (url.pathname.endsWith("/rules")) {
+    // The API lists every version it holds, the released one first and marked as the default.
+    const rules = JSON.parse(body.toString("utf8"));
+    const held = rules.input_versions.map((v) => ({ ...v, is_default: false }));
+    rules.input_versions = [
+      { ...rules.input_versions[0], input_version: renamed, is_default: true },
+      ...held,
+    ];
+    return response.end(JSON.stringify(rules));
+  }
+  return response.end(body.toString("utf8").replaceAll(own, renamed));
 }
 
 function json(response, value, status = 200) {

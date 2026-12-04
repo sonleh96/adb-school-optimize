@@ -140,7 +140,7 @@ export function ExportSheet(props: ExportSheetProps) {
     researchRead.current = controller;
     setResearch("loading");
     try {
-      const got = await fetchTopList(rule as RuleId, n, place, controller.signal);
+      const got = await fetchTopList(rule as RuleId, n, place, props.version, controller.signal);
       saveFile(got.text, got.name ?? `${rule}.csv`, got.type);
       setResearch("idle");
       onNotify(LAYOUT.afterDownloadList);
