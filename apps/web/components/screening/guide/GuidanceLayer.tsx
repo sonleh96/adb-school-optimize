@@ -22,7 +22,6 @@ import { useWorkspaceData, useWorkspaceState } from "../WorkspaceProvider";
 import { reducedMotion } from "./dom";
 import { useActed, useGuidanceFrame, useKeyboardRef, useLayerStore, useLayers } from "./GuidanceProvider";
 import { LazyLayer } from "./GuidanceBoundary";
-import Questions from "../help/Questions";
 import type { GuideData } from "./types";
 import { useLater } from "./useLater";
 import styles from "./guide.module.css";
@@ -389,6 +388,36 @@ function SeenBadge({ copy, n, of }: { copy: BoundCopy; n: number; of: number }) 
 
 /* ------------------------------------------------------------------ Help, and the narrow layout's menu */
 
+// "Questions people ask" loads apart from the list, when the page is first idle or when Help opens, whichever comes
+// first, so the list's first load stays inside its budget. A load that did not arrive is tried again at the next open.
+type QuestionsComponent = (typeof import("../help/Questions"))["default"];
+let questionsLoaded: QuestionsComponent | null = null;
+let questionsLoad: Promise<QuestionsComponent> | null = null;
+function loadQuestions(): Promise<QuestionsComponent> {
+  return (questionsLoad ??= import("../help/Questions").then(
+    (mod) => (questionsLoaded = mod.default),
+    (error: unknown) => {
+      questionsLoad = null;
+      throw error;
+    }
+  ));
+}
+function LazyQuestions(props: { act: MenuAct; queue?: number }) {
+  const [Questions, setQuestions] = useState<QuestionsComponent | null>(() => questionsLoaded);
+  useEffect(() => {
+    if (Questions) return;
+    let live = true;
+    loadQuestions().then(
+      (component) => live && setQuestions(() => component),
+      (error: unknown) => console.error(error)
+    );
+    return () => {
+      live = false;
+    };
+  }, [Questions]);
+  return Questions ? <Questions {...props} /> : null;
+}
+
 /** Wraps a menu choice so it closes the menu and hands focus back to the menu button if nothing else takes it. */
 export type MenuAct = (fn: () => void) => () => void;
 
@@ -515,6 +544,16 @@ export function HelpMenu({ copy, ready }: { copy: BoundCopy; ready: boolean }) {
   const { LAYOUT, HELP } = copy;
   const seen = catalog ? seenCount(memory, catalog) : 0;
   const data = useWorkspaceData();
+  // Fetch the questions once the page is idle, so Help usually opens with them already there.
+  useEffect(() => {
+    const preload = () => void loadQuestions().catch(() => undefined);
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(preload, { timeout: 4000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = window.setTimeout(preload, 2000);
+    return () => window.clearTimeout(id);
+  }, []);
   return (
     <PopMenu
       id="screening-help-menu"
@@ -525,7 +564,7 @@ export function HelpMenu({ copy, ready }: { copy: BoundCopy; ready: boolean }) {
     >
       {(act) => (
         <>
-          <Questions act={act} queue={copy.counts.queue} />
+          <LazyQuestions act={act} queue={copy.counts.queue} />
           <button
             type="button"
             data-region="guides"
