@@ -65,7 +65,11 @@ export function Drivers({
 }) {
   const canSwitch = results.run.rule_id === MAIN && rules.rules.some((r) => r.rule_id === WITH_URGENCY);
   const [withUrgency, setWithUrgency] = useState(false);
-  const other = useScreeningResults(canSwitch && withUrgency ? { rule: WITH_URGENCY } : null);
+  // The other list is of the page's data version, read by its name when a release has moved the latest data on.
+  const other = useScreeningResults(
+    canSwitch && withUrgency ? { rule: WITH_URGENCY } : null,
+    results.run.input_version
+  );
   // Until the other list arrives, the page's own stays on screen, dimmed, so nothing jumps while it loads.
   const waiting = canSwitch && withUrgency && other.data?.run.rule_id !== WITH_URGENCY;
   const list = canSwitch && withUrgency && !waiting ? other.data! : results;
