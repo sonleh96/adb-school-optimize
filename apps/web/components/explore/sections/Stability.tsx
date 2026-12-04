@@ -90,14 +90,17 @@ export function Stability({
   const asked = BUMP_RULES.map((id) =>
     onScreen && id !== rule && offers(id) ? { rule: id as RuleId } : null
   );
+  // Every list is of the page's data version: a release that lands before the section reaches the screen answers a
+  // read with no version from the new data, and that list is read again by the page's version's name.
+  const of = results.run.input_version;
   const reads = [
-    useScreeningResults(asked[0]),
-    useScreeningResults(asked[1]),
-    useScreeningResults(asked[2]),
-    useScreeningResults(asked[3]),
-    useScreeningResults(asked[4]),
-    useScreeningResults(asked[5]),
-    useScreeningResults(asked[6]),
+    useScreeningResults(asked[0], of),
+    useScreeningResults(asked[1], of),
+    useScreeningResults(asked[2], of),
+    useScreeningResults(asked[3], of),
+    useScreeningResults(asked[4], of),
+    useScreeningResults(asked[5], of),
+    useScreeningResults(asked[6], of),
   ];
   // Only a list of the rule it was asked for counts: a read kept while another loads is not that rule's.
   const lists = reads.flatMap((read, i) =>
@@ -130,7 +133,7 @@ export function Stability({
         const plot = frequencyPlot(urgency.schools, "additive_u", urgency.copy.persistenceTest("additive_u"));
         if (plot) out.set("additive_u", plot);
       } catch {
-        // Lists of two data versions, read either side of a reload: the earlier method's test is not drawn.
+        // A list the binding cannot join to the page's: the earlier method's test is not drawn.
       }
     }
     return out;
