@@ -188,12 +188,16 @@ describe("data of other sizes", () => {
       urgencyZero: 0,
       emissionsNone: 0,
       airMissing: 2,
+      // Both range schools lack air quality; one of them lacks emissions and land cover too.
+      rangeAqi: 2,
+      rangeEmissions: 1,
+      rangeLand: 1,
       remotenessOnly: 1,
       queueMissing: 2,
       queueZero: 1,
     });
     expect(P.scope("additive_u").groups).toBe(
-      "5 schools have every input recorded, and two more lack a figure such as air quality and show a range of ranks, so 7 schools can be put in order."
+      "5 schools have every input recorded, and two more lack air-quality, nearby emissions or land-cover figures and show a range of ranks, so 7 schools can be put in order."
     );
     expect(P.scope("additive_u").scopeDetail).toContain(
       "7 schools can be put in order, 5 with every input recorded and 2 that show a range of ranks."
@@ -205,7 +209,9 @@ describe("data of other sizes", () => {
     );
     expect(P.STRINGS.urgencyDefinition).toMatch(/, and no school has 0\.$/);
     expect(P.scope("additive_u").amongAll).toBe("All 7 schools that can be put in order");
-    expect(P.IDEAS.ranges.title).toBe("Two schools show a range because an air-quality figure is missing");
+    expect(P.IDEAS.ranges.title).toBe(
+      "Two schools show a range because air-quality, nearby emissions or land-cover figures are missing"
+    );
     expect(P.IDEAS.queue.title).toBe(
       "Some schools are not in the list yet because their records need verifying"
     );
@@ -265,7 +271,7 @@ describe("data of other sizes", () => {
     ];
     const P = copyFor({ schools });
     expect(P.scope("additive_u").groups).toBe(
-      "2 schools have every input recorded, and one more lacks a figure such as air quality and shows a range of ranks, so 3 schools can be put in order."
+      "2 schools have every input recorded, and one more lacks an air-quality figure and shows a range of ranks, so 3 schools can be put in order."
     );
     expect(
       P.scope("additive_u").listOrder.startsWith("The one school that shows a range is listed where ")
@@ -372,6 +378,9 @@ describe("no schools, and one school", () => {
       urgencyZero: 0,
       emissionsNone: 0,
       airMissing: 0,
+      rangeAqi: 0,
+      rangeEmissions: 0,
+      rangeLand: 0,
       remotenessOnly: 0,
       queueMissing: 0,
       queueZero: 0,

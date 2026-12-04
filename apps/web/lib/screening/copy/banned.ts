@@ -64,7 +64,7 @@ export const BANNED = Object.freeze([
   { pattern: /\bscreening scores?\b/i, why: "Say score: screening reads as a check on people." },
   {
     pattern: /\breading counts as\b|\bcounts? as 0\b(?! or)/i,
-    why: "Reads as scoring zero; say where they would sit if air quality added nothing.",
+    why: "Reads as scoring zero; say where they would sit if the missing figure added nothing.",
   },
   {
     pattern: /random-weight|\b\w+\.json\b|\.csv\b/i,

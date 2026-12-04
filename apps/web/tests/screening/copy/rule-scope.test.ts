@@ -40,7 +40,7 @@ describe("the scope lines", () => {
       "21 schools can be put in order, 16 with every input recorded and 5 that show a range of ranks."
     );
     expect(P.scope("additive_u").groups).toBe(
-      "16 schools have every input recorded, and five more lack a figure such as air quality and show a range of ranks, so 21 schools can be put in order."
+      "16 schools have every input recorded, and five more lack air-quality, nearby emissions or land-cover figures and show a range of ranks, so 21 schools can be put in order."
     );
   });
 
