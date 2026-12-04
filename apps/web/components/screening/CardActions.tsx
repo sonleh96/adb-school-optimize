@@ -3,7 +3,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { Flag, Printer, X } from "lucide-react";
 import { useEffect, useId, useState } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 
 import type { BoundCopy, CopyRuleId, CopySchool, InputKey, ListedSchool } from "@/lib/screening/copy";
 import {
@@ -60,13 +60,31 @@ export function CardActions(props: Props) {
   const { copy, record, data } = props;
   const [printing, setPrinting] = useState(false);
   const [reporting, setReporting] = useState(false);
-  // The page is in the document before the browser lays out the printout, and leaves once the print is done.
+  // The page joins the document before the browser lays out the printout, and print is called from the click itself,
+  // so browsers that allow it only in a reader's gesture still print. A phone's print does not wait for the preview,
+  // and may say the print is done before it has laid out the page, so the page leaves only at the reader's next tap or
+  // key after that, and then the browser's own Print prints the list again.
+  const print = () => {
+    flushSync(() => setPrinting(true));
+    window.print();
+  };
   useEffect(() => {
     if (!printing) return;
-    const done = () => setPrinting(false);
-    window.addEventListener("afterprint", done);
-    window.print();
-    return () => window.removeEventListener("afterprint", done);
+    let done = false;
+    const printed = () => {
+      done = true;
+    };
+    const next = () => {
+      if (done) flushSync(() => setPrinting(false));
+    };
+    window.addEventListener("afterprint", printed);
+    window.addEventListener("pointerdown", next, true);
+    window.addEventListener("keydown", next, true);
+    return () => {
+      window.removeEventListener("afterprint", printed);
+      window.removeEventListener("pointerdown", next, true);
+      window.removeEventListener("keydown", next, true);
+    };
   }, [printing]);
   const ready = record !== null && data !== null;
   return (
@@ -75,7 +93,7 @@ export function CardActions(props: Props) {
         type="button"
         className={css.action}
         disabled={!ready}
-        onClick={() => setPrinting(true)}
+        onClick={print}
         data-testid="print-school"
       >
         <Printer size={14} aria-hidden />
@@ -167,7 +185,7 @@ function SchoolPage({
       <p className={styles.printLine}>
         {CARD_ACTIONS.printedOn(copy.formatDay(new Date()), copy.rulePlainName(rule), copy.ruleLabel(rule))}
       </p>
-      {data.line ? <p className={styles.printLine}>{data.line}</p> : null}
+      <p className={styles.printLine}>{data.line ?? CARD_ACTIONS.dataVersion(data.version)}</p>
       <h3 className={css.name}>{name}</h3>
       <p className={css.meta}>
         {copy.locationLine(listed)}
@@ -320,6 +338,9 @@ function RecordSheet({
               ))}
             </fieldset>
             <p className={css.known}>{CARD_ACTIONS.whatToWrite}</p>
+            <p className={css.known} data-region="record-to">
+              {CARD_ACTIONS.sendsTo(RECORD_CHECK_TO)}
+            </p>
             <p className={css.known}>{CARD_ACTIONS.nothingSent}</p>
           </div>
           <div className={`${sheet.foot} ${css.foot}`}>
@@ -329,12 +350,7 @@ function RecordSheet({
                 {CARD_ACTIONS.cancel}
               </button>
             </Dialog.Close>
-            <a
-              className={`${sheet.primary} ${css.button} ${css.mail}`}
-              href={href}
-              data-region="record-mail"
-              onClick={() => onClose()}
-            >
+            <a className={`${sheet.primary} ${css.button} ${css.mail}`} href={href} data-region="record-mail">
               {CARD_ACTIONS.openEmail}
             </a>
           </div>

@@ -38,7 +38,7 @@
 }
 @media (pointer: coarse) {
   .action {
-    min-height: 40px;
+    min-height: 44px;
   }
 }
 
@@ -99,7 +99,9 @@
   :global(*):has(> .page) > :global([data-region="print"]):not(.page) {
     display: none !important;
   }
+  /* The list printouts before it are hidden, so it starts the first page, not after a page break. */
   .page {
+    break-before: auto !important;
     break-inside: avoid;
   }
   .name {

@@ -6,8 +6,8 @@
  *     open, the caveat, the day, the data version or the address back; or the address pins a data version
  *                                                                      -> the same test
  *  2b. It leaves out how steady the rank is, or says it otherwise than the card -> "the printed page says how steady..."
- *  3. Once the school has printed, the browser's own Print prints the school again instead of the list
- *                                                                       -> the same test
+ *  3. Once the school has printed, the browser's own Print prints the school again instead of the list; or a second
+ *     press prints nothing when the browser never said the first print was done -> the same test
  *  4. A record to verify cannot be printed, or its page gives it a group or a rank -> "a record to verify prints..."
  *  5. The email goes to another address, or leaves out the school ID, the data version, the day, the chosen reason or
  *     the line for what the reader knows; or a reason ticked in the sheet does not reach it
@@ -89,9 +89,17 @@ test("a school in the list prints on one page, with what the card says, and the 
   expect(pageCount(pdf)).toBe(1);
   expect(readFileSync(info.outputPath("school.pdf")).length).toBeGreaterThan(1000);
 
-  // The print is done: the browser's own Print prints the list again.
+  // A second press prints again, even when the browser never said the first print was done.
+  await page.emulateMedia({ media: "screen" });
+  await card(page).getByRole("button", { name: "Print this school" }).click();
+  await expect.poll(() => prints(page)).toBe(2);
+
+  // The print is done, and the reader's next key brings the list back to the browser's own Print.
   await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  await expect(schoolPage(page)).toHaveCount(1);
+  await page.keyboard.press("Shift");
   await expect(schoolPage(page)).toHaveCount(0);
+  await page.emulateMedia({ media: "print" });
   await expect(listPrint(page)).toBeVisible();
 });
 
@@ -189,6 +197,8 @@ test("a record to verify starts with the reasons its record already shows", asyn
     sheet.getByRole("checkbox", { name: "A count, such as classrooms, teachers or houses" })
   ).toBeChecked();
   await expect(sheet).toContainText("The choices its record already shows are ticked.");
+  // A reader whose email does not open still has the address to write to.
+  await expect(sheet.locator("[data-region=record-to]")).toContainText("shle.consultant@adb.org");
   const email = await mail(page);
   expect(email.lines).toContain("What the record shows: Teacher count blank");
   expect(email.lines).toContain("What looks wrong: A count, such as classrooms, teachers or houses");
