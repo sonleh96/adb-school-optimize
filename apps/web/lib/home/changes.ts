@@ -54,8 +54,8 @@ export const ENTRIES: readonly ChangeEntry[] = Object.freeze([
   {
     date: "2026-12-04",
     moves: false,
-    title: "The same 2025 data, with its test results",
-    text: `The 2025 data was loaded again together with the results of the paper's test that changes the factors' shares at random. Schools that stayed in the top 20 in that test show "${TERMS.persistent_flag.label}" again. Every score and rank is the same as on 1 December.`,
+    title: "Same data, with the top 20 flag back",
+    text: `The flag "${TERMS.persistent_flag.label}" shows again on the schools it fits. It comes from a test in the research paper, now run on the 2025 data. Every score and rank is the same as on 1 December.`,
     coverage: {
       title: `How many of the ${SCHOOLS_2026_12} schools have each of the six 2025 inputs`,
       total: SCHOOLS_2026_12,
