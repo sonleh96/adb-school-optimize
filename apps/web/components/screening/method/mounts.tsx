@@ -30,7 +30,7 @@ import { MethodSwitch } from "./MethodSwitch";
 import { useMethod } from "./useMethod";
 
 /** Loads a chunk once; a failed load is tried again on the next call. */
-function once<T>(load: () => Promise<T>): () => Promise<T> {
+export function once<T>(load: () => Promise<T>): () => Promise<T> {
   let pending: Promise<T> | null = null;
   return () =>
     (pending ??= load().catch((error: unknown) => {
@@ -46,7 +46,7 @@ const loadExport = once(() => import("../export/layer"));
  * A chunk's exports, once `wanted` has held or `load` has been called (the switch pointed at, for one). `failed` holds
  * after a load that did not arrive, until `load` tries again.
  */
-function useChunk<T>(load: () => Promise<T>, wanted: boolean) {
+export function useChunk<T>(load: () => Promise<T>, wanted: boolean) {
   const [mod, setMod] = useState<T | null>(null);
   const [failed, setFailed] = useState(false);
   const start = useCallback(() => {
