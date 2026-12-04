@@ -78,6 +78,8 @@ export interface MountInput {
   rules: readonly RuleChoice[] | null;
   /** The list and its data are on screen. */
   ready: boolean;
+  /** The data version of the list on screen; every read shown beside the list is of this version. */
+  version: string;
   stale: boolean;
   rows: readonly ListedRow[];
   ordered: readonly OrderedRow[];
@@ -158,7 +160,7 @@ export function useMethodMounts(input: MountInput): Mounts {
   // Compare mode: the rule compared with (`compare`) and the rule on screen, from the API's comparison of the two.
   const a = (state.compare ?? null) as CopyRuleId | null;
   const pair = comparing && a && rule && a !== rule ? canonicalPair(a, rule) : null;
-  const comparison = useScreeningCompare(pair);
+  const comparison = useScreeningCompare(pair, {}, input.version || undefined);
   const compared = useMemo(
     () => (mod && comparison.data && a && rule ? mod.comparedOf(comparison.data, a, rule, state.k) : null),
     [mod, comparison.data, a, rule, state.k]
@@ -298,6 +300,7 @@ export function useMethodMounts(input: MountInput): Mounts {
         comparedWith={comparing && on ? a : null}
         n={state.n}
         filters={{ prov: state.prov, dist: state.dist, q: state.q, loc: state.loc }}
+        version={input.version}
         list={input.plainList}
         schools={input.schools}
         layer={input.layer}

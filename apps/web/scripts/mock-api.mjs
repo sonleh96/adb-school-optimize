@@ -15,6 +15,14 @@ const port = Number(process.env.CI_MOCK_API_PORT ?? 4100);
 // A failure names the first path segment after /api/v1/screening/ (rules, results, inputs, schools, compare, exports) and
 // the status to answer with; the body has the API's error envelope shape. A fixture saved with a status of its
 // own (the 404 of the empty dataset) is answered with that status.
+//
+// A data release, for tests of the screen following the latest data while it is open:
+//   cookie  mock-screening-release=<version>   every answer is the captured one with the dataset's own version
+//           renamed <version>, as the API answers after a release that marks <version> the default. A read that
+//           names <version> or the dataset's own version is answered as the captured read that names none, renamed
+//           to the version it names.
+//   cookie  mock-screening-cache=api           answers carry the API's Cache-Control headers instead of no-store,
+//           so the browser keeps answers from before a release as it does in production.
 const screeningDir = fileURLToPath(new URL("../e2e/fixtures/screening/", import.meta.url));
 const DEFAULT_DATASET = "default";
 const screeningDatasets = new Map([
@@ -51,6 +59,20 @@ function screeningFixture(dataset, url) {
   );
 }
 
+/** The version a dataset's captured answers are of, from its captured rules. */
+function datasetVersion(dataset) {
+  const entry = dataset.requests.find((e) => e.path.endsWith("/rules") && Object.keys(e.query).length === 0);
+  return entry
+    ? JSON.parse(readFileSync(`${dataset.dir}${entry.file}`, "utf8")).input_versions[0].input_version
+    : null;
+}
+
+// The API's own headers (services/api/app/http_cache.py): a read that names a version keeps longer.
+const API_CACHE = {
+  latest: "private, max-age=60, stale-while-revalidate=120",
+  named: "private, max-age=300, stale-while-revalidate=600",
+};
+
 function screeningFailure(request, url) {
   const route = url.pathname.split("/")[4];
   const wanted = String(choice(request, "mock-screening-fail") ?? "")
@@ -73,17 +95,30 @@ function answerScreening(request, response, url) {
     const message = `The mock was asked to answer ${failure}`;
     return json(response, { error: { code: "mock_failure", message } }, failure);
   }
+  const release = choice(request, "mock-screening-release");
+  const own = release ? datasetVersion(dataset) : null;
+  const named = url.searchParams.get("input_version");
+  let renamed = release;
+  if (release && named !== null && (named === release || named === own)) {
+    renamed = named;
+    url.searchParams.delete("input_version");
+  }
   const entry = screeningFixture(dataset, url);
   if (!entry) {
     const message = `No saved response for ${request.url}`;
     return json(response, { error: { code: "fixture_not_captured", message } }, 501);
   }
   // A download (the top list's CSV) carries the headers the API sent with it; everything else is the API's JSON.
+  const cache =
+    choice(request, "mock-screening-cache") === "api"
+      ? API_CACHE[named === null ? "latest" : "named"]
+      : "no-store";
   response.writeHead(
     entry.status ?? 200,
-    entry.headers ?? { "Content-Type": "application/json", "Cache-Control": "no-store" }
+    entry.headers ?? { "Content-Type": "application/json", "Cache-Control": cache }
   );
-  return response.end(readFileSync(`${dataset.dir}${entry.file}`));
+  const body = readFileSync(`${dataset.dir}${entry.file}`);
+  return response.end(release && own ? body.toString("utf8").replaceAll(own, renamed) : body);
 }
 
 function json(response, value, status = 200) {

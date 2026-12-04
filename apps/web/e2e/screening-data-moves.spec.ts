@@ -1,24 +1,31 @@
 /**
  * The API's latest data can move while a reader has the screen open: a data release marks a new version as the
- * default, and every read that names no version answers from it. Failure modes and the test for each:
- *  1. A list read after the move meets the inputs cached from before it, the join throws, and the reader gets the
- *     failed state with Retry instead of the list                                -> "a list read after the data moves..."
+ * default, and every read that names no version answers from it. The mock API plays the release (its
+ * `mock-screening-release` cookie). Failure modes and the test for each:
+ *  1. A list read after the release meets the inputs cached from before it, the join throws, and the reader gets the
+ *     failed state with Retry instead of the list                         -> "a list read after a release..."
  *  2. The screen joins the new list to the old inputs, or shows a notice, instead of reading the new version's
- *     inputs and showing the list once both match                               -> "a list read after the data moves..."
- *  3. Going back to a rule whose list was read before the move shows the old version again, so the data version
- *     line flips between the two                                                -> "a list read after the data moves..."
- *  4. A second release in the same open tab is not followed, because the tab stopped asking for the latest data
- *     after the first                                                           -> "a list read after the data moves..."
+ *     inputs by name and showing the list once both match                 -> "a list read after a release..."
+ *  3. While the new version's inputs load, the screen drops to its loading line and the reader loses focus
+ *                                                                         -> "a list read after a release..."
+ *  4. A second release in the same open tab is not followed              -> "a list read after a release..."
+ *  5. With the API's cache headers the browser still holds answers from before the release, and a rollback leaves
+ *     answers of the old version cached too. Either mix leaves the screen loading for good
+ *                                                                         -> "with the API's cache headers..."
+ *  6. The research file read before a release is shown beside the new version's list
+ *                                                                         -> "the research file read before..."
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import type { Page } from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
 
 import {
-  ORDERED,
+  APP_ORIGIN,
   RULE,
   expect,
+  ORDERED,
+  keyOf,
   mainRule,
   openRules,
   openWorkspace,
@@ -37,64 +44,138 @@ const NEXT = "release-2026-12-05";
 const LATER = "release-2026-12-06";
 
 const versionLine = (page: Page) => page.locator("[data-region=data-version]:visible");
+const otherRules = (page: Page) => page.locator("[aria-controls=screening-other-rules]");
 
-/**
- * Once `move(version)` is called, every screening read answers as the API does after a release: the same figures,
- * of `version`. A read that names a version is answered as captured, so asking for a new version by name would fail.
- */
-async function releaseLater(page: Page) {
-  let served: string | null = null;
-  const reads: string[] = [];
-  await page.route(/\/api\/v1\/screening\//, async (route) => {
-    const response = await route.fetch();
-    if (served === null) return route.fulfill({ response });
-    reads.push(new URL(route.request().url()).pathname);
-    const body = (await response.text()).replaceAll(LATEST, served);
-    return route.fulfill({ response, body });
+/** The API's default moves to `version`; `LATEST` moves it back to the data the page opened on. */
+async function release(context: BrowserContext, version: string) {
+  await context.addCookies([{ name: "mock-screening-release", value: version, url: APP_ORIGIN }]);
+}
+
+/** Every screening read the page asks the API for by a version's name, as "path version". */
+function namedReads(page: Page): string[] {
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname.startsWith("/api/v1/screening/") && url.searchParams.has("input_version"))
+      asked.push(`${url.pathname} ${url.searchParams.get("input_version")}`);
   });
-  return {
-    move: (version: string) => {
-      served = version;
-      reads.length = 0;
-    },
-    reads,
-  };
+  return asked;
 }
 
 /** Picks one of Other rules, as a reader does. */
 async function pickOtherRule(page: Page, label: string) {
   await openRules(page);
-  await page.locator("[aria-controls=screening-other-rules]").click();
+  await otherRules(page).click();
   await page
     .locator("#screening-other-rules")
     .getByRole("button", { name: new RegExp(`^${label}`) })
     .click();
 }
 
-test("a list read after the data moves shows on the new version, with no error, and stays there", async ({
+/** The list of `rule` is on screen in its own order, under a data version line. */
+async function listShows(page: Page, rule: string) {
+  const keys = orderedNames(rule).map((name) => keyOf(rule, name));
+  await expect
+    .poll(() =>
+      page
+        .locator(`${ORDERED} button[data-school-key]`)
+        .evaluateAll((rows) => rows.map((r) => r.getAttribute("data-school-key")))
+    )
+    .toEqual(keys);
+  await expect(versionLine(page)).toBeVisible();
+}
+
+test("a list read after a release shows on the new version, keeps the reader's place, and follows the next release", async ({
   page,
+  context,
 }) => {
-  const release = await releaseLater(page);
+  const named = namedReads(page);
   await openWorkspace(page);
   await expect(versionLine(page)).toContainText(`Data version ${LATEST}`);
+  expect(named).toEqual([]);
 
-  release.move(NEXT);
+  await release(context, NEXT);
   // A rule whose list the screen has not read yet, so its list comes from the new version.
   await pickOtherRule(page, RULE.needFirst);
   await expect(versionLine(page)).toContainText(`Data version ${NEXT}`);
-  await expect(page.locator(`${ORDERED} button`)).toHaveCount(orderedNames("need_first_u").length);
-  // The inputs were read again, from the new version, rather than joined from the old.
-  expect(release.reads).toContain("/api/v1/screening/inputs");
+  await listShows(page, "need_first_u");
+  // The inputs were read again by the new version's name, not joined from the old.
+  expect(named).toContain(`/api/v1/screening/inputs ${NEXT}`);
+  await expect(otherRules(page)).toBeFocused();
 
-  // The main rule's list was read before the move; going back to it must not bring the old version back.
+  // The main rule's list was read before the release. Going back shows it whole, on its own version.
   await mainRule(page, RULE.main).click();
-  await expect(mainRule(page, RULE.main)).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator(`${ORDERED} button`)).toHaveCount(orderedNames("additive_no_u").length);
-  await expect(versionLine(page)).toContainText(`Data version ${NEXT}`);
+  await listShows(page, "additive_no_u");
+  await expect(versionLine(page)).toContainText(`Data version ${LATEST}`);
 
-  release.move(LATER);
+  await release(context, LATER);
   await pickOtherRule(page, "Largest-factor rule, with urgency");
   await expect(versionLine(page)).toContainText(`Data version ${LATER}`);
-  await expect(page.locator(`${ORDERED} button`)).toHaveCount(orderedNames("bottleneck_u").length);
-  expect(release.reads).toContain("/api/v1/screening/inputs");
+  await listShows(page, "bottleneck_u");
+  expect(named).toContain(`/api/v1/screening/inputs ${LATER}`);
+});
+
+test("with the API's cache headers, a release and a rollback never leave the screen loading", async ({
+  page,
+  context,
+}) => {
+  await context.addCookies([{ name: "mock-screening-cache", value: "api", url: APP_ORIGIN }]);
+  await openWorkspace(page);
+
+  // Answers from before the release stay in the browser for a minute.
+  await release(context, NEXT);
+  await pickOtherRule(page, RULE.needFirst);
+  await expect(versionLine(page)).toContainText(`Data version ${NEXT}`);
+  await listShows(page, "need_first_u");
+
+  // A rollback: the old version is the default again, while the new one's answers are cached.
+  await release(context, LATEST);
+  await pickOtherRule(page, "Largest-factor rule, with urgency");
+  await listShows(page, "bottleneck_u");
+  await expect(versionLine(page)).toContainText(`Data version ${LATEST}`);
+
+  // Forward again, then back to lists read under each version.
+  await release(context, NEXT);
+  await pickOtherRule(page, "Need-first rule, without urgency");
+  await listShows(page, "need_first_no_u");
+  await expect(versionLine(page)).toContainText(`Data version ${NEXT}`);
+  for (const [label, rule] of [
+    ["Largest-factor rule, with urgency", "bottleneck_u"],
+    [RULE.needFirst, "need_first_u"],
+  ]) {
+    await pickOtherRule(page, label);
+    await listShows(page, rule);
+  }
+  await mainRule(page, RULE.main).click();
+  await listShows(page, "additive_no_u");
+});
+
+test("the research file read before a release is not shown beside the new version's list", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const copiedRecord = async () => {
+    await page.getByRole("dialog").getByRole("button", { name: "Copy the method record" }).click();
+    return page.evaluate(() => navigator.clipboard.readText());
+  };
+  await page.clock.install();
+  await openWorkspace(page, "?analyst=1&panel=export");
+  expect(await copiedRecord()).toContain(`input_version: ${LATEST}`);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  await release(context, NEXT);
+  // The screen keeps a list it has read for five minutes; after that it reads the list again, now of the new version.
+  await page.clock.fastForward("06:00");
+  // The method details lay the rules out as their own tiles, so the rule is set as a link would set it.
+  const setRule = (rule: string) =>
+    page.evaluate((r) => window.__screeningWorkspace!.setState({ rule: r }), rule);
+  await setRule("need_first_u");
+  await listShows(page, "need_first_u");
+  await setRule("additive_no_u");
+  await listShows(page, "additive_no_u");
+  await expect(versionLine(page)).toContainText(`Data version ${NEXT}`);
+  await page.getByRole("button", { name: "Download or print the list" }).click();
+  expect(await copiedRecord()).toContain(`input_version: ${NEXT}`);
 });

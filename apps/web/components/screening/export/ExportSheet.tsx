@@ -41,6 +41,8 @@ export interface ExportSheetProps {
   filters: { prov: string | null; dist: string | null; q: string | null; loc: string | null };
   /** The list on screen, which the plain sheet previews and downloads as it stands. */
   list: PlainList;
+  /** The data version of the list on screen. */
+  version: string;
   /** The schools of the list on screen, so a name shows in the one display form (R17). */
   schools: ReadonlyMap<string, CopySchool>;
   layer: HTMLElement | null;
@@ -66,8 +68,8 @@ export function ExportSheet(props: ExportSheetProps) {
   const plain = method === null;
   const place = { province: props.filters.prov, district: props.filters.dist };
   // The plain sheet reads the research file only when asked for it; the method sheet previews it.
-  const read = useTopList(rule as RuleId, n, place, !props.pack && !plain);
-  const pack = usePackSheet({ copy, method, schools, enabled: props.pack, onNotify });
+  const read = useTopList(rule as RuleId, n, place, !props.pack && !plain, props.version);
+  const pack = usePackSheet({ copy, method, schools, version: props.version, enabled: props.pack, onNotify });
   const closeButton = useRef<HTMLButtonElement>(null);
   const file = read.data ?? null;
   const list = file?.list ?? null;

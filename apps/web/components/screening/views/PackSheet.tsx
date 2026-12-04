@@ -49,6 +49,8 @@ export interface PackSheetInput {
   /** The method details' words, when they are on. */
   readonly method: Method | null;
   readonly schools: ReadonlyMap<string, CopySchool>;
+  /** The data version of the list on screen, so a record read before a data release is not shown after it. */
+  readonly version: string;
   /** The tab is showing: only then are the rules' records fetched. */
   readonly enabled: boolean;
   readonly onNotify: (message: string) => void;
@@ -81,7 +83,7 @@ export function usePackSheet(input: PackSheetInput): PackSheet {
   // states), not whatever length the top list tab was left at: the record says what the file holds.
   const records = useQueries({
     queries: rules.map((rule) => ({
-      queryKey: ["screening", "export", "top", rule, PACK_LENGTH, null, null],
+      queryKey: ["screening", "export", "top", rule, PACK_LENGTH, null, null, input.version],
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         fetchTopList(rule, PACK_LENGTH, { province: null, district: null }, signal),
       enabled,
