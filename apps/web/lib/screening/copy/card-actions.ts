@@ -26,6 +26,8 @@ export const CARD_ACTIONS = Object.freeze({
   /** The place band the school's rank falls in (`workspace/bands.ts`), as the map key cuts the list. */
   groupFirst: (hi: number) => `Among the first ${formatCount(hi)}`,
   groupBetween: (lo: string, hi: string) => `From ${lo} to ${hi} in the list`,
+  /** The data version, when the screen's line beside the caveat cannot name the day it was loaded. */
+  dataVersion: (version: string) => `Data version ${version}.`,
   printedOn: (day: string, name: string, label: string) => `Printed on ${day}, under ${name} (${label}).`,
   recordOpen: "What the record leaves open",
   steady: "How steady its rank is",
@@ -46,6 +48,7 @@ export const CARD_ACTIONS = Object.freeze({
     other: "Something else",
   } satisfies Record<RecordReason, string>),
   whatToWrite: "In the email, write what you know, such as the right number of teachers.",
+  sendsTo: (to: string) => `It goes to ${to}. If your email does not open, write to that address yourself.`,
   nothingSent: "The app sends nothing and keeps nothing. You read the email and send it yourself.",
   cancel: "Cancel",
   openEmail: "Open my email",

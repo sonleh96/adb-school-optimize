@@ -115,6 +115,8 @@ describe("the card actions' words", () => {
       W.printedOn("4 December 2026", "the main method", "Combined factors, without urgency"),
       W.linkReport(RECORD_CHECK_TO),
       W.whatToWrite,
+      W.sendsTo(RECORD_CHECK_TO),
+      W.dataVersion("synthetic-fixture-v1"),
       W.sheetLead("Sample School 08"),
       W.sheetKnown,
       W.nothingSent,
