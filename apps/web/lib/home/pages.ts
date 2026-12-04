@@ -33,6 +33,7 @@ import { HOW_IT_WORKS } from "../screening/copy/explainer";
 import { TERMS } from "../screening/copy/terms";
 import { LAYOUT } from "../screening/copy/words";
 
+import { CHANGES } from "./changes";
 import { HOME, SITE } from "./copy";
 
 const DAY = 24 * 60 * 60;
@@ -43,12 +44,18 @@ const SESSION_DAYS = Math.round((DEFAULT_COOKIE_OPTIONS.maxAge ?? 0) / DAY);
 /** The public pages, by address, each with the words a link to it shows. */
 export const PUBLIC_PAGES = Object.freeze({
   method: { href: "/method", label: HOME.method.eyebrow },
+  changes: { href: "/changes", label: CHANGES.title },
   about: { href: "/about", label: `About ${LAYOUT.productName}` },
   privacy: { href: "/privacy", label: "Privacy" },
 });
 
 /** The links every public page and the sign-in page offer, in this order. */
-export const PUBLIC_LINKS = [PUBLIC_PAGES.method, PUBLIC_PAGES.about, PUBLIC_PAGES.privacy] as const;
+export const PUBLIC_LINKS = [
+  PUBLIC_PAGES.method,
+  PUBLIC_PAGES.changes,
+  PUBLIC_PAGES.about,
+  PUBLIC_PAGES.privacy,
+] as const;
 
 /** A section of a public page: a heading and its paragraphs, each paragraph a short run of sentences. */
 export interface PageSection {

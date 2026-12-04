@@ -6,12 +6,13 @@ import { toolAddressFor } from "@/lib/home/toolLink";
 import { SIGN_IN_OFF_COOKIE, SIGN_IN_OFF_VALUE } from "@/lib/signInOff";
 
 // The homepage explains the project to anyone, so it stays public when sign-in is required, and so do the method,
-// about and privacy pages, which are built from the copy alone and hold no school's data. The tool does not, and
+// what changed, about and privacy pages, which are built from the copy alone and hold no school's data. The tool does not, and
 // neither does the explore page, which charts the same schools. A search engine reads robots.txt before anything
 // else, so it is public too. e2e/auth-gate.spec.ts holds every other page and route behind sign-in.
 const PUBLIC_PATHS = new Set([
   "/",
   "/method",
+  "/changes",
   "/about",
   "/privacy",
   "/robots.txt",
