@@ -43,7 +43,7 @@ export function PublicPage({
       <main id="main" tabIndex={-1} className={home.main}>
         <header className={styles.head}>
           <div className={home.wrap}>
-            <p className={home.eyebrow}>{eyebrow}</p>
+            <p className={`${home.eyebrow} ${styles.headEyebrow}`}>{eyebrow}</p>
             <h1 className={styles.title}>{title}</h1>
             <p className={styles.lead}>{lead}</p>
             {note ? <p className={styles.note}>{note}</p> : null}

@@ -29,15 +29,27 @@ const hexOf = (rgb: string) =>
     .join("")}`;
 
 /**
- * Every shown element whose corners are rounded and that is not a circle, and every soft shadow (a blur over 16 px,
- * the most a menu's drop has), as "tag.class radius|shadow". A circle (a map dot, a rank badge, a radio) is allowed,
- * and so are the three things meant to look like real objects: the phone around the homepage's screenshot (and the
- * screen inside it), the method details' layer switch, and the count on a filter button.
+ * Every shown element, ::before or ::after, and SVG rectangle whose corners are rounded and that is not a circle, and
+ * every soft shadow, as "tag.class radius|shadow". A soft shadow is one that blurs over 16 px: a menu's short drop under
+ * its hairline is the most the style allows. A circle (a map dot, a rank badge, a radio) is allowed, and so are the
+ * three things meant to look like real objects: the phone around the homepage's screenshot (and the screen inside it),
+ * the method details' layer switch, and the count on a filter button.
  */
 function roundedOrRaised(page: Page) {
   return page.evaluate(() => {
-    const ALLOWED = /phone|layerSwitch|filterCount/;
+    const ALLOWED = /_(phone|layerSwitch|filterCount)$/;
+    const allowed = (e: Element | null) =>
+      !!e &&
+      String(e.getAttribute("class") ?? "")
+        .split(" ")
+        .some((c) => ALLOWED.test(c));
     const found: string[] = [];
+    // An icon's rectangles are part of its drawing (a printer's tray), not a box on the page.
+    for (const rect of document.querySelectorAll("svg:not(.lucide) rect")) {
+      const rx = parseFloat(rect.getAttribute("rx") ?? "0") || parseFloat(getComputedStyle(rect).rx) || 0;
+      const { width, height } = rect.getBoundingClientRect();
+      if (rx > 0 && width > 0 && rx < Math.min(width, height) / 2 - 1) found.push(`svg rect rx ${rx}`);
+    }
     for (const el of document.querySelectorAll<HTMLElement>("body *")) {
       const box = el.getBoundingClientRect();
       if (box.width === 0 || box.height === 0) continue;
@@ -47,7 +59,13 @@ function roundedOrRaised(page: Page) {
       const own =
         String(el.className).split(" ")[0] || el.getAttribute("type") || el.getAttribute("role") || "";
       const name = `${el.tagName.toLowerCase()}.${own} in ${String(el.parentElement?.className).split(" ")[0]}`;
-      if ([el, el.parentElement].some((e) => e && ALLOWED.test(String(e.className)))) continue;
+      if (allowed(el) || allowed(el.parentElement)) continue;
+      for (const pseudo of ["::before", "::after"]) {
+        const part = getComputedStyle(el, pseudo);
+        if (part.content === "none" || part.display === "none") continue;
+        const r = parseFloat(part.borderTopLeftRadius) || 0;
+        if (r > 0 && !part.borderTopLeftRadius.includes("%")) found.push(`${name}${pseudo} radius ${r}`);
+      }
       // A radius in percent is of the box's own size: 50% on a square is a circle, on anything else a pill.
       const px = (value: string) =>
         value.includes("%")
@@ -90,6 +108,25 @@ test("nothing on the list is rounded or casts a soft shadow, with a card and Hel
   expect(await roundedOrRaised(page)).toEqual([]);
 });
 
+test("nothing is rounded or casts a soft shadow with method details on, a guide open, or the export sheet out", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openWorkspace(page, "?analyst=1&guide=start");
+  await expect(page.getByTestId("guide-rail")).toBeVisible();
+  expect(await roundedOrRaised(page), "method details and the guides").toEqual([]);
+  await page.getByTestId("guide-rail").locator("button[data-guide]").first().click();
+  expect(await roundedOrRaised(page), "a guide's step").toEqual([]);
+  await page.keyboard.press("Escape");
+  await page
+    .getByRole("button", { name: /^Download or print/ })
+    .filter({ visible: true })
+    .first()
+    .click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  expect(await roundedOrRaised(page), "the export sheet").toEqual([]);
+});
+
 test("nothing on the charts page is rounded or casts a soft shadow", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/explore");
@@ -97,7 +134,7 @@ test("nothing on the charts page is rounded or casts a soft shadow", async ({ pa
   expect(await roundedOrRaised(page)).toEqual([]);
 });
 
-for (const { href } of Object.values(PUBLIC_PAGES))
+for (const href of [...Object.values(PUBLIC_PAGES).map((p) => p.href), "/explore"])
   test(`the bar of pages lists every public page on a wide screen and marks ${href}`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(href);
@@ -125,6 +162,8 @@ test("the bar of pages fits on one line with room to spare where it first shows,
   await page.goto(PUBLIC_PAGES.about.href);
   const bar = page.getByRole("navigation", { name: HOME.siteNav });
   await expect(bar).toBeVisible();
+  // Measured in Open Sans, not the fallback face it shows in until the font arrives.
+  await page.evaluate(() => document.fonts.ready);
   const fit = await bar.evaluate((nav) => {
     const row = nav.firstElementChild as HTMLElement;
     const style = getComputedStyle(row);

@@ -52,14 +52,14 @@ export function LeftOutMotif({ className }: MotifProps) {
   return (
     <svg className={className} viewBox="0 0 160 40" aria-hidden="true" focusable="false">
       {blocks.map((b) => (
-        <rect key={b.x} x={b.x} y={13} width={b.width} height={14} rx={2.5} fill={b.fill} />
+        <rect key={b.x} x={b.x} y={13} width={b.width} height={14} fill={b.fill} />
       ))}
       <rect
         x={134}
         y={13}
         width={18}
         height={14}
-        rx={2.5}
+
         fill="none"
         stroke={RANGE_RING_HEX}
         strokeWidth={1.5}
@@ -80,7 +80,7 @@ export function RunsMotif({ className }: MotifProps) {
           y={9}
           width={22}
           height={22}
-          rx={6}
+
           fill={i < 4 ? NAVY : MARK_PAPER_HEX}
           stroke={i < 4 ? NAVY : RANGE_RING_HEX}
           strokeWidth={1.5}
