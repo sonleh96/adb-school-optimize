@@ -270,6 +270,9 @@ describe("one school that shows a range", () => {
     expect(text([complete("a"), range("r"), range("q")])).toMatch(
       /For the two schools that show a range, adding it back can still move their possible ranks\.$/
     );
+    // With every school given one rank there is no range to move, so the sentence is left out.
+    expect(text([complete("a"), complete("b")])).not.toMatch(/show a range|possible ranks/);
+    expect(text([complete("a"), complete("b")])).toMatch(/the largest move for any school is 2 ranks\.$/);
   });
 });
 

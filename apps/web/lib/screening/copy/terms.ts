@@ -23,7 +23,7 @@ import {
   urgencyDefinition,
   type Reads,
 } from "./counts";
-import type { CopyRuleId, CountBag, Term } from "./model";
+import type { CopyRuleId, CountBag, PersistenceRule, Term } from "./model";
 import { type DataSources, type SourcedInput, sourceSentence } from "./sources";
 
 /* ------------------------------------------------------------- term map */
@@ -48,12 +48,16 @@ const flaggedLine = (c: CountBag): string => {
  * What the flag means, per rule: each test is its own experiment and each flag shows only under its own rule. Without
  * a rule the help says so for both, and states no count, because a count belongs to one rule's test.
  */
-function persistentHelp(c: CountBag, ruleId?: CopyRuleId): string {
+function persistentHelp(c: CountBag, ruleId?: CopyRuleId, untested: readonly PersistenceRule[] = []): string {
+  // A data version can have no results from a rule's test, as a version is before its test is loaded: then no school
+  // carries the flag, and the help says so instead of a count.
+  const none = " The data shown has no results from that test, so no school shows the flag.";
   if (ruleId === "additive_no_u")
-    return `That test was run for the paper's main rule: new shares were drawn for the six factors it uses, so it is a fresh run for this rule and not a measure of what the urgency rating changes. The flag shows only under the combined-factors rule without urgency (S0); the rule with urgency has its own.${flaggedLine(c)}`;
+    return `That test was run for the paper's main rule: new shares were drawn for the six factors it uses, so it is a fresh run for this rule and not a measure of what the urgency rating changes. The flag shows only under the combined-factors rule without urgency (S0); the rule with urgency has its own.${untested.includes(ruleId) ? none : flaggedLine(c)}`;
   if (ruleId === "additive_u")
-    return `That test is the circulated paper's experiment, which included urgency. It is not a result for the rule without urgency, which has its own, so the flag shows only under the combined-factors rule with urgency (S).${flaggedLine(c)}`;
-  return "The paper ran the test for two rules, the combined-factors rule without urgency (S0) and the combined-factors rule with urgency (S), each as its own experiment. A flag shows only under the rule whose test found it, and is never read as the other rule's result.";
+    return `That test is the circulated paper's experiment, which included urgency. It is not a result for the rule without urgency, which has its own, so the flag shows only under the combined-factors rule with urgency (S).${untested.includes(ruleId) ? none : flaggedLine(c)}`;
+  const neither = untested.includes("additive_no_u") && untested.includes("additive_u");
+  return `The paper ran the test for two rules, the combined-factors rule without urgency (S0) and the combined-factors rule with urgency (S), each as its own experiment. A flag shows only under the rule whose test found it, and is never read as the other rule's result.${neither ? " The data shown has no results from either test, so no school shows the flag." : ""}`;
 }
 
 /**
@@ -62,21 +66,23 @@ function persistentHelp(c: CountBag, ruleId?: CopyRuleId): string {
  * per rule as `termsFor(ruleId)`; the bound `TERMS` is worded without group sizes (see `groupFree`).
  */
 /**
- * The term map. `sources` names where a Mosaic version's inputs came from: each input it supplied gets one more
- * sentence in its help text. Without it, or for the study's files, the help text reads as it always has.
+ * The term map. `sources` names where a version's location inputs came from: each input it supplied gets the words
+ * that name its primary sources in its help text. Without it, or for the study's files, the help text reads as it
+ * always has.
  */
 export function buildTerms(
   c: CountBag = {},
   reads?: Reads,
   ruleId?: CopyRuleId,
-  sources?: DataSources | null
+  sources?: DataSources | null,
+  untested?: readonly PersistenceRule[]
 ) {
-  // An input's help text, with the sentence that names its Mosaic source and release when it has one.
+  // An input's help text, with the words that name its primary sources when it comes from the location data.
   const sourced = (input: SourcedInput, help: string): string => {
     const sentence = sourceSentence(sources, input);
     return sentence ? `${help} ${sentence}` : help;
   };
-  const fromMosaic = (input: SourcedInput): boolean => sourceSentence(sources, input) !== null;
+  const fromLocationData = (input: SourcedInput): boolean => sourceSentence(sources, input) !== null;
   const terms = {
     screening: {
       technical: "Inspection screening",
@@ -258,8 +264,8 @@ export function buildTerms(
       label: "Nearby emissions",
       line: "Greenhouse gases recorded for fixed sources within 10 km of the school.",
       help: [
-        // On a Mosaic version the source sentence at the end names the inventory with its version.
-        fromMosaic("emissions")
+        // When the input comes from the location data, the source words at the end name the inventory with its version.
+        fromLocationData("emissions")
           ? "The sum of yearly CO2-equivalent emissions from fixed point sources within 10 km, log-scaled and rescaled."
           : "The sum of yearly CO2-equivalent emissions from fixed point sources within 10 km in the Climate TRACE inventory, log-scaled and rescaled.",
         known(c, "emissionsNone") && known(c, "ranked")
@@ -276,10 +282,10 @@ export function buildTerms(
       technical: "Land-cover context, L",
       label: "Land cover (water and flooded vegetation)",
       line: "The share of the area within 500 m of the school that satellite maps class as water or flooded vegetation.",
-      // On a Mosaic version the source sentence names the map, so the first sentence does not name one too.
+      // When the input comes from the location data, the source words name the map, so the first sentence does not.
       help: sourced(
         "land",
-        `${fromMosaic("land") ? "A fraction from 0 to 1" : "Taken from a 2025 satellite land-cover map, as a fraction from 0 to 1"}. A value of 0 means none of the area was classed that way. It says nothing about site safety, and it is never added to air quality or emissions.`
+        `${fromLocationData("land") ? "A fraction from 0 to 1" : "Taken from a 2025 satellite land-cover map, as a fraction from 0 to 1"}. A value of 0 means none of the area was classed that way. It says nothing about site safety, and it is never added to air quality or emissions.`
       ),
       where: "Breakdown, reason sentences",
     },
@@ -462,7 +468,7 @@ export function buildTerms(
       technical: "Persistent candidate (0.80 list, per rule)",
       label: "Often in the top 20 when shares change",
       line: "In the paper's test that changed the factors' shares at random, it stayed in the top 20 in at least 8 of every 10 tries, in each of the three test settings.",
-      help: persistentHelp(c, ruleId),
+      help: persistentHelp(c, ruleId, untested),
       where: "School panel under the rules with a test, each with its own",
     },
     shortlist: {

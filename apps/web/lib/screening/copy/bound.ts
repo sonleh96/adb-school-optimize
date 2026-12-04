@@ -120,10 +120,15 @@ export type CopyData = {
   /** How each persistence test was drawn (its own list's provenance block), by rule, for the method details. */
   readonly tests?: Partial<Record<PersistenceRule, PersistenceTest>>;
   /**
-   * Where the data version's values came from (`dataSources`): the help text and the method details name a Mosaic
-   * version's sources and release from it. Absent, or a version of the study's files, they read as before.
+   * Where the data version's values came from (`dataSources`): the help text and the method details name the primary
+   * sources of a version with location data from it. Absent, or a version of the study's files, they read as before.
    */
   readonly sources?: DataSources | null;
+  /**
+   * The rules the stochastic test ran for whose own list says this data version has no results from it (its
+   * provenance block is null), so the flag's help can say no school carries it. A list not yet loaded says nothing.
+   */
+  readonly untested?: readonly PersistenceRule[];
 } & (
   | { readonly schools?: readonly CopySchool[]; readonly counts?: CountBag }
   | { readonly schools?: readonly PlacedSchool[]; readonly counts: CountBag }
@@ -168,7 +173,8 @@ export function copyFor(data: CopyData = {}) {
   // screen shows under a rule comes from that rule's own counts (`termsFor`, `scope`).
   const main = countsOf(withCounts(), PRIMARY_RULE) ?? {};
   const sources = data.sources ?? null;
-  const terms = buildTerms(groupFree(c), undefined, undefined, sources);
+  const untested = data.untested ?? [];
+  const terms = buildTerms(groupFree(c), undefined, undefined, sources, untested);
   const countsFor = (ruleId: CopyRuleId): CountBag => {
     const own = countsOf(withCounts(), ruleId);
     if (own === c) return own;
@@ -217,7 +223,8 @@ export function copyFor(data: CopyData = {}) {
         m.buildMethod({ counts: countsFor(ruleId), reads: ruleReads(ruleId), tests: data.tests, sources })
       ),
     /** The terms worded for one rule: its group sizes and the inputs it reads. */
-    termsFor: (ruleId: CopyRuleId) => buildTerms(countsFor(ruleId), ruleReads(ruleId), ruleId, sources),
+    termsFor: (ruleId: CopyRuleId) =>
+      buildTerms(countsFor(ruleId), ruleReads(ruleId), ruleId, sources, untested),
     /** Where the data version's values came from, or null when the API did not say. */
     sources,
     groupsSentence: (ruleId: CopyRuleId) => groupsSentence(countsOf(withCounts(), ruleId), ruleReads(ruleId)),

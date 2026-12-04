@@ -5,7 +5,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { dataInSearch, screeningHref } from "@/lib/screening/data-address";
 
 /**
- * The way back to the workspace, on the data this page shows: a reader who chose the paper's data there and came here
+ * The way back to the workspace, on the data this page shows: a reader who chose the earlier data there and came here
  * goes back to the paper's list. The server renders the plain address; the browser adds the data once it has read it.
  * A version the API does not list is dropped by the workspace, as from any link.
  */

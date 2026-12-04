@@ -254,7 +254,7 @@ export function inputSentence(school: CopySchool, key: InputKey): string {
       const q = school.raw.Q_raw;
       if (q != null && school.missing_env?.aqi)
         return "Its air-quality figure is recorded, but the tool cannot use it, so it is not counted as 0.";
-      // Mosaic looked and found no figure: an absence it reports, not a blank in a record.
+      // The location data looked and found no figure: an absence it reports, not a blank in a record.
       if (q == null && school.statuses?.air === "none_found")
         return "No air-quality figure was found for its location, so it is not counted as 0.";
       return q == null
@@ -265,7 +265,7 @@ export function inputSentence(school: CopySchool, key: InputKey): string {
       const e = school.raw.E_raw;
       if (e != null && school.missing_env?.emissions)
         return "Its nearby emissions figure is recorded, but the tool cannot use it, so it is not counted as 0.";
-      // Mosaic looked within 10 km and found no source: that is a finding of none, whatever value it was stored as.
+      // The location data looked within 10 km and found no source: a finding of none, whatever value it was stored as.
       if (school.statuses?.emissions === "none_found")
         return "The Climate TRACE inventory lists no fixed emission sources within 10 km.";
       if (e == null) return "Its nearby emissions figure is not recorded, so it is not counted as 0.";

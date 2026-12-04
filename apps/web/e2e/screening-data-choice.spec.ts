@@ -25,6 +25,8 @@ import { readFileSync } from "node:fs";
 
 import type { Page } from "@playwright/test";
 
+import { SOURCE_KIND } from "../lib/screening/types";
+
 import {
   MAIN_RULE,
   ORDERED,
@@ -42,12 +44,12 @@ test.use({ viewport: { width: 1440, height: 900 } });
 
 const DEFAULT = "synthetic-fixture-v1";
 const OTHER = "synthetic-paper-v1";
-const RELEASE = "PNG-0000.1";
+const RELEASE = "PNG-2025.2";
 
 /**
- * Serves a second data version beside the fixture's: the default becomes a Mosaic version of `RELEASE`, and `OTHER`
- * a version of the study's files. A read of `OTHER` is the fixture's read under its name, its list `listDelay` ms late
- * and the rules `rulesDelay` ms late.
+ * Serves a second data version beside the fixture's: the default becomes a version with location data of `RELEASE`,
+ * and `OTHER` a version of the study's files. A read of `OTHER` is the fixture's read under its name, its list
+ * `listDelay` ms late and the rules `rulesDelay` ms late.
  */
 async function twoVersions(page: Page, listDelay = 0, rulesDelay = 0) {
   await page.route(/\/api\/v1\/screening\//, async (route) => {
@@ -57,8 +59,11 @@ async function twoVersions(page: Page, listDelay = 0, rulesDelay = 0) {
       const body = await response.json();
       if (rulesDelay) await new Promise((r) => setTimeout(r, rulesDelay));
       const [version] = body.input_versions;
-      const file = { kind: "study_file", name: "invented records", release: null, fields: [] };
-      version.sources = [file, { kind: "mosaic_dataset", name: "school", release: RELEASE, fields: [] }];
+      const file = { kind: SOURCE_KIND.studyFile, name: "invented records", release: null, fields: [] };
+      version.sources = [
+        file,
+        { kind: SOURCE_KIND.locationData, name: "school", release: RELEASE, fields: [] },
+      ];
       body.input_versions.push({ ...version, input_version: OTHER, is_default: false, sources: [file] });
       return route.fulfill({ response, json: body });
     }
@@ -85,10 +90,15 @@ test("the choice sits in the method details, and names the chosen data in the ad
 
   await page.goto("/screening?analyst=1");
   await waitForMap(page);
-  await expect(tile(page, DEFAULT)).toHaveText(`Mosaic data (default)Data version ${DEFAULT}`);
-  await expect(tile(page, OTHER)).toHaveText(`The paper's dataData version ${OTHER}`);
+  await expect(tile(page, DEFAULT)).toHaveText(`Updated data, 2025 sources (default)Data version ${DEFAULT}`);
+  // The synthetic version's ID holds no paper date, so its tile gives none.
+  await expect(tile(page, OTHER)).toHaveText(`Earlier dataData version ${OTHER}`);
   await expect(tile(page, DEFAULT)).toHaveAttribute("aria-pressed", "true");
-  await expect(choice(page)).toContainText(`Mosaic's release ${RELEASE}`);
+  await expect(choice(page)).toContainText("come from 2025 sources");
+  await expect(choice(page)).not.toContainText(RELEASE);
+  await expect(versionLine(page)).toContainText("Six of its inputs");
+  await expect(versionLine(page)).not.toContainText(RELEASE);
+  await expect(page.locator("body")).not.toContainText(RELEASE);
 
   await tile(page, OTHER).click();
   await expect(versionLine(page)).toContainText(`Data version ${OTHER}`);

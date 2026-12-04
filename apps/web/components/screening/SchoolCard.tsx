@@ -494,7 +494,7 @@ function WhyItSitsHere({
   );
 }
 
-/** The inputs whose Mosaic status the card can word: the ones it shows a row for. */
+/** The inputs whose location-data status the card can word: the ones it shows a row for. */
 const isSourced = (key: InputKey): key is "reach" | "air" | "emissions" | "land" =>
   key === "reach" || key === "air" || key === "emissions" || key === "land";
 
@@ -545,8 +545,8 @@ function InNumbers({ copy, rule, school }: { copy: BoundCopy; rule: CopyRuleId; 
         ) : (
           <>
             <span className={styles.numValue}>{f3(value)}</span>
-            {/* Mosaic looked and found none, such as no emission source within 10 km: a finding, said once here so
-                the 0 is not read as a blank. */}
+            {/* The location data looked and found none, such as no emission source within 10 km: a finding,
+                said once here so the 0 is not read as a blank. */}
             {isSourced(key) && school.statuses?.[key] === "none_found" ? (
               <span className={styles.numFull} data-region="none-found">
                 {copy.inputSentence(school, key)}
