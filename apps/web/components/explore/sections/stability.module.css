@@ -122,12 +122,14 @@
   text-wrap: balance;
   font-variant-numeric: tabular-nums;
 }
-/* On a phone a column is about 31 px wide. Its range takes the whole width, one size smaller, so "under", the widest
-   word, stays clear of the hairlines however the system draws the font. */
+/* On a phone a column is about 31 px wide. Its range takes the whole width, one size smaller and set a little tighter,
+   so "under", the widest word, stays clear of the hairlines however the system draws Open Sans (Linux sets it about
+   2 px wider here than a Mac). */
 @container (max-width: 399px) {
   .columns > span {
     padding-inline: 0;
-    font-size: 10.5px;
+    font-size: 10px;
+    letter-spacing: -0.04em;
   }
 }
 .columns > span + span {
