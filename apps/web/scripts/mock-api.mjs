@@ -25,6 +25,8 @@ const port = Number(process.env.CI_MOCK_API_PORT ?? 4100);
 //           beside the dataset's own, as the API answers after a release that marks <version> the default.
 //   cookie  mock-screening-cache=api           answers carry the API's Cache-Control headers instead of no-store,
 //           so the browser keeps answers from before a release as it does in production.
+//   cookie  mock-screening-deleted=<version>   the release also deleted <version>: a read that names it is not found,
+//           and the rules no longer list it.
 const screeningDir = fileURLToPath(new URL("../e2e/fixtures/screening/", import.meta.url));
 const DEFAULT_DATASET = "default";
 const screeningDatasets = new Map([
@@ -100,6 +102,11 @@ function answerScreening(request, response, url) {
   const release = choice(request, "mock-screening-release");
   const own = datasetVersion(dataset);
   const named = url.searchParams.get("input_version");
+  const deleted = choice(request, "mock-screening-deleted");
+  if (deleted && named === deleted) {
+    const message = `Input version ${deleted} is not held`;
+    return json(response, { error: { code: "not_found", message } }, 404);
+  }
   // A read that names the dataset's own version, or the released one, gets the answer captured without a name: it is
   // the same answer, since the dataset holds one version. Any other name is not answered.
   let entry = screeningFixture(dataset, url);
@@ -127,7 +134,9 @@ function answerScreening(request, response, url) {
   if (url.pathname.endsWith("/rules")) {
     // The API lists every version it holds, the released one first and marked as the default.
     const rules = JSON.parse(body.toString("utf8"));
-    const held = rules.input_versions.map((v) => ({ ...v, is_default: false }));
+    const held = rules.input_versions
+      .filter((v) => v.input_version !== deleted)
+      .map((v) => ({ ...v, is_default: false }));
     rules.input_versions = [
       { ...rules.input_versions[0], input_version: renamed, is_default: true },
       ...held,

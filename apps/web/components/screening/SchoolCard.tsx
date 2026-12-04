@@ -15,7 +15,8 @@ import {
   inList,
   schoolFromDetail,
 } from "@/lib/screening/copy";
-import { useScreeningSchool } from "@/lib/screening/hooks";
+import { classifyFailure } from "@/lib/screening/errors";
+import { readListsAfresh, useScreeningSchool } from "@/lib/screening/hooks";
 import type { SchoolDetailResponse, SchoolKey } from "@/lib/screening/types";
 import { scoreRangeOf } from "@/lib/screening/workspace/score";
 import { whyBlocks } from "@/lib/screening/workspace/why";
@@ -86,6 +87,8 @@ interface CardProps {
   rule: CopyRuleId;
   /** The data version of the list on screen; a record of another version is read again by name. */
   version: string;
+  /** Reads the list again. A record the API no longer holds under the list's version needs the list read afresh. */
+  onRetryList?: () => void;
   /** The school as the list holds it; the card opens with this while the full record loads. */
   listed: ListedSchool;
   /** Every school of the list as a whole record: for ties, twins, and how each part of school need compares. */
@@ -110,6 +113,16 @@ export function SchoolCard(props: CardProps) {
   const { copy, rule, version, listed, schools, position, docked, stale, onStep, onClose, methodLayer } =
     props;
   const detail = useScreeningSchool(listed.id as SchoolKey, {}, version);
+  // A release can delete the version the list on screen was read from. Its records are gone then, so Retry reads the
+  // list again, past the browser's copy, and the card follows the list onto the latest data.
+  const retryRecord = () => {
+    if (props.onRetryList && detail.isError && classifyFailure(detail.error) === "not_found") {
+      readListsAfresh();
+      props.onRetryList();
+      return;
+    }
+    void detail.refetch();
+  };
   const record = useMemo((): CopySchool | null => {
     if (!detail.data) return null;
     try {
@@ -245,7 +258,7 @@ export function SchoolCard(props: CardProps) {
             <CardPending
               failed={detail.isError || (detail.isSuccess && record === null)}
               copy={copy}
-              retry={detail.refetch}
+              retry={retryRecord}
             />
           )
         ) : (
@@ -271,7 +284,7 @@ export function SchoolCard(props: CardProps) {
               <CardPending
                 failed={detail.isError || (detail.isSuccess && record === null)}
                 copy={copy}
-                retry={detail.refetch}
+                retry={retryRecord}
               />
             ) : queued ? (
               <IncompleteRecord copy={copy} rule={rule} school={record} />

@@ -79,7 +79,12 @@ export function fetchScreeningRules(signal?: AbortSignal, fresh = false): Promis
   return read(rulesResponse, screeningUrl("/rules", {}), "Screening rules", signal, fresh);
 }
 
-export function fetchScreeningResults(query: ResultsQuery, signal?: AbortSignal): Promise<ResultsResponse> {
+/** One rule's list. `fresh` checks with the API past any answer the browser keeps. */
+export function fetchScreeningResults(
+  query: ResultsQuery,
+  signal?: AbortSignal,
+  fresh = false
+): Promise<ResultsResponse> {
   const url = screeningUrl("/results", {
     rule: query.rule,
     placement: query.placement,
@@ -87,7 +92,7 @@ export function fetchScreeningResults(query: ResultsQuery, signal?: AbortSignal)
     district: query.district,
     ...pinParams(query),
   });
-  return read(resultsResponse, url, "Screening results", signal);
+  return read(resultsResponse, url, "Screening results", signal, fresh);
 }
 
 export function fetchScreeningSchool(

@@ -29,6 +29,7 @@ import {
   type RulePair,
   useScreeningCompare,
   useScreeningInputs,
+  useLatestListsOnly,
   useRulesNaming,
   useScreeningResults,
   useScreeningRules,
@@ -141,6 +142,7 @@ export function useScreeningData(): ScreeningData {
   // screen is open, so a read of another version is asked for again by name (`of`), and the screen keeps what it
   // showed until both match.
   const version = data?.run.input_version;
+  useLatestListsOnly(version);
   // Every school's stored inputs in one read: the rows' reasons and missing details need no request per school.
   const inputs = useScreeningInputs(urlRead, {}, version);
   const mainCompare = useScreeningCompare(urlRead ? MAIN_PAIR : null, {}, version);

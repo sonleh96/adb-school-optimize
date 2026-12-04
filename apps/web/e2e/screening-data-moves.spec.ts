@@ -16,6 +16,10 @@
  *     latest data is shown beside a list read before the release        -> "the research file read before..."
  *  7. Inputs read again after a release, as a stale read, answer from it while the list is still the old version's,
  *     and the screen drops to its loading line and closes the card meanwhile    -> "a read that answers from a release..."
+ *  8. Going back to a rule whose list was read before the release shows that list on the old version, against "the
+ *     webapp always shows the latest data"                                 -> "a list read after a release..."
+ *  9. A release that deletes the old version leaves a card opened on the old list failed, with a Retry that asks for
+ *     the deleted record again and can never succeed                      -> "a card on a version the release deleted..."
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -107,10 +111,10 @@ test("a list read after a release shows on the new version, keeps the reader's p
   expect(named).toContain(`/api/v1/screening/inputs ${NEXT}`);
   await expect(otherRules(page)).toBeFocused();
 
-  // The main rule's list was read before the release. Going back shows it whole, on its own version.
+  // The main rule's list was read before the release. Going back shows it on the latest data, not the old version.
   await mainRule(page, RULE.main).click();
   await listShows(page, "additive_no_u");
-  await expect(versionLine(page)).toContainText(`Data version ${LATEST}`);
+  await expect(versionLine(page)).toContainText(`Data version ${NEXT}`);
 
   await release(context, LATER);
   await pickOtherRule(page, "Largest-factor rule, with urgency");
@@ -223,4 +227,32 @@ test("a read that answers from a release before the list does keeps the card and
   await listShows(page, "additive_no_u");
   await expect(card).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { gone: boolean }).gone)).toBe(false);
+});
+
+test("a card on a version the release deleted reads the list again on Retry, and follows it to the latest data", async ({
+  page,
+  context,
+  problems,
+}) => {
+  await openWorkspace(page);
+  await expect(versionLine(page)).toContainText(`Data version ${LATEST}`);
+
+  // The release makes NEXT the default and deletes the version the list on screen was read from.
+  await release(context, NEXT);
+  await context.addCookies([{ name: "mock-screening-deleted", value: LATEST, url: APP_ORIGIN }]);
+  await orderedRow(page, orderedNames("additive_no_u")[0]).click();
+  const card = page.locator("[data-slot=school-card]");
+  const retry = card.getByRole("button", { name: "Retry" });
+  await expect(retry).toBeVisible();
+
+  await retry.click();
+  await expect(versionLine(page)).toContainText(`Data version ${NEXT}`);
+  await expect(card.locator("[data-region=inspector-why]")).toBeVisible();
+  await expect(retry).toHaveCount(0);
+
+  // The one failed read is the record of the deleted version, asked for once, before Retry: not again after it.
+  const deletedReads = problems.filter((p) => p.startsWith("404:") && p.includes(`input_version=${LATEST}`));
+  expect(deletedReads).toHaveLength(1);
+  expect(problems.filter((p) => !p.includes(`input_version=${LATEST}`) && !p.includes("404"))).toEqual([]);
+  problems.length = 0;
 });
