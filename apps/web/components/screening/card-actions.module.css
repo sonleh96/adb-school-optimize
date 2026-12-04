@@ -5,6 +5,10 @@
   gap: 8px;
   padding: 0 20px 14px;
 }
+/* The buttons' room while they load: one row of 32px buttons, or 44px on touch screens, and the row's padding. */
+.pending {
+  min-height: 46px;
+}
 .action {
   display: inline-flex;
   align-items: center;
@@ -39,6 +43,9 @@
 @media (pointer: coarse) {
   .action {
     min-height: 44px;
+  }
+  .pending {
+    min-height: 58px;
   }
 }
 

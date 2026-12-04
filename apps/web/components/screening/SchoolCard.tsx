@@ -23,7 +23,8 @@ import { whyBlocks } from "@/lib/screening/workspace/why";
 
 import type { Band } from "@/lib/screening/workspace/bands";
 
-import { CardActions, type DataVersion } from "./CardActions";
+import type { DataVersion } from "./CardActions";
+import actionStyles from "./card-actions.module.css";
 import { PartStripFigure } from "./PartStrip";
 import { PlaceText } from "./PlaceText";
 import { Sentence } from "./Sentence";
@@ -31,6 +32,22 @@ import styles from "./screening.module.css";
 import strips from "./strip.module.css";
 import { useWorkspaceData } from "./WorkspaceProvider";
 import { useOverflows } from "./useOverflows";
+
+// The card's two actions load when a card first opens, not with the list, so the list's first load stays inside its
+// budget. Once loaded they stay, so the next card shows them at once. A load that did not arrive is tried again at the
+// next card.
+type ActionsComponent = (typeof import("./CardActions"))["CardActions"];
+let actionsLoaded: ActionsComponent | null = null;
+let actionsLoad: Promise<ActionsComponent> | null = null;
+function loadActions(): Promise<ActionsComponent> {
+  return (actionsLoad ??= import("./CardActions").then(
+    (mod) => (actionsLoaded = mod.CardActions),
+    (error: unknown) => {
+      actionsLoad = null;
+      throw error;
+    }
+  ));
+}
 
 type NeedKey = "classrooms" | "housing" | "facilities" | "services" | "locality";
 const NEED_KEYS: readonly NeedKey[] = ["classrooms", "housing", "facilities", "services", "locality"];
@@ -130,6 +147,18 @@ export function SchoolCard(props: CardProps) {
   }, [detail.data, rule]);
   const school: CopySchool | ListedSchool = record ?? listed;
   const [scroll, setScroll] = useState<HTMLDivElement | null>(null);
+  const [Actions, setActions] = useState<ActionsComponent | null>(() => actionsLoaded);
+  useEffect(() => {
+    if (Actions) return;
+    let live = true;
+    loadActions().then(
+      (component) => live && setActions(() => component),
+      (error: unknown) => console.error(error)
+    );
+    return () => {
+      live = false;
+    };
+  }, [Actions]);
   const scrolls = useOverflows(scroll);
   const card = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -167,8 +196,8 @@ export function SchoolCard(props: CardProps) {
         copy.rulePlainName(rule)
       );
 
-  const actions = (
-    <CardActions
+  const actions = Actions ? (
+    <Actions
       copy={copy}
       rule={rule}
       listed={listed}
@@ -180,6 +209,9 @@ export function SchoolCard(props: CardProps) {
       root={props.root}
       layer={props.layer}
     />
+  ) : (
+    // Holds the buttons' room while they load, so the card does not shift when they arrive.
+    <div className={`${actionStyles.actions} ${actionStyles.pending}`} aria-hidden="true" />
   );
 
   return (
