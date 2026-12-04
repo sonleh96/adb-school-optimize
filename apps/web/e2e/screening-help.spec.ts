@@ -51,7 +51,8 @@ test("Help holds every kind of help in one place, and stays there when a card pu
   await expect(page.locator("[data-slot=column] [data-region=how-link]")).toHaveCount(0);
   await helpButton(page).click();
   const menu = page.locator("#screening-help-menu");
-  await expect(menu.getByRole("button")).toHaveText([
+  // Questions people ask come first (screening-questions.spec.ts); Help's own choices follow.
+  await expect(menu.locator(":scope > button")).toHaveText([
     "Guides",
     "?Explain this screen",
     "Glossary of terms",
@@ -329,8 +330,8 @@ test("Help's list closes when focus leaves it, and on Escape gives focus back to
   await helpButton(page).click();
   const menu = page.locator("#screening-help-menu");
   await expect(menu).toBeVisible();
-  // Tab moves into the list, through its four choices and out the other side; the list then closes.
-  for (let step = 0; step < 6 && (await menu.count()) > 0; step += 1) await page.keyboard.press("Tab");
+  // Tab moves into the list, through its questions and its choices and out the other side; the list then closes.
+  for (let step = 0; step < 14 && (await menu.count()) > 0; step += 1) await page.keyboard.press("Tab");
   await expect(menu).toHaveCount(0);
 
   await helpButton(page).click();
