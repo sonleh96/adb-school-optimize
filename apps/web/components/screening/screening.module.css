@@ -1564,27 +1564,66 @@ li:has(> .row[aria-pressed="true"]) + li > .row::before {
 .legend[data-stacked] .ramp span {
   white-space: normal;
 }
+/* "What the marks mean": its heading, then each mark with what it means and how many schools carry it, and the
+   total those counts add up to. */
+.keysHeading {
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--hair-2);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--ink);
+}
 .keys {
   margin: 0;
-  padding: 6px 0 0;
+  padding: 0;
   list-style: none;
-  border-top: 1px solid var(--hair-2);
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
 }
 .keys li {
   display: grid;
-  grid-template-columns: 16px 152px minmax(0, 1fr);
-  column-gap: 8px;
-  align-items: center;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  column-gap: 10px;
+  align-items: start;
   font-size: 13px;
   line-height: 18px;
   color: var(--ink-2);
 }
-/* The numbers' words are a label alone, with no line after them: they take the line's width. */
-.keys li[data-region="legend-number"] b {
-  grid-column: 2 / -1;
+.keys li > span:nth-child(2) {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.keys li small {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+/* Beside the map on a wide screen, each meaning sits beside its name, as one row, so the open key covers little of
+   the map; it stacks under the name only where the key is narrow. */
+.legend:not([data-stacked]) .keys li {
+  grid-template-columns: 16px 152px minmax(0, 1fr) auto;
+}
+.legend:not([data-stacked]) .keys li > span:nth-child(2) {
+  display: contents;
+}
+.legend:not([data-stacked]) .keys b {
+  white-space: nowrap;
+}
+.legend:not([data-stacked]) .keys li small {
+  font-size: 13px;
+  line-height: 18px;
+}
+/* Each mark sits level with its name's first line. */
+.keys li > .keyNumber {
+  margin-top: 1px;
+}
+.keys li > .keyMark {
+  margin-top: 3px;
 }
 /* Why the strip can end before the list does. */
 .rampNote {
@@ -1597,17 +1636,35 @@ li:has(> .row[aria-pressed="true"]) + li > .row::before {
 .keys b {
   font-weight: 500;
   color: var(--ink);
+}
+.keyCount {
+  min-width: 2ch;
+  text-align: right;
+  font-weight: 500;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.legend[data-stacked] .keys li {
-  grid-template-columns: 16px minmax(0, 1fr);
-  align-items: start;
+/* The count's noun is for a screen reader; the column shows the number alone. */
+.keyCountWord {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
-.legend[data-stacked] .keys li > span:last-child {
-  grid-column: 2;
-}
-.legend[data-stacked] .keyMark {
-  margin-top: 3px;
+.keyTotal {
+  margin: 0;
+  padding-top: 6px;
+  border-top: 1px solid var(--hair-2);
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--ink);
 }
 .keyMark {
   display: inline-block;
