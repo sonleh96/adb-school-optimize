@@ -504,6 +504,10 @@ test.describe("a list of over 700 schools", () => {
     const swatches = await page
       .locator("[data-slot=legend] ol li i")
       .evaluateAll((items) => items.map((item) => getComputedStyle(item).backgroundColor));
+    // The open key, with what each mark means and its count, covers the foot of the map, so the map is read above the
+    // short key.
+    await page.locator("[data-slot=legend]").getByRole("button", { name: "What the map shows" }).click();
+    await expect(page.locator("[data-slot=legend] ol")).toHaveCount(0);
     const area = await page.evaluate(() => {
       const column = document.querySelector("section[class*=column]")!.getBoundingClientRect();
       const key = document.querySelector("[data-slot=legend]")!.getBoundingClientRect();
