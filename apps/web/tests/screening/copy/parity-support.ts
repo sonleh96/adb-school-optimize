@@ -93,7 +93,7 @@ export const FN_ARGS: Record<string, unknown[][]> = {
     [["school"], "upper"],
     [["rule"], "lower"],
   ],
-  "LAYOUT.linkPartMissing": [[["prov"]], [["dist"]], [["prov", "dist"]], [["data"]], [["data", "prov"]]],
+  "LAYOUT.linkPartMissing": [[["prov"]], [["dist"]], [["prov", "dist"]]],
   "LAYOUT.partAdds": [["Remoteness"], ["Classrooms not of permanent materials"]],
   "LAYOUT.listFileName": [
     ["Combined factors, without urgency", "2026-11-03", null],
@@ -125,14 +125,6 @@ export const FN_ARGS: Record<string, unknown[][]> = {
     [3, 47, "list", { province: null, district: null, name: null }],
   ],
   "METHOD.list.wasUnder": [["14th", "the benchmark"]],
-  "METHOD.data.option": [
-    ["PNG-2025.2", true],
-    ["PNG-2025.2", false],
-    [null, true],
-    [null, false],
-  ],
-  "METHOD.data.version": [["paper-2026-10-12"]],
-  "METHOD.data.differs": [["PNG-2025.2"]],
   "METHOD.list.rankUnder": [["the benchmark", 9]],
   "METHOD.samePlaceUnder": [["the benchmark"]],
   "METHOD.moved.eyebrow": [["the benchmark"]],

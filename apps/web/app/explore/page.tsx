@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 
 import { AdbLogo } from "@/components/AdbLogo";
 import { ExploreData } from "@/components/explore/ExploreData";
-import { ScreeningLink } from "@/components/explore/ScreeningLink";
 import styles from "@/components/explore/explore.module.css";
 import { HOME } from "@/lib/home/copy";
 import { EXPLORE } from "@/lib/screening/copy/explore";
@@ -28,7 +27,9 @@ export default function ExplorePage() {
           <AdbLogo className={styles.logo} label={LAYOUT.logoAria} />
           <p className={styles.mastName}>{LAYOUT.productName}</p>
           <p className={styles.mastSub}>{LAYOUT.productSub}</p>
-          <ScreeningLink className={styles.mastLink}>{HOME.open}</ScreeningLink>
+          <a className={styles.mastLink} href="/screening">
+            {HOME.open}
+          </a>
         </div>
       </header>
       <main id="main" className={styles.main}>

@@ -23,8 +23,6 @@
  * 15. A link to a saved view names its position, so a colleague's list opens a different screen.
  * 16. A view or a pack link saved on the default rule leaves the rule out, so it opens another rule once the default
  *     changes; or a view kept without a rule, from before views named it, can no longer be read.
- * 17. A view on data other than the default gets its rule's method record from the default data, or shares one entry
- *     with a view of the same rule on the default; a pack of views on the default data changes shape.
  */
 import { describe, expect, it } from "vitest";
 
@@ -224,45 +222,14 @@ describe("the pack", () => {
     // A view or a pack link from before views named their rule still opens, on the default of the day.
     const old = stateOf({ q: "school=k1&view=ranked" }, after);
     expect(old).toMatchObject({ rule: null, school: "k1" });
-    expect(rulesUsed([old], after)).toEqual([{ rule: "additive_no_u", data: null }]);
+    expect(rulesUsed([old], after)).toEqual(["additive_no_u"]);
   });
 
   it("names every rule the views show, the compared one too, once each (9)", () => {
     const states = ["", "rule=additive_no_u&compare=additive_u", "mode=compare&rule=need_first_u", ""].map(
       (q) => stateOf({ q }, known)
     );
-    expect(rulesUsed(states, known).map((entry) => entry.rule)).toEqual([
-      "additive_u",
-      "additive_no_u",
-      "need_first_u",
-    ]);
-  });
-
-  it("records a rule once on each data its views show it on, and keeps the default's key as it was (17)", () => {
-    const onData: Known = {
-      ...known,
-      versions: new Set(["updated-1", "paper-1"]),
-      defaultVersion: "updated-1",
-    };
-    const states = ["rule=additive_u", "data=paper-1&rule=additive_u", "data=updated-1&rule=additive_u"].map(
-      (q) => stateOf({ q }, onData)
-    );
-    const used = rulesUsed(states, onData);
-    expect(used).toEqual([
-      { rule: "additive_u", data: null },
-      { rule: "additive_u", data: "paper-1" },
-    ]);
-    const record = (version: string) => [{ key: "input_version", value: version }];
-    const file = JSON.parse(
-      packText(
-        [],
-        used.map((entry) => ({ ...entry, record: record(entry.data ?? "updated-1") }))
-      )
-    );
-    expect(file.method_record).toEqual({
-      additive_u: ["input_version: updated-1"],
-      "additive_u (paper-1)": ["input_version: paper-1"],
-    });
+    expect(rulesUsed(states, known)).toEqual(["additive_u", "additive_no_u", "need_first_u"]);
   });
 
   it("writes the views in order with each rule's record, under the plain file name (9)", () => {
@@ -272,9 +239,7 @@ describe("the pack", () => {
     ];
     expect(
       JSON.parse(
-        packText(items, [
-          { rule: "additive_u" as RuleId, data: null, record: [{ key: "rule_id", value: "additive_u" }] },
-        ])
+        packText(items, [{ rule: "additive_u" as RuleId, record: [{ key: "rule_id", value: "additive_u" }] }])
       )
     ).toEqual({
       saved_views: [

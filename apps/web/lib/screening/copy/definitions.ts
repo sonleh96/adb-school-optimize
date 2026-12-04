@@ -15,16 +15,16 @@ export const REMOTENESS_SCALE = "a six-step remoteness scale from highly accessi
 export const SOURCE_LINE =
   'Source: the revised research paper "Comparing school inspection screening approaches under incomplete evidence in Papua New Guinea", which makes the rule without urgency its main rule.';
 /**
- * Where the default data's figures come from, for the public method page, which is built without the API and so
+ * Where the tool's figures come from, for the public method page, which is built without the API and so
  * cannot read a version's own sources as the tool does. Each source is the short name the API gives it for the
- * location data's release that the default version takes six inputs from (the API's table of source short names in
+ * location data's release that the tool's data version takes six inputs from (the API's table of source short names in
  * services/api/app/models/screening.py), and the earlier paper's date is that of data version paper-2026-10-12.
  * When the default data changes, these sentences change with it (tests/provenance.test.ts checks the names).
  */
 export const DATA_SOURCES: readonly string[] = [
-  "The tool's default data, which the current version of the paper uses, takes six inputs from 2025 sources: how many people live within walking reach, from WorldPop R2025A and OpenStreetMap roads; air quality, from CAMS forecasts; nearby emissions, from Climate TRACE v5.10.0; land cover, from Dynamic World 2025; night-time light, from VIIRS monthly night lights; and conflict exposure, from UCDP GED 26.1 and WorldPop R2025A.",
+  "The tool's data, which the current version of the paper uses, takes six inputs from 2025 sources: how many people live within walking reach, from WorldPop R2025A and OpenStreetMap roads; air quality, from CAMS forecasts; nearby emissions, from Climate TRACE v5.10.0; land cover, from Dynamic World 2025; night-time light, from VIIRS monthly night lights; and conflict exposure, from UCDP GED 26.1 and WorldPop R2025A.",
   "Everything else comes from the study's own files, such as the school records, the urgency rating, and the district figures on moving on from Grade 7 and on secondary enrolment.",
-  "The earlier version of the paper, of 12 October 2026, took every input from the study's own files. Its data stays in the tool as a second choice, for anyone checking that version.",
+  "The earlier version of the paper, of 12 October 2026, took every input from the study's own files.",
 ];
 
 /** The six categories the research team's remoteness scale holds, as the engine reads them (lower case). */

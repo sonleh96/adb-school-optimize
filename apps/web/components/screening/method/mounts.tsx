@@ -159,11 +159,9 @@ export function useMethodMounts(input: MountInput): Mounts {
   const a = (state.compare ?? null) as CopyRuleId | null;
   const pair = comparing && a && rule && a !== rule ? canonicalPair(a, rule) : null;
   const comparison = useScreeningCompare(pair);
-  // A comparison kept from the previous data while the chosen data's loads is not this list's.
-  const current = comparison.isPlaceholderData ? undefined : comparison.data;
   const compared = useMemo(
-    () => (mod && current && a && rule ? mod.comparedOf(current, a, rule, state.k) : null),
-    [mod, current, a, rule, state.k]
+    () => (mod && comparison.data && a && rule ? mod.comparedOf(comparison.data, a, rule, state.k) : null),
+    [mod, comparison.data, a, rule, state.k]
   );
   const paint = useMemo(
     (): MarkPaint =>
