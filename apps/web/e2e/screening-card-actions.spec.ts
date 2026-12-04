@@ -15,6 +15,8 @@
  *  6. The app sends or stores something itself                          -> the same test
  *  7. Escape closes the card behind the sheet                           -> the same test
  *  8. A record to verify does not start with the reasons its record already shows -> "a record to verify starts..."
+ *  8b. Print pressed before the printed page has loaded prints after the reader closed the card or chose another
+ *     school, or prints once per press                                 -> "a print that waits for its page..."
  *  9. Closing the sheet, by Escape or Cancel, drops focus on the page instead of the button that opened it
  *                                                                       -> "the sheet fills in..." and "a record to verify starts..."
  */
@@ -209,4 +211,54 @@ test("a record to verify starts with the reasons its record already shows", asyn
   await sheet.getByRole("button", { name: "Cancel" }).click();
   await expect(sheet).toHaveCount(0);
   await expect(card(page).getByRole("button", { name: "Is this record wrong?" })).toBeFocused();
+});
+
+test("a print that waits for its page prints once, and only while the card still shows that school", async ({
+  page,
+}) => {
+  await catchPrint(page);
+  await openWorkspace(page);
+  // Every script chunk asked for from here on, the printed page's among them, arrives late.
+  const late = async (route: import("@playwright/test").Route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  };
+  await page.route("**/_next/static/chunks/**", late);
+
+  // Two presses, then the page arrives: one print, of that school.
+  await orderedRow(page, "Sample School 08").click();
+  const press = card(page).getByRole("button", { name: "Print this school" });
+  await press.click();
+  await press.click();
+  await expect.poll(() => prints(page), { timeout: 10_000 }).toBe(1);
+  await expect(schoolPage(page)).toContainText("Sample School 08");
+  await page.waitForTimeout(500);
+  expect(await prints(page)).toBe(1);
+  await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  await page.keyboard.press("Shift");
+
+  // The workspace opened afresh, so the printed page has to arrive again.
+  await page.unroute("**/_next/static/chunks/**", late);
+  await openWorkspace(page);
+  await page.route("**/_next/static/chunks/**", late);
+  await orderedRow(page, "Sample School 08").click();
+  await card(page).getByRole("button", { name: "Print this school" }).click();
+  // The reader chooses another school before the page arrives: nothing prints.
+  await card(page).getByRole("button", { name: "Next school" }).click();
+  await expect(card(page).getByRole("heading", { level: 2 })).not.toHaveText("Sample School 08");
+  await page.waitForTimeout(3000);
+  expect(await prints(page)).toBe(0);
+  await expect(schoolPage(page)).toHaveCount(0);
+
+  // Again, and this time the reader closes the card before the page arrives: nothing prints.
+  await page.unroute("**/_next/static/chunks/**", late);
+  await openWorkspace(page);
+  await page.route("**/_next/static/chunks/**", late);
+  await orderedRow(page, "Sample School 08").click();
+  await card(page).getByRole("button", { name: "Print this school" }).click();
+  await page.keyboard.press("Escape");
+  await expect(card(page)).toHaveCount(0);
+  await page.waitForTimeout(3000);
+  expect(await prints(page)).toBe(0);
+  await expect(schoolPage(page)).toHaveCount(0);
 });

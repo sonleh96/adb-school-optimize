@@ -69,32 +69,51 @@ export function CardActions(props: CardActionsProps) {
   // so browsers that allow it only in a reader's gesture still print. A phone's print does not wait for the preview,
   // and may say the print is done before it has laid out the page, so the page leaves only at the reader's next tap or
   // key after that, and then the browser's own Print prints the list again.
-  // If the page has not arrived yet, print waits for it, then prints.
+  // If the page has not arrived yet, print waits for it, then prints, but only while the card is still open on the
+  // school the reader pressed Print for; more presses while it waits add nothing.
+  const mounted = useRef(true);
+  const shown = useRef<string | null>(null);
+  const waiting = useRef(false);
+  useEffect(() => {
+    shown.current = record?.id ?? null;
+  }, [record]);
   const print = () => {
     if (page) {
       flushSync(() => setPrinting(true));
       window.print();
       return;
     }
+    if (waiting.current) return;
+    waiting.current = true;
+    const pressed = record?.id ?? null;
     void loadPage().then(
       (mod) => {
+        waiting.current = false;
+        if (!mounted.current) return;
+        if (shown.current !== pressed) {
+          setPage(() => mod.SchoolPage);
+          return;
+        }
         flushSync(() => {
           setPage(() => mod.SchoolPage);
           setPrinting(true);
         });
         window.print();
       },
-      (error: unknown) => console.error(error)
+      (error: unknown) => {
+        waiting.current = false;
+        console.error(error);
+      }
     );
   };
   useEffect(() => {
-    let live = true;
+    mounted.current = true;
     loadPage().then(
-      (mod) => live && setPage(() => mod.SchoolPage),
+      (mod) => mounted.current && setPage(() => mod.SchoolPage),
       () => undefined
     );
     return () => {
-      live = false;
+      mounted.current = false;
     };
   }, []);
   useEffect(() => {
