@@ -1175,6 +1175,14 @@ function Workspace() {
             onStep={step}
             onClose={clearSelection}
             methodLayer={method.cardLayer}
+            bands={bands}
+            data={
+              shown.response.run.input_version
+                ? { version: shown.response.run.input_version, line: versionLine }
+                : null
+            }
+            root={rootElement}
+            layer={layer}
           />
         ) : null}
       </div>

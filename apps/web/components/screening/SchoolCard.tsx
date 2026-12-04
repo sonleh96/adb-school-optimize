@@ -20,12 +20,32 @@ import type { SchoolDetailResponse, SchoolKey } from "@/lib/screening/types";
 import { scoreRangeOf } from "@/lib/screening/workspace/score";
 import { whyBlocks } from "@/lib/screening/workspace/why";
 
+import type { Band } from "@/lib/screening/workspace/bands";
+
+import type { DataVersion } from "./CardActions";
+import actionStyles from "./card-actions.module.css";
 import { PartStripFigure } from "./PartStrip";
 import { PlaceText } from "./PlaceText";
 import { Sentence } from "./Sentence";
 import styles from "./screening.module.css";
 import strips from "./strip.module.css";
 import { useOverflows } from "./useOverflows";
+
+// The card's two actions load when a card first opens, not with the list, so the list's first load stays inside its
+// budget. Once loaded they stay, so the next card shows them at once. A load that did not arrive is tried again at the
+// next card.
+type ActionsComponent = (typeof import("./CardActions"))["CardActions"];
+let actionsLoaded: ActionsComponent | null = null;
+let actionsLoad: Promise<ActionsComponent> | null = null;
+function loadActions(): Promise<ActionsComponent> {
+  return (actionsLoad ??= import("./CardActions").then(
+    (mod) => (actionsLoaded = mod.CardActions),
+    (error: unknown) => {
+      actionsLoad = null;
+      throw error;
+    }
+  ));
+}
 
 type NeedKey = "classrooms" | "housing" | "facilities" | "services" | "locality";
 const NEED_KEYS: readonly NeedKey[] = ["classrooms", "housing", "facilities", "services", "locality"];
@@ -97,6 +117,13 @@ interface CardProps {
   onClose: () => void;
   /** The method details' layer of the card, which replaces the place and everything under it once the record loads. */
   methodLayer?: ((input: { record: CopySchool; detail: SchoolDetailResponse }) => ReactNode) | null;
+  /** The map's place bands, which give the printed page its group. */
+  bands: readonly Band[];
+  /** The data the list on screen comes from, for the printed page and the email. */
+  data: DataVersion | null;
+  /** The workspace's root, which the printed page joins, and the layer the record sheet opens in. */
+  root: HTMLElement | null;
+  layer: HTMLElement | null;
 }
 
 /**
@@ -118,6 +145,18 @@ export function SchoolCard(props: CardProps) {
   }, [detail.data, rule]);
   const school: CopySchool | ListedSchool = record ?? listed;
   const [scroll, setScroll] = useState<HTMLDivElement | null>(null);
+  const [Actions, setActions] = useState<ActionsComponent | null>(() => actionsLoaded);
+  useEffect(() => {
+    if (Actions) return;
+    let live = true;
+    loadActions().then(
+      (component) => live && setActions(() => component),
+      (error: unknown) => console.error(error)
+    );
+    return () => {
+      live = false;
+    };
+  }, [Actions]);
   const scrolls = useOverflows(scroll);
   const card = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -154,6 +193,24 @@ export function SchoolCard(props: CardProps) {
         listed.cohort === "interval" ? TERMS.rank_range.label : TERMS.rank.label,
         copy.rulePlainName(rule)
       );
+
+  const actions = Actions ? (
+    <Actions
+      copy={copy}
+      rule={rule}
+      listed={listed}
+      record={record}
+      name={name}
+      place={{ headline, label: heroLabel, context: copy.placeContext(school, rule, { shortlist: 20 }) }}
+      bands={props.bands}
+      data={props.data}
+      root={props.root}
+      layer={props.layer}
+    />
+  ) : (
+    // Holds the buttons' room while they load, so the card does not shift when they arrive.
+    <div className={`${actionStyles.actions} ${actionStyles.pending}`} aria-hidden="true" />
+  );
 
   return (
     <aside
@@ -223,6 +280,7 @@ export function SchoolCard(props: CardProps) {
           </h2>
           <p className={styles.cardMeta}>{copy.locationLine(listed)}</p>
         </header>
+        {methodLayer ? actions : null}
         {methodLayer ? (
           // The method layer states the place in its own form, so it waits for the record instead of showing the
           // plain place first and replacing it.
@@ -264,6 +322,7 @@ export function SchoolCard(props: CardProps) {
                 </span>
               </div>
             </div>
+            {actions}
             {record === null ? (
               <CardPending
                 failed={detail.isError || (detail.isSuccess && record === null)}
