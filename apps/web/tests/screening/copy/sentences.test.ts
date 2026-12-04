@@ -1246,7 +1246,7 @@ describe("what the port refuses where the prototype would have coerced", () => {
 
   it("falls back to the count-free groups sentence when the range count is known but the ordered count is not", () => {
     expect(copy.groupsSentence({ complete: 2, range: 1 })).toBe(
-      "Schools with every input recorded have one rank each, and schools that lack a figure such as air quality show a range of ranks; together they can be put in order."
+      "Schools with every input recorded have one rank each, and schools that lack an air-quality, nearby emissions or land-cover figure show a range of ranks; together they can be put in order."
     );
   });
 });

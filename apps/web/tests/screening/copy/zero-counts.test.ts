@@ -88,7 +88,7 @@ describe("a list with range schools and no school with every input", () => {
     const scope = copy.buildScope(c);
     expect(scope.scopeDetail).toContain("5 schools can be put in order, all showing a range of ranks.");
     expect(scope.groups).toBe(
-      "No school has every input recorded, but five lack a figure such as air quality and show a range of ranks, so 5 schools can be put in order."
+      "No school has every input recorded, but five lack an air-quality, nearby emissions or land-cover figure and show a range of ranks, so 5 schools can be put in order."
     );
     expect(copy.buildScope({ all: 0, complete: 0, range: 0, ranked: 0, queue: 0 }).scopeShort).toBe(
       "No school can be put in order."

@@ -125,7 +125,7 @@ export function buildHow(
             : `${rangeSubject(c)} listed where ${theyWould(c)} if ${theirScore(c)} missing figures added nothing to ${theirScore(c)} score, the research team's main order.`,
           noRange
             ? null
-            : "Listing them where air quality adds as much as it can is available as a labelled sensitivity check.",
+            : "Listing them where their missing figures add as much as they can is available as a labelled sensitivity check.",
           noRange
             ? null
             : known(c, "complete") && known(c, "ranked")

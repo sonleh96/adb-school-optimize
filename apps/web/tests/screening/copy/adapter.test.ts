@@ -450,6 +450,10 @@ describe("a list from /results", () => {
       ranked: 21,
       airMissing: raw.rows.filter((r) => r.cohort !== "verification_queue" && r.components.Q === null).length,
       urgencyZero: raw.rows.filter((r) => r.components.U === 0).length,
+      // The fixture's five range schools lack different figures: three air quality, two emissions, one land cover.
+      rangeAqi: 3,
+      rangeEmissions: 2,
+      rangeLand: 1,
     });
     expect(counts.airMissing).toBe(3);
   });

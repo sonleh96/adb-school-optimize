@@ -16,6 +16,7 @@ import {
 
 import { AdbLogo } from "@/components/AdbLogo";
 import { type BoundCopy, type CopyRuleId, copyFor } from "@/lib/screening/copy";
+import { noFigureNote } from "@/lib/screening/copy/readings";
 import { type Filters, NO_FILTERS, admits, filterOptions, filtering, finding } from "@/lib/screening/filters";
 import { screeningKeys, useAfterPaint } from "@/lib/screening/hooks";
 import { neighbour, reconcileSelection, splitRows, tabOf } from "@/lib/screening/list";
@@ -554,7 +555,7 @@ function Workspace() {
         name: shown.copy.distinctName(school),
         where: shown.copy.locationLine(school),
         place: school.cohort === "complete" ? sentence : first,
-        note: school.cohort === "interval" ? shown.copy.LAYOUT.legendNoAirQuality : null,
+        note: school.cohort === "interval" ? noFigureNote(school) : null,
         hint: shown.copy.LAYOUT.tooltipHint,
       };
     },

@@ -508,8 +508,9 @@ export function placedFromResults(first: ResultsResponse, ...others: ResultsResp
  * The counts a list response can give. A count it cannot give is left out, and the sentence that would state it
  * is written without the number:
  *  - the group sizes come from the run's manifest, so a filtered list still counts every school;
- *  - how many schools have no air-quality figure, and how many have an urgency rating of 0, come from the rows and
- *    only when the list is unfiltered and (for urgency) the rule gives the value;
+ *  - how many schools have no air-quality figure, which figures the schools that show a range lack, and how many have
+ *    an urgency rating of 0, come from the rows and only when the list is unfiltered and (for urgency) the rule gives
+ *    the value;
  *  - how many have no nearby emissions, how many records give only a remoteness category, and how many carry the
  *    rule's own persistence flag need the whole records of every school (`schools`, from `schoolsFromLists`), and
  *    are left out without them, with a filtered list, or (for the flag) under a rule the stochastic test did not run for.
@@ -531,6 +532,11 @@ export function countsFromResults(response: ResultsResponse, schools?: readonly 
   if (whole) {
     const rows = response.rows;
     out.airMissing = rows.filter((r) => r.cohort !== "verification_queue" && r.components.Q === null).length;
+    // Which figures the schools that show a range lack, so the guide names the figure the data is missing.
+    const range = rows.filter((r) => r.cohort === "interval");
+    out.rangeAqi = range.filter((r) => r.components.Q === null).length;
+    out.rangeEmissions = range.filter((r) => r.components.E === null).length;
+    out.rangeLand = range.filter((r) => r.components.L === null).length;
     if (rows.every((r) => r.components.U !== undefined)) {
       out.urgencyZero = rows.filter((r) => r.components.U === 0).length;
     }

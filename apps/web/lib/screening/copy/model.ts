@@ -293,6 +293,10 @@ export type Counts = {
   readonly urgencyZero: number;
   readonly emissionsNone: number;
   readonly airMissing: number;
+  /** Schools that show a range and lack the air-quality, nearby emissions or land-cover figure (`missingReadings`). */
+  readonly rangeAqi: number;
+  readonly rangeEmissions: number;
+  readonly rangeLand: number;
   readonly remotenessOnly: number;
   /** Records to verify with a detail school need is built from missing, and with 0 classrooms recorded (`verifyGroup`). */
   readonly queueMissing: number;

@@ -28,8 +28,11 @@ import type {
 } from "./model";
 import { nameList, nameSegment, seg, joinSegments, textOf, type Segments } from "./segments";
 import { type RuleNames, rule, ruleFor, ruleReads } from "./rules";
+import { READING_NAMES, missingReadings } from "./readings";
 import { STRINGS, persistentNearLine } from "./strings";
 import { LAYOUT } from "./words";
+
+export { missingReadings, type Reading } from "./readings";
 
 /* ------------------------------------------------------ fixture helpers */
 
@@ -82,22 +85,6 @@ export interface PlaceOpts {
 
 /* ------------------------------------------------------- rank sentences */
 
-// Which environment readings a school lacks, in reading order.
-export type Reading = "aqi" | "emissions" | "land";
-const READING_NAMES: Record<Reading, string> = {
-  aqi: "air-quality figure",
-  emissions: "nearby emissions figure",
-  land: "land-cover figure",
-};
-export function missingReadings(school: Pick<PlacedSchool, "missing_env" | "raw">): Reading[] {
-  const m = school.missing_env || { aqi: false, emissions: false, land: false };
-  const raw = school.raw || {};
-  const out: Reading[] = [];
-  if (m.aqi || raw.Q_raw === null) out.push("aqi");
-  if (m.emissions || raw.E_raw === null) out.push("emissions");
-  if (m.land || raw.L_raw === null) out.push("land");
-  return out;
-}
 // "Its air-quality figure, an air-pollution index for its location, is missing" or
 // "Its air-quality figure, nearby emissions figure and land-cover figure are not recorded".
 export function missingReadingsClause(school: Pick<PlacedSchool, "missing_env" | "raw">): string {
