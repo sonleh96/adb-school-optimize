@@ -51,7 +51,7 @@ describe("the group of schools with their inputs recorded", () => {
 
   it("is worded as before under a rule that reads every input", () => {
     expect(P.groupsSentence("additive_u")).toBe(
-      "16 schools have every input recorded, and five more lack a figure such as air quality and show a range of ranks, so 21 schools can be put in order."
+      "16 schools have every input recorded, and five more lack air-quality, nearby emissions or land-cover figures and show a range of ranks, so 21 schools can be put in order."
     );
   });
 

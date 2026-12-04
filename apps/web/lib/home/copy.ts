@@ -127,7 +127,7 @@ export const HOME = Object.freeze({
     notes: [
       {
         title: "A missing figure shows as a range of ranks.",
-        body: "A school without an air-quality figure shows the highest and lowest rank it could take, because the tool does not guess the missing figure.",
+        body: "A school without an air-quality, nearby emissions or land-cover figure shows the highest and lowest rank it could take, because the tool does not guess the missing figure.",
       },
       {
         title: "The main list leaves out the urgency rating.",

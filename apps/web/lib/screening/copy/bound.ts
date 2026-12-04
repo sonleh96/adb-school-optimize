@@ -183,7 +183,14 @@ export function copyFor(data: CopyData = {}) {
     const rest =
       own.ranked === c.ranked
         ? groupFree(c)
-        : { ...groupFree(c), emissionsNone: undefined, airMissing: undefined };
+        : {
+            ...groupFree(c),
+            emissionsNone: undefined,
+            airMissing: undefined,
+            rangeAqi: undefined,
+            rangeEmissions: undefined,
+            rangeLand: undefined,
+          };
     // The flag count belongs to the one rule whose test it counts, so no other rule reads it.
     return { ...rest, flagged: undefined, ...own };
   };
