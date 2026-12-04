@@ -13,6 +13,7 @@
  * 10. The map or the card traps a keyboard user, or hides focus          -> "the map can be reached..."
  * 11. Attribution text too faint to read                                 -> "credits the basemap..."
  * 12. A place number missing, wrong or off its dot, or left behind by a pan -> "the first ten places..."
+ * 13. A range school's tooltip names a figure it does not lack            -> "a range school's tooltip..."
  * The states (stale rows, failures, slow loads, basemap failure) are in screening-states.spec.ts, and the
  * WebGL leak is in screening-leak.spec.ts. The map staying out of the initial bundle is held by `bundle:check`.
  */
@@ -127,6 +128,22 @@ test("an exact range's tooltip carries the exact note", async ({ page }) => {
   const tooltip = page.getByRole("status").filter({ hasText: "Sample School 25" });
   await expect(tooltip).toContainText("22nd of the 22 schools that can be put in order.");
   await expect(tooltip).toContainText("No air-quality figure");
+});
+
+test("a range school's tooltip names the figure it lacks", async ({ page }) => {
+  await openWorkspace(page);
+  // The fixture's Sample School 18 lacks land cover only, and Café Sample 20 lacks air quality and emissions.
+  for (const [name, note] of [
+    ["Sample School 18", "No land-cover figure"],
+    ["Café Sample 20", "No air-quality or nearby emissions figure"],
+  ]) {
+    const point = await settledMark(page, keyOf(MAIN_RULE, name));
+    await page.mouse.move(point.x, point.y);
+    const tooltip = page.getByRole("status").filter({ hasText: name });
+    await expect(tooltip).toContainText(note);
+    await expect(tooltip).not.toContainText("No air-quality figure");
+    await page.mouse.move(0, 0);
+  }
 });
 
 test("keeps one map through rule switches and selections", async ({ page }) => {

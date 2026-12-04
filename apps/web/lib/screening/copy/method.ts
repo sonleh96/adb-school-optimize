@@ -244,7 +244,7 @@ export function buildMethod(ctx: MethodContext = {}) {
         cA: CountBag | undefined = c,
         cB: CountBag | undefined = cA
       ) =>
-        `${a}: ${ra} → ${b}: ${rb}<br><span class="tip-x">${T.rank_range.label} ${among(cA, cB)}; one of its figures is missing</span>`,
+        `${a}: ${ra} → ${b}: ${rb}<br><span class="tip-x">${T.rank_range.label} ${among(cA, cB)}; a figure it needs is missing</span>`,
       sameTop: (a: string, b: string, k: number, n?: number) =>
         `Among ${commonPhrase(n)}, ${a} and ${b} put the same ${k} schools in their top ${k}.`,
       shareTop: (a: string, b: string, overlap: number, k: number, n?: number) =>

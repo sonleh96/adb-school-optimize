@@ -483,6 +483,13 @@ describe("the three ideas", () => {
     }
     expect(none.long).toContain("listing it where that figure added nothing");
     expect(copy.IDEAS.ranges.title).toBe("Some schools show a range because a figure is missing");
+    // One school whose figures the counts do not give may lack only one: the singular, not "figures" and "them".
+    const one = copy.buildIdeas({ range: 1 }).ranges;
+    expect(one.short).toMatch(
+      /^One school lacks an air-quality, nearby emissions or land-cover figure it needs\./
+    );
+    expect(one.long).toContain("does not guess it.");
+    expect(one.long).toContain("if the missing figure added nothing");
   });
 
   it("says what the one figure it names is", () => {

@@ -2,6 +2,7 @@
  * The air-quality, nearby emissions and land-cover figures a school can lack and still be put in order, and the
  * names every sentence calls them by, so a school's own sentence and the guide never name a different figure.
  */
+import { joinList } from "./format";
 import type { CopyRaw, MissingEnv } from "./model";
 
 // Which environment readings a school lacks, in reading order.
@@ -28,6 +29,17 @@ export function missingReadings(school: {
   if (m.emissions || raw.E_raw === null) out.push("emissions");
   if (m.land || raw.L_raw === null) out.push("land");
   return out;
+}
+
+/**
+ * The short note for one school that shows a range, as the map's tooltip gives it: "No land-cover figure", or
+ * "No air-quality or nearby emissions figure" for a school that lacks both.
+ */
+export function noFigureNote(school: Parameters<typeof missingReadings>[0]): string {
+  const keys = missingReadings(school);
+  if (keys.length === 0) return "A figure is missing";
+  if (keys.length === 1) return `No ${READING_NAMES[keys[0]]}`;
+  return `No ${joinList(keys.map(readingStem), "or")} figure`;
 }
 
 /** The count key for the schools that show a range and lack this figure. */

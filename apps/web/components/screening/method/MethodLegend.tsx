@@ -91,7 +91,7 @@ function Keys({ copy, ranges, incomplete }: Pick<Common, "copy" | "ranges" | "in
             <span data-term="rank_range">
               {bare(TERMS.rank_range.label)} <em>{copy.formatCount(ranges)}</em>
             </span>
-            <span className={styles.legendHint}>{LAYOUT.legendNoAirQuality}</span>
+            <span className={styles.legendHint}>{LAYOUT.legendRangeHint}</span>
           </span>
         </span>
       ) : null}
