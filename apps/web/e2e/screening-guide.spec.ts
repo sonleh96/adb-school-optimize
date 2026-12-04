@@ -296,11 +296,13 @@ test("opening a guide moves focus to its step, and closing the rail hands focus 
   await rail(page).getByRole("button", { name: "Skip this guide" }).click();
   await expect(rail(page)).toHaveCount(0);
   await expect(helpButton(page)).toBeFocused();
-  // By keyboard too: Help, then Guides, opens the start list with its title focused, and Enter on a guide focuses its
-  // step.
+  // By keyboard too: Help, then Guides past the questions people ask, opens the start list with its title focused,
+  // and Enter on a guide focuses its step.
   await page.keyboard.press("Enter");
-  await page.keyboard.press("Tab");
-  await expect(page.locator("#screening-help-menu [data-region=guides]")).toBeFocused();
+  const guides = page.locator("#screening-help-menu [data-region=guides]");
+  for (let tab = 0; tab < 12 && !(await guides.evaluate((el) => el === document.activeElement)); tab += 1)
+    await page.keyboard.press("Tab");
+  await expect(guides).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(rail(page).getByRole("heading", { name: "What do you want to find out?" })).toBeFocused();
   await rail(page).locator("button[data-guide=q1]").focus();
