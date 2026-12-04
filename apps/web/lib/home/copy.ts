@@ -177,6 +177,23 @@ export const HOME = Object.freeze({
     },
   },
 
+  // ADB's own pages for the project the tool belongs to and for the technical assistance that prepares it, added at
+  // the user's request on 4 December 2026. Each line names its project number, so a printout still says which.
+  projects: {
+    title: "The ADB projects",
+    links: [
+      {
+        label:
+          "RISE-PNG: Reforming Inclusive Secondary Education in Papua New Guinea (ADB project 59216-001)",
+        href: "https://www.adb.org/projects/59216-001/main",
+      },
+      {
+        label: "TA 6805-REG: Preparing Pacific Education Sector Projects (ADB project 55050-001)",
+        href: "https://www.adb.org/projects/55050-001/main",
+      },
+    ],
+  },
+
   // The people to write to, as the user gave them on 4 November 2026. The only people the page names.
   contact: {
     title: "Questions, or a record that looks wrong?",

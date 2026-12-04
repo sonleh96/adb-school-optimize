@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { getImageProps, type ImageProps } from "next/image";
 
 import { LeftOutMotif, RangeMotif, RunsMotif } from "@/components/home/Motifs";
-import { Masthead, People, SiteFooter, TOOL, Unbroken, Weights } from "@/components/home/Site";
+import { Masthead, People, ProjectLinks, SiteFooter, TOOL, Unbroken, Weights } from "@/components/home/Site";
 import { HOME, figuresFor, type Figure, type Phrase } from "@/lib/home/copy";
 import { PUBLIC_PAGES } from "@/lib/home/pages";
 import { readHomeCounts } from "@/lib/home/counts";
@@ -326,6 +326,8 @@ export default async function HomePage() {
                   <Unbroken text={sentence} />
                 </p>
               ))}
+              <h3 className={styles.contactTitle}>{HOME.projects.title}</h3>
+              <ProjectLinks className={styles.people} />
             </div>
             <div>
               <div className={styles.status}>
