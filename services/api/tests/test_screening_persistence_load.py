@@ -734,6 +734,18 @@ def test_a_count_that_leaves_out_the_school_just_below_the_line_is_refused(refer
         read_persistence_source(reference, relative, "additive_no_u")
 
 
+@pytest.mark.parametrize("entry", [{}, {"body_sha256": "ABC"}, {"body_sha256": 7}, "be054cd9"])
+def test_a_receipt_that_names_a_dataset_without_a_valid_hash_is_refused(reference, entry):  # PE36
+    relative = write_persistence_files(reference, FREQUENCIES_NO_U, urgency_omitted=True)
+    receipt_path = reference / relative.rsplit("/", 1)[0] / "run_receipt.json"
+    receipt = json.loads(receipt_path.read_text())
+    receipt["input_dataset"] = entry
+    receipt_path.write_text(json.dumps(receipt))
+
+    with pytest.raises(ScreeningLoadError, match="input dataset without a valid body_sha256"):
+        read_persistence_source(reference, relative, "additive_no_u")
+
+
 def test_the_adjacency_count_of_an_urgency_included_experiment_uses_one_standard_error(reference):  # PE29
     # The same table is counted with a band of one standard error under the circulated rule: 0.008 is outside it.
     relative = write_persistence_files(reference, FREQUENCIES_NO_U, adjacency=True)

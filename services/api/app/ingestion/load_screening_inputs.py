@@ -19,6 +19,9 @@ Schools that match no row of ``schools`` are stored with a null ``school_id`` an
 (see ``read_persistence_source``). Give it once per rule: ``additive_u`` (the circulated paper's experiment, with
 urgency) and ``additive_no_u`` (the revised paper's experiment, without it) are the rules that can have a set.
 Each file is checked against its own experiment's record: its recorded hash, its receipt and its named persistent list.
+The experiment must have run on this version's inputs: a version built from a dataset body takes numbers only from an
+experiment whose receipt's ``input_dataset`` names the same body SHA-256, and a version of the study's files only from
+an experiment that names none.
 Its school names are joined to the version's schools through ``normalize_join_key``.
 A name that matches no school or several refuses the whole load, and a stored set that differs from the file is never overwritten.
 
@@ -313,6 +316,8 @@ class PersistenceSource:
     rows: tuple[tuple[str, tuple[float, ...]], ...]
     # The names the experiment's receipt lists as persistent, spelled as the receipt spells them.
     receipt_flagged: tuple[str, ...]
+    # The SHA-256 of the dataset body the experiment ran on, as its receipt names it; None for the study's own files.
+    input_dataset_sha256: str | None = None
 
 
 def _persistence_receipt(path: Path) -> dict[str, Any]:
@@ -535,7 +540,45 @@ def read_persistence_source(
         settings=settings,
         rows=tuple(rows),
         receipt_flagged=receipt_flagged,
+        input_dataset_sha256=_input_dataset_sha256(receipt),
     )
+
+
+def _input_dataset_sha256(receipt: dict[str, Any]) -> str | None:
+    """The dataset body an experiment's receipt says it ran on, or None when it names none (the study's files)."""
+    entry = receipt.get("input_dataset")
+    if entry is None:
+        return None
+    sha256 = entry.get("body_sha256") if isinstance(entry, dict) else None
+    if not isinstance(sha256, str) or not SHA256.fullmatch(sha256):
+        raise ScreeningLoadError("persistence receipt names an input dataset without a valid body_sha256")
+    return sha256
+
+
+def check_persistence_inputs(persistence: Sequence[PersistenceSource], body_sha256: str | None) -> None:
+    """Each experiment must have run on the inputs of the version its numbers go with.
+
+    A version built from a release goes only with an experiment whose receipt names the same dataset body, and a
+    version of the study's own files only with an experiment that names none.
+    """
+    for source in persistence:
+        ran_on = source.input_dataset_sha256
+        if ran_on == body_sha256:
+            continue
+        if ran_on is None:
+            raise ScreeningLoadError(
+                f"persistence for {source.rule_id}: {source.experiment_id} ran on the study's own files, "
+                f"not on the dataset body {body_sha256} this version is built from. Nothing was loaded."
+            )
+        if body_sha256 is None:
+            raise ScreeningLoadError(
+                f"persistence for {source.rule_id}: {source.experiment_id} ran on the dataset body {ran_on}, "
+                "not on the study's own files this version is built from. Nothing was loaded."
+            )
+        raise ScreeningLoadError(
+            f"persistence for {source.rule_id}: {source.experiment_id} ran on the dataset body {ran_on}, "
+            f"not on {body_sha256}, the body this version is built from. Nothing was loaded."
+        )
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1112,7 +1155,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     if pins.keys() - files.keys():
         print("error: --persistence-sha256 needs --persistence for the same rule", file=sys.stderr)
         return 2
-    from_mosaic = args.mosaic_release is not None or args.from_archive is not None
     if args.mosaic_release is not None and args.archive_dir is None:
         print(
             "error: --mosaic-release needs --archive-dir, so the version can be rebuilt offline",
@@ -1121,13 +1163,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
     if args.archive_dir is not None and args.mosaic_release is None:
         print("error: --archive-dir is only for --mosaic-release", file=sys.stderr)
-        return 2
-    if from_mosaic and files:
-        # The experiments drew their persistence numbers from the paper's inputs, not from Mosaic's.
-        print(
-            "error: --persistence describes the paper's inputs and cannot go with a Mosaic version",
-            file=sys.stderr,
-        )
         return 2
     settings = get_settings()
     database_url = settings.database_url
@@ -1157,6 +1192,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             read_persistence_source(args.reference_root, path, rule_id, pins.get(rule_id))
             for rule_id, path in files.items()
         ]
+        # An experiment's numbers go only with the inputs it ran on (PE36).
+        check_persistence_inputs(persistence, body.sha256 if body is not None else None)
         with psycopg.connect(database_url) as connection:
             provenance: tuple[store.Provenance, ...] = ()
             staged = None

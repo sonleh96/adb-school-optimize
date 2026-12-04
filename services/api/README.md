@@ -83,6 +83,7 @@ A set describes the one rule it is stored for. The two experiments answer differ
 - The receipt must list the persistent schools. The schools the file flags must be the schools the receipt names, under the same normalisation. A difference refuses the load and is reported by count.
 - The file's flag column must equal "at or above the threshold in every setting" for every row, and the flagged count must equal the receipt's. Otherwise the load is refused.
 - If the experiment counts the schools near the threshold in `threshold_adjacency.json`, the count must equal the one derived from the table with the rule's own band: one standard error for `additive_u` and two for `additive_no_u`.
+- The experiment must have run on the version's inputs (PE36). An experiment on a dataset body names it in its receipt (`input_dataset.body_sha256`); a version built from a body takes numbers only from an experiment naming the same body, and a version of the study's own files only from one naming none.
 - Numbers are attached when a version is created and never later, because a stored version is frozen and clients cache responses that name it. To add a set to a version that is already loaded, load a new input version. This holds for each rule's set.
 - The flag itself is never stored. It is derived on read from the stored frequencies, so it cannot disagree with them.
 - A rerun with the same files changes nothing. A rerun whose file differs from the stored numbers of its rule is refused. Giving one rule twice is refused.
