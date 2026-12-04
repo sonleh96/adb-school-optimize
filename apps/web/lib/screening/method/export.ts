@@ -57,10 +57,20 @@ export async function fetchTopList(
   };
 }
 
-/** The top list of `rule` at length `k`, cut to the province and district on screen, or nothing until `enabled`. */
-export function useTopList(rule: RuleId | null, k: number, place: FilePlace, enabled: boolean) {
+/**
+ * The top list of `rule` at length `k`, cut to the province and district on screen, or nothing until `enabled`.
+ * `version` is the data version of the list on screen: the API never caches a file, so after a data release a file
+ * asked for under the new version is of the new version, and a file read before the release is not shown beside it.
+ */
+export function useTopList(
+  rule: RuleId | null,
+  k: number,
+  place: FilePlace,
+  enabled: boolean,
+  version: string
+) {
   return useQuery({
-    queryKey: ["screening", "export", "top", rule, k, place.province, place.district],
+    queryKey: ["screening", "export", "top", rule, k, place.province, place.district, version],
     queryFn: ({ signal }) => fetchTopList(rule as RuleId, k, place, signal),
     enabled: enabled && rule !== null,
     retry: (failures, error) => failures < 1 && ["server", "network"].includes(classifyFailure(error)),

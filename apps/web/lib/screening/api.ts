@@ -52,10 +52,16 @@ const pinParams = (pin: Pin) => ({ input_version: pin.inputVersion, package_vers
  * One read: fetch, then parse before anything else sees the body. A body that is not JSON or does not match the
  * schema is logged to the console, where a developer looks first, and thrown for the page to show in plain words.
  */
-async function read<T>(schema: Schema<T>, url: string, label: string, signal?: AbortSignal): Promise<T> {
+async function read<T>(
+  schema: Schema<T>,
+  url: string,
+  label: string,
+  signal?: AbortSignal,
+  fresh = false
+): Promise<T> {
   let body: unknown;
   try {
-    body = await apiFetch<unknown>(url, { signal });
+    body = await apiFetch<unknown>(url, { signal, ...(fresh ? { cache: "no-cache" as const } : {}) });
   } catch (error) {
     if (error instanceof SyntaxError) console.error(`${label}: the response was not JSON.`, error);
     throw error;
@@ -68,8 +74,9 @@ async function read<T>(schema: Schema<T>, url: string, label: string, signal?: A
   }
 }
 
-export function fetchScreeningRules(signal?: AbortSignal): Promise<RulesResponse> {
-  return read(rulesResponse, screeningUrl("/rules", {}), "Screening rules", signal);
+/** The rules and the data versions the API holds. `fresh` checks with the API past any answer the browser keeps. */
+export function fetchScreeningRules(signal?: AbortSignal, fresh = false): Promise<RulesResponse> {
+  return read(rulesResponse, screeningUrl("/rules", {}), "Screening rules", signal, fresh);
 }
 
 export function fetchScreeningResults(query: ResultsQuery, signal?: AbortSignal): Promise<ResultsResponse> {

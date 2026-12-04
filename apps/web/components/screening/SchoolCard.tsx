@@ -84,6 +84,8 @@ function Bar({ value, max = 1, width = 48 }: { value: number | null; max?: numbe
 interface CardProps {
   copy: BoundCopy;
   rule: CopyRuleId;
+  /** The data version of the list on screen; a record of another version is read again by name. */
+  version: string;
   /** The school as the list holds it; the card opens with this while the full record loads. */
   listed: ListedSchool;
   /** Every school of the list as a whole record: for ties, twins, and how each part of school need compares. */
@@ -105,8 +107,9 @@ interface CardProps {
  * the paper's persistence flag when the school has it.
  */
 export function SchoolCard(props: CardProps) {
-  const { copy, rule, listed, schools, position, docked, stale, onStep, onClose, methodLayer } = props;
-  const detail = useScreeningSchool(listed.id as SchoolKey);
+  const { copy, rule, version, listed, schools, position, docked, stale, onStep, onClose, methodLayer } =
+    props;
+  const detail = useScreeningSchool(listed.id as SchoolKey, {}, version);
   const record = useMemo((): CopySchool | null => {
     if (!detail.data) return null;
     try {

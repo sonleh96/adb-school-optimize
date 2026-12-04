@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  type QueryClient,
-  keepPreviousData,
-  skipToken,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { keepPreviousData, skipToken, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import {
@@ -19,14 +13,7 @@ import {
   fetchScreeningSchool,
 } from "./api";
 import { classifyFailure } from "./errors";
-import type {
-  CompareResponse,
-  InputsResponse,
-  ResultsResponse,
-  RuleId,
-  SchoolDetailResponse,
-  SchoolKey,
-} from "./types";
+import type { RuleId, RulesResponse, SchoolKey } from "./types";
 
 /** Retry what may pass (a failing server, a dropped connection) once; a 401, a 404 or a bad body will not improve. */
 const transient = {
@@ -40,67 +27,14 @@ export interface RulePair {
   b: RuleId;
 }
 
-/**
- * Every read of the screening data is keyed by `moved`: the version the API's latest data moved to while this tab
- * was open, or undefined until it moves. When a read that names no version answers from a version other than the
- * one the tab has been reading, the API's default has moved, and every key changes with it, so each read is asked
- * for again and answers from the new version. Nothing read before the move is joined to anything read after it.
- */
 export const screeningKeys = {
   all: ["screening"] as const,
-  served: () => ["screening", "served"] as const,
-  rules: (moved?: string) => ["screening", "rules", moved] as const,
-  inputs: (pin: Pin, moved?: string) => ["screening", "inputs", pin, moved] as const,
-  results: (query: ResultsQuery | null, moved?: string) => ["screening", "results", query, moved] as const,
-  school: (key: SchoolKey | null, pin: Pin, moved?: string) =>
-    ["screening", "school", key, pin, moved] as const,
-  compare: (pair: RulePair | null, pin: Pin, moved?: string) =>
-    ["screening", "compare", pair, pin, moved] as const,
+  rules: () => ["screening", "rules"] as const,
+  inputs: (pin: Pin) => ["screening", "inputs", pin] as const,
+  results: (query: ResultsQuery | null) => ["screening", "results", query] as const,
+  school: (key: SchoolKey | null, pin: Pin) => ["screening", "school", key, pin] as const,
+  compare: (pair: RulePair | null, pin: Pin) => ["screening", "compare", pair, pin] as const,
 };
-
-/** The version the tab first read, and the one the API's default moved to since, if it has. */
-interface Served {
-  first: string;
-  moved?: string;
-}
-
-/** The version the API's default moved to while the tab was open, or undefined. Held in the query cache. */
-function useMoved(): string | undefined {
-  return useQuery({
-    queryKey: screeningKeys.served(),
-    queryFn: skipToken,
-    staleTime: Infinity,
-    gcTime: Infinity,
-    select: (served: Served) => served.moved,
-  }).data;
-}
-
-/**
- * Records `version`, the version a read that named none answered from. `asked` is the `moved` its key carried. An
- * answer to a read asked before the latest move belongs to a key nothing shows any more, so it moves nothing.
- */
-function noteVersion(client: QueryClient, version: string, asked: string | undefined, pin: Pin) {
-  if (pin.inputVersion) return;
-  const served = client.getQueryData<Served>(screeningKeys.served());
-  if (!served) client.setQueryData<Served>(screeningKeys.served(), { first: version });
-  else if (asked === served.moved && version !== (served.moved ?? served.first))
-    client.setQueryData<Served>(screeningKeys.served(), { ...served, moved: version });
-}
-
-/** A fetcher that notes the version its answer is of, as `noteVersion` says. */
-function noting<T>(
-  client: QueryClient,
-  moved: string | undefined,
-  pin: Pin,
-  versionOf: (answer: T) => string,
-  read: (signal: AbortSignal) => Promise<T>
-) {
-  return async ({ signal }: { signal: AbortSignal }) => {
-    const answer = await read(signal);
-    noteVersion(client, versionOf(answer), moved, pin);
-    return answer;
-  };
-}
 
 /**
  * False until `when` has held and the browser has painted what it showed. Gate heavy work on it so that work
@@ -124,92 +58,132 @@ export function useAfterPaint(when: boolean): boolean {
 }
 
 export function useScreeningRules() {
-  const moved = useMoved();
   return useQuery({
-    queryKey: screeningKeys.rules(moved),
+    queryKey: screeningKeys.rules(),
     queryFn: ({ signal }) => fetchScreeningRules(signal),
     ...transient,
   });
 }
 
 /**
+ * The rules once they name data version `version`: a data release adds a version the rules read before it do not
+ * name, so they are read again from the API, past the browser's copy. Undefined while the rules read first name it.
+ */
+export function useRulesNaming(version: string | undefined) {
+  const first = useScreeningRules();
+  const names = (rules: RulesResponse | undefined) =>
+    !!rules?.input_versions?.some((v) => v.input_version === version);
+  const missing = version !== undefined && first.data !== undefined && !names(first.data);
+  const again = useQuery({
+    queryKey: ["screening", "rules", "naming", version ?? ""],
+    queryFn: missing ? ({ signal }) => fetchScreeningRules(signal, true) : skipToken,
+    ...transient,
+  });
+  return missing && names(again.data) ? again.data : undefined;
+}
+
+/**
+ * `read` if its answer is of `of`, or else the same read named to version `of`, which is asked for only then. The
+ * screen joins a list to inputs, other lists and comparisons, and shows a school's record beside it, so each must be
+ * of the list's version. A read that names no version answers from the API's latest data, which a data release can
+ * move while the screen is open, and the browser may still hold an answer from before the release.
+ */
+function ofVersion<T extends { input_version: string }, Q extends { data?: T }>(
+  read: Q,
+  named: Q,
+  of: string | undefined
+): Q {
+  return of !== undefined && read.data !== undefined && read.data.input_version !== of ? named : read;
+}
+
+/** Whether a read with no version named answered from another version than `of`, so it must be asked by name. */
+const askByName = (answer: string | undefined, of: string | undefined, pin: Pin) =>
+  of !== undefined && !pin.inputVersion && answer !== undefined && answer !== of;
+
+/**
  * The ordered list of one rule, or nothing while `query` is null.
  * While another rule's list loads, the previous rows stay and `isPlaceholderData` is true, so callers can mark them stale.
+ * With `of`, a list of another version is read again by name (see `ofVersion`).
  */
-export function useScreeningResults(query: ResultsQuery | null) {
-  const client = useQueryClient();
-  const moved = useMoved();
-  return useQuery({
-    queryKey: screeningKeys.results(query, moved),
-    queryFn: query
-      ? noting<ResultsResponse>(
-          client,
-          moved,
-          query,
-          (r) => r.run.input_version,
-          (signal) => fetchScreeningResults(query, signal)
-        )
-      : skipToken,
+export function useScreeningResults(query: ResultsQuery | null, of?: string) {
+  const read = useQuery({
+    queryKey: screeningKeys.results(query),
+    queryFn: query ? ({ signal }) => fetchScreeningResults(query, signal) : skipToken,
     ...transient,
     placeholderData: keepPreviousData,
   });
+  const named = query && of !== undefined ? { ...query, inputVersion: of } : null;
+  const byName = useQuery({
+    queryKey: screeningKeys.results(named),
+    queryFn:
+      named && askByName(read.data?.run.input_version, of, query ?? {})
+        ? ({ signal }) => fetchScreeningResults(named, signal)
+        : skipToken,
+    ...transient,
+  });
+  return of !== undefined && read.data !== undefined && read.data.run.input_version !== of ? byName : read;
 }
 
 /**
  * One school's whole record, for its card. A read that has started is never cancelled: stepping through the list
  * with the arrow keys leaves each school's record in the cache, so stepping back shows it at once.
+ * With `of`, a record of another version is read again by name (see `ofVersion`).
  */
-export function useScreeningSchool(key: SchoolKey | null, pin: Pin = {}) {
-  const client = useQueryClient();
-  const moved = useMoved();
-  return useQuery({
-    queryKey: screeningKeys.school(key, pin, moved),
-    queryFn: key
-      ? noting<SchoolDetailResponse>(
-          client,
-          moved,
-          pin,
-          (r) => r.input_version,
-          () => fetchScreeningSchool(key, pin)
-        )
-      : skipToken,
+export function useScreeningSchool(key: SchoolKey | null, pin: Pin = {}, of?: string) {
+  const read = useQuery({
+    queryKey: screeningKeys.school(key, pin),
+    queryFn: key ? () => fetchScreeningSchool(key, pin) : skipToken,
     ...transient,
   });
+  const named = { ...pin, inputVersion: of ?? "" };
+  const byName = useQuery({
+    queryKey: screeningKeys.school(key, named),
+    queryFn:
+      key && askByName(read.data?.input_version, of, pin)
+        ? () => fetchScreeningSchool(key, named)
+        : skipToken,
+    ...transient,
+  });
+  return ofVersion(read, byName, of);
 }
 
-export function useScreeningCompare(pair: RulePair | null, pin: Pin = {}) {
-  const client = useQueryClient();
-  const moved = useMoved();
-  return useQuery({
-    queryKey: screeningKeys.compare(pair, pin, moved),
-    queryFn: pair
-      ? noting<CompareResponse>(
-          client,
-          moved,
-          pin,
-          (r) => r.input_version,
-          (signal) => fetchScreeningCompare(pair.a, pair.b, pin, signal)
-        )
-      : skipToken,
+/** The recorded comparison of two rules. With `of`, one of another version is read again by name (see `ofVersion`). */
+export function useScreeningCompare(pair: RulePair | null, pin: Pin = {}, of?: string) {
+  const read = useQuery({
+    queryKey: screeningKeys.compare(pair, pin),
+    queryFn: pair ? ({ signal }) => fetchScreeningCompare(pair.a, pair.b, pin, signal) : skipToken,
     ...transient,
   });
+  const named = { ...pin, inputVersion: of ?? "" };
+  const byName = useQuery({
+    queryKey: screeningKeys.compare(pair, named),
+    queryFn:
+      pair && askByName(read.data?.input_version, of, pin)
+        ? ({ signal }) => fetchScreeningCompare(pair.a, pair.b, named, signal)
+        : skipToken,
+    ...transient,
+  });
+  return ofVersion(read, byName, of);
 }
 
-/** Every school's stored inputs, in one read. Nothing is asked for until `enabled`. */
-export function useScreeningInputs(enabled: boolean, pin: Pin = {}) {
-  const client = useQueryClient();
-  const moved = useMoved();
-  return useQuery({
-    queryKey: screeningKeys.inputs(pin, moved),
-    queryFn: enabled
-      ? noting<InputsResponse>(
-          client,
-          moved,
-          pin,
-          (r) => r.input_version,
-          (signal) => fetchScreeningInputs(pin, signal)
-        )
-      : skipToken,
+/**
+ * Every school's stored inputs, in one read. Nothing is asked for until `enabled`. With `of`, inputs of another
+ * version are read again by name (see `ofVersion`).
+ */
+export function useScreeningInputs(enabled: boolean, pin: Pin = {}, of?: string) {
+  const read = useQuery({
+    queryKey: screeningKeys.inputs(pin),
+    queryFn: enabled ? ({ signal }) => fetchScreeningInputs(pin, signal) : skipToken,
     ...transient,
   });
+  const named = { ...pin, inputVersion: of ?? "" };
+  const byName = useQuery({
+    queryKey: screeningKeys.inputs(named),
+    queryFn:
+      enabled && askByName(read.data?.input_version, of, pin)
+        ? ({ signal }) => fetchScreeningInputs(named, signal)
+        : skipToken,
+    ...transient,
+  });
+  return ofVersion(read, byName, of);
 }

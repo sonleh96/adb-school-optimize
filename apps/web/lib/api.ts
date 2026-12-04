@@ -67,8 +67,8 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
       ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
       ...(init?.headers ?? {}),
     },
-    // GETs are cacheable; mutations stay uncached.
-    cache: method === "GET" ? "default" : "no-store",
+    // GETs are cacheable unless the caller says otherwise; mutations stay uncached.
+    cache: method === "GET" ? (init?.cache ?? "default") : "no-store",
   });
 
   if (!response.ok) {
