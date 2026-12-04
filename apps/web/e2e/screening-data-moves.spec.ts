@@ -12,8 +12,10 @@
  *  5. With the API's cache headers the browser still holds answers from before the release, and a rollback leaves
  *     answers of the old version cached too. Either mix leaves the screen loading for good
  *                                                                         -> "with the API's cache headers..."
- *  6. The research file read before a release is shown beside the new version's list
- *                                                                         -> "the research file read before..."
+ *  6. The research file read before a release is shown beside the new version's list, or the file of the API's
+ *     latest data is shown beside a list read before the release        -> "the research file read before..."
+ *  7. Inputs read again after a release, as a stale read, answer from it while the list is still the old version's,
+ *     and the screen drops to its loading line and closes the card meanwhile    -> "a read that answers from a release..."
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -25,7 +27,9 @@ import {
   RULE,
   expect,
   ORDERED,
+  helpItem,
   keyOf,
+  orderedRow,
   mainRule,
   openRules,
   openWorkspace,
@@ -122,8 +126,11 @@ test("with the API's cache headers, a release and a rollback never leave the scr
   await context.addCookies([{ name: "mock-screening-cache", value: "api", url: APP_ORIGIN }]);
   await openWorkspace(page);
 
-  // Answers from before the release stay in the browser for a minute.
+  // Answers from before the release stay in the browser for a minute: opened again inside it, the page is served
+  // the old version from the browser's copy, though the API's default has moved.
   await release(context, NEXT);
+  await openWorkspace(page);
+  await expect(versionLine(page)).toContainText(`Data version ${LATEST}`);
   await pickOtherRule(page, RULE.needFirst);
   await expect(versionLine(page)).toContainText(`Data version ${NEXT}`);
   await listShows(page, "need_first_u");
@@ -166,6 +173,13 @@ test("the research file read before a release is not shown beside the new versio
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
   await release(context, NEXT);
+  // A file asked for now, beside the list read before the release, is of that list's version, not the API's latest.
+  await page.getByRole("button", { name: "Download or print the list" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "10", exact: true }).click();
+  expect(await copiedRecord()).toContain(`input_version: ${LATEST}`);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
   // The screen keeps a list it has read for five minutes; after that it reads the list again, now of the new version.
   await page.clock.fastForward("06:00");
   // The method details lay the rules out as their own tiles, so the rule is set as a link would set it.
@@ -178,4 +192,35 @@ test("the research file read before a release is not shown beside the new versio
   await expect(versionLine(page)).toContainText(`Data version ${NEXT}`);
   await page.getByRole("button", { name: "Download or print the list" }).click();
   expect(await copiedRecord()).toContain(`input_version: ${NEXT}`);
+});
+
+test("a read that answers from a release before the list does keeps the card and the list on screen", async ({
+  page,
+  context,
+}) => {
+  const named = namedReads(page);
+  await page.clock.install();
+  await openWorkspace(page);
+  await orderedRow(page, orderedNames("additive_no_u")[0]).click();
+  const card = page.locator("[data-slot=school-card]");
+  await expect(card).toBeVisible();
+  // Notes whether the card or the list ever leaves the page from here on.
+  await page.evaluate((list) => {
+    const w = window as unknown as { gone: boolean };
+    w.gone = false;
+    new MutationObserver(() => {
+      if (!document.querySelector("[data-slot=school-card]") || !document.querySelector(list)) w.gone = true;
+    }).observe(document.body, { subtree: true, childList: true });
+  }, ORDERED);
+
+  await release(context, NEXT);
+  // Five minutes on, the stored inputs are stale. The guides read them again, and they answer from the new version
+  // while the list on screen is still of the old one, so the old version's inputs are read by name.
+  await page.clock.fastForward("06:00");
+  await (await helpItem(page, "Guides")).click();
+  await expect.poll(() => named).toContain(`/api/v1/screening/inputs ${LATEST}`);
+  await expect(versionLine(page)).toContainText(`Data version ${LATEST}`);
+  await listShows(page, "additive_no_u");
+  await expect(card).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { gone: boolean }).gone)).toBe(false);
 });

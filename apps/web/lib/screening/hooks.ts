@@ -67,7 +67,8 @@ export function useScreeningRules() {
 
 /**
  * The rules once they name data version `version`: a data release adds a version the rules read before it do not
- * name, so they are read again from the API, past the browser's copy. Undefined while the rules read first name it.
+ * name, so they are read again from the API, past the browser's copy. `data` is undefined while the rules read first
+ * name it; `waiting` is true while the read again is under way.
  */
 export function useRulesNaming(version: string | undefined) {
   const first = useScreeningRules();
@@ -79,7 +80,13 @@ export function useRulesNaming(version: string | undefined) {
     queryFn: missing ? ({ signal }) => fetchScreeningRules(signal, true) : skipToken,
     ...transient,
   });
-  return missing && names(again.data) ? again.data : undefined;
+  return {
+    data: missing && names(again.data) ? again.data : undefined,
+    waiting: missing && again.isFetching,
+    retry: () => {
+      if (missing) void again.refetch();
+    },
+  };
 }
 
 /**
@@ -91,9 +98,10 @@ export function useRulesNaming(version: string | undefined) {
 function ofVersion<T extends { input_version: string }, Q extends { data?: T }>(
   read: Q,
   named: Q,
-  of: string | undefined
+  of: string | undefined,
+  pin: Pin
 ): Q {
-  return of !== undefined && read.data !== undefined && read.data.input_version !== of ? named : read;
+  return askByName(read.data?.input_version, of, pin) ? named : read;
 }
 
 /** Whether a read with no version named answered from another version than `of`, so it must be asked by name. */
@@ -121,7 +129,7 @@ export function useScreeningResults(query: ResultsQuery | null, of?: string) {
         : skipToken,
     ...transient,
   });
-  return of !== undefined && read.data !== undefined && read.data.run.input_version !== of ? byName : read;
+  return askByName(read.data?.run.input_version, of, query ?? {}) ? byName : read;
 }
 
 /**
@@ -144,7 +152,7 @@ export function useScreeningSchool(key: SchoolKey | null, pin: Pin = {}, of?: st
         : skipToken,
     ...transient,
   });
-  return ofVersion(read, byName, of);
+  return ofVersion(read, byName, of, pin);
 }
 
 /** The recorded comparison of two rules. With `of`, one of another version is read again by name (see `ofVersion`). */
@@ -163,7 +171,7 @@ export function useScreeningCompare(pair: RulePair | null, pin: Pin = {}, of?: s
         : skipToken,
     ...transient,
   });
-  return ofVersion(read, byName, of);
+  return ofVersion(read, byName, of, pin);
 }
 
 /**
@@ -185,5 +193,5 @@ export function useScreeningInputs(enabled: boolean, pin: Pin = {}, of?: string)
         : skipToken,
     ...transient,
   });
-  return ofVersion(read, byName, of);
+  return ofVersion(read, byName, of, pin);
 }

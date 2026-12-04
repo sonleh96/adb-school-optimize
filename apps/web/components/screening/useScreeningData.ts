@@ -145,7 +145,8 @@ export function useScreeningData(): ScreeningData {
   const inputs = useScreeningInputs(urlRead, {}, version);
   const mainCompare = useScreeningCompare(urlRead ? MAIN_PAIR : null, {}, version);
   // The rules name each version's day and sources; after a release they are read again to name the new one.
-  const versionRules = useRulesNaming(version) ?? rules.data;
+  const rulesNaming = useRulesNaming(version);
+  const versionRules = rulesNaming.data ?? rules.data;
 
   const shownId = data && isCopyRuleId(data.run.rule_id) ? data.run.rule_id : null;
   const from =
@@ -242,19 +243,20 @@ export function useScreeningData(): ScreeningData {
     [joined, joinedComparePending, joinedMainCompare]
   );
 
-  // A list of another version than the screen shows, whose inputs or comparison are still being read: the screen
-  // keeps what it showed, marked as stale as it is while another rule's list loads, so the card, the reader's place
-  // and focus stay.
+  // While what the list joins is still being read by its version's name (after a data release, or when a read that
+  // names no version answers from another version than the list), the screen keeps what it showed, marked as stale as
+  // it is while another rule's list loads, so the card, the reader's place and focus stay.
   const [kept, setKept] = useState<{ shown: ShownList; statement: string | null } | null>(null);
   useEffect(() => {
-    if (joined && joinedStatementReady) setKept({ shown: joined, statement: joinedStatement });
-  }, [joined, joinedStatementReady, joinedStatement]);
+    if (joined && joinedStatementReady && !rulesNaming.waiting)
+      setKept({ shown: joined, statement: joinedStatement });
+  }, [joined, joinedStatementReady, joinedStatement, rulesNaming.waiting]);
   const catchingUp =
     kept !== null &&
-    version !== undefined &&
-    version !== kept.shown.response.run.input_version &&
+    !!data &&
+    !results.error &&
     !inputs.error &&
-    !(joined && joinedStatementReady);
+    (!(joined && joinedStatementReady) || rulesNaming.waiting);
   const shown = catchingUp ? kept.shown : joined;
   const statement = catchingUp ? kept.statement : joinedStatement;
   const statementReady = catchingUp || joinedStatementReady;
@@ -327,6 +329,7 @@ export function useScreeningData(): ScreeningData {
     comparison,
     retry: () => {
       void rules.refetch();
+      rulesNaming.retry();
       void results.refetch();
       void inputs.refetch();
       void mainCompare.refetch();
