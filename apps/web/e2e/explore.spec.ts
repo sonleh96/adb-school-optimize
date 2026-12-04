@@ -8,8 +8,8 @@
  *                                        -> "a school whose record gives no figure has no dot ..."
  *  3. The marked school is not the one `?school=` names, or the address and the picker drift apart
  *                                        -> "marks the school the address names in every chart ..."
- *  4. The /screening first screen changes: a link to the page shows before Help is opened, or Help loses or reorders
- *     its items                          -> "the tool's first screen shows no new link ..."
+ *  4. The /screening first screen shows the page's link more than once, or not at the head of the list, or Help loses
+ *     or reorders its items              -> "the tool's first screen links to the page once ..."
  *  5. A chart cannot be reached with a keyboard or read with a screen reader
  *                                        -> "a keyboard reaches the picker and every chart's numbers ..."
  *  6. On a 390 or 360 px phone the page scrolls sideways, or a dot or a label leaves its card or covers another
@@ -28,6 +28,7 @@ import path from "node:path";
 import type { Locator, Page } from "@playwright/test";
 
 import { EXPLORE } from "../lib/screening/copy/explore";
+import { WORKSPACE_NAV } from "../lib/screening/copy/workspace-nav";
 import { HELP, LAYOUT } from "../lib/screening/copy/words";
 
 import { APP_ORIGIN, type MockDataset, expect, test, useMockDataset, waitForMap } from "./screening-helpers";
@@ -232,7 +233,7 @@ test("marks the school the address names in every chart, and keeps the address a
   }
 });
 
-test("the tool's first screen shows no new link; Help lists the page last, and its link opens it", async ({
+test("the tool's first screen links to the page once, at the head of the list; Help lists it last, and opens it", async ({
   page,
 }) => {
   for (const size of [
@@ -242,7 +243,11 @@ test("the tool's first screen shows no new link; Help lists the page last, and i
     await page.setViewportSize(size);
     await page.goto("/screening");
     await waitForMap(page);
-    await expect(page.getByRole("link", { name: LAYOUT.explore })).toHaveCount(0);
+    // The row at the head of the list links to it, and nothing else on the first screen does.
+    await expect(page.getByRole("link", { name: LAYOUT.explore })).toHaveCount(1);
+    await expect(
+      page.getByRole("navigation", { name: WORKSPACE_NAV.label }).getByRole("link", { name: LAYOUT.explore })
+    ).toBeVisible();
     await page.locator("[data-region=help-button]").filter({ visible: true }).click();
     const menu = page.locator("#screening-help-menu");
     const items = menu.locator(":scope > button, :scope > a");
@@ -251,7 +256,7 @@ test("the tool's first screen shows no new link; Help lists the page last, and i
     for (const [i, word] of words.entries()) await expect(items.nth(i)).toContainText(word);
     await expect(items.nth(4)).toHaveAttribute("href", "/explore");
   }
-  await page.getByRole("link", { name: LAYOUT.explore }).click();
+  await page.locator("#screening-help-menu").getByRole("link", { name: LAYOUT.explore }).click();
   await expect(page).toHaveURL(/\/explore$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(EXPLORE.title);
   await expect(page.locator("figure[data-part]")).toHaveCount(PARTS.length);

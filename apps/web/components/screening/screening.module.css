@@ -1348,6 +1348,73 @@ li:has(> .row[aria-pressed="true"]) + li > .row::before {
   }
 }
 
+/* ---------- home, the charts page and the guides, at the head of the list ---------- */
+.workspaceNav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--hair-2);
+}
+.root .workspaceNav :is(a, button) {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  cursor: pointer;
+  font: 500 13px/1 var(--sans);
+  color: var(--navy);
+  text-decoration: none;
+  white-space: nowrap;
+}
+@media (forced-colors: active) {
+  .root .workspaceNav button {
+    border: 1px solid ButtonText;
+    color: ButtonText;
+  }
+}
+/* Only the widest list column has room for the icons with a margin for wider-set text; below it they give way, so
+   the three always fit on one line. */
+@media (max-width: 1439px) {
+  .workspaceNav svg {
+    display: none;
+  }
+}
+/* A 320 px phone: tighter spacing keeps the same room to spare. */
+@media (max-width: 359px) {
+  .workspaceNav {
+    padding-inline: 8px;
+  }
+  .root .workspaceNav :is(a, button) {
+    padding: 0 4px;
+  }
+}
+/* The row's room while its chunk loads: one row of buttons. */
+.workspaceNav[data-pending] {
+  min-height: 45px;
+}
+.root .workspaceNav button:disabled {
+  cursor: default;
+  color: var(--ink-3);
+}
+@media (hover: hover) and (pointer: fine) {
+  .root .workspaceNav :is(a, button:enabled):hover {
+    background: var(--navy-wash);
+  }
+}
+@media (pointer: coarse) {
+  .root .workspaceNav :is(a, button) {
+    min-height: 44px;
+  }
+  .workspaceNav[data-pending] {
+    min-height: 57px;
+  }
+}
+
 /* ---------- the empty card slot says how to fill it ---------- */
 /* Under the actions, or under the map bar when the bar would touch it (MapBar sets --hint-top). Never wider than the
    map right of the zoom buttons. */
@@ -2601,6 +2668,21 @@ li:has(> .row[aria-pressed="true"]) + li > .row::before {
   }
   .column > .masthead {
     display: none;
+  }
+  /* From 700 px the bar holds the row of Home, the charts page and the guides, right of the name. */
+  .topBar .mastName {
+    grid-row: 1;
+  }
+  .topBar .workspaceNav {
+    flex-wrap: nowrap;
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    padding: 0;
+    border: 0;
+  }
+  .topBar .workspaceNav[data-pending] {
+    min-height: 0;
   }
   /* Full width again: the switch has room for its usual measure. */
   .ruleButton {
