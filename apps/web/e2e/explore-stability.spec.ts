@@ -43,7 +43,7 @@ import { DRIVERS } from "../lib/screening/copy/explore-drivers";
 import { EXPLORE_STABILITY } from "../lib/screening/copy/explore-stability";
 import { LAYOUT } from "../lib/screening/copy/words";
 
-import { type MockDataset, expect, test, useMockDataset } from "./screening-helpers";
+import { APP_ORIGIN, type MockDataset, expect, test, useMockDataset } from "./screening-helpers";
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -930,4 +930,59 @@ test("says in the chart when another rule's list fails, and recovers on Retry", 
   await expect(bump(page).locator("svg circle").first()).toBeVisible({ timeout: 45_000 });
   await expect(bump(page).locator("[data-rule=benchmark]").first()).toBeAttached();
   await expect(bump(page).getByRole("alert")).toHaveCount(0);
+});
+
+test("draws set 2 and the drivers' switch from the page's own data version after a release lands", async ({
+  page,
+  context,
+}) => {
+  const own = saved(MAIN) as SavedList & { run: { input_version: string } };
+  const version = own.run.input_version;
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname.endsWith("/api/v1/screening/results"))
+      asked.push(`${url.searchParams.get("rule")} ${url.searchParams.get("input_version") ?? "latest"}`);
+  });
+  await page.goto("/explore");
+  await expect(page.locator("figure[data-part] svg circle").first()).toBeVisible({ timeout: 45_000 });
+  await expect(section(page)).toHaveAttribute("data-lists", "waiting");
+
+  // The API's latest data moves on before the reader scrolls to set 2. The new version's list of the earlier method
+  // leaves out that method's first school, so a chart that shows the new version's list instead of the page's shows it.
+  const first = saved(URGENCY).rows.find((r) => r.cohort === "complete" && r.point_rank.rank === 1)!.school
+    .school_key;
+  await page.route(
+    (url) => listOf(URGENCY)(url) && !url.searchParams.has("input_version"),
+    async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      body.rows = body.rows.filter((r: SavedRow) => r.school.school_key !== first);
+      await route.fulfill({ response, json: body });
+    }
+  );
+  await context.addCookies([
+    { name: "mock-screening-release", value: "release-2026-12-05", url: APP_ORIGIN },
+  ]);
+  await section(page).scrollIntoViewIfNeeded();
+  await expect(section(page)).toHaveAttribute("data-lists", "ready", { timeout: 45_000 });
+  await expect(bump(page).locator("svg circle").first()).toBeVisible();
+
+  // The earlier method's test is still offered and drawn from its own list.
+  const buttons = frequencies(page).locator("[data-region=frequency-switch] button");
+  await expect(buttons).toHaveCount(2);
+  await buttons.nth(1).click();
+  await expect(frequencies(page)).toHaveAttribute("data-rule", URGENCY);
+  await expect(frequencies(page).locator("svg circle").first()).toBeVisible();
+  // Each other rule's list is read again under the page's version, so the chart of ranks compares one version.
+  for (const rule of RULES.filter((r) => r !== MAIN)) expect(asked).toContain(`${rule} ${version}`);
+
+  // The drivers' switch shows the earlier method's list of the page's version, the one set 2 read.
+  const before = asked.length;
+  const drivers = page.locator("[data-region=drivers]");
+  await drivers.scrollIntoViewIfNeeded();
+  await drivers.getByRole("radio", { name: DRIVERS.rules.urgency }).check();
+  await expect(drivers.locator("[data-rule]").first()).toHaveAttribute("data-rule", URGENCY);
+  expect(asked.slice(before).filter((a) => !a.endsWith(` ${version}`))).toEqual([]);
+  await expect(drivers.locator(`[data-school-key="${first}"]`).first()).toBeAttached();
 });
