@@ -15,7 +15,7 @@ export const KEY_MARKS = {
   numbered: "The first ten schools in the list.",
   dot: "A school after the first ten. Darker is earlier in the list.",
   range:
-    "A figure such as air quality is missing. The school is listed where it would sit if that figure added nothing, and the range covers where it could sit.",
+    "Its air-quality, nearby emissions or land-cover figure is missing. The school is listed where it would sit if that figure added nothing, and the range covers where it could sit.",
   ring: "A detail in its record is missing or needs checking. This says nothing about its need.",
   /** The total under the marks with nothing found by: every school the list header counts. */
   all: "All schools",
