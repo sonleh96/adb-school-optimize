@@ -15,6 +15,8 @@
  *  6. The app sends or stores something itself                          -> the same test
  *  7. Escape closes the card behind the sheet                           -> the same test
  *  8. A record to verify does not start with the reasons its record already shows -> "a record to verify starts..."
+ *  9. Closing the sheet, by Escape or Cancel, drops focus on the page instead of the button that opened it
+ *                                                                       -> "the sheet fills in..." and "a record to verify starts..."
  */
 import { readFileSync } from "node:fs";
 
@@ -78,7 +80,7 @@ test("a school in the list prints on one page, with what the card says, and the 
   await expect(sheet.locator("h4")).toContainText(["Why it sits here", "What the record leaves open"]);
   await expect(sheet.locator("[data-region=print-why] li").first()).toHaveText(/\S/);
   await expect(sheet.locator("[data-region=print-caveat]")).toHaveText(
-    "A suggested order to look in, not a verdict on any school's condition or safety, repairs or funding. A low place is not a judgement on the school."
+    "A suggested order to look in, not a verdict on any school's condition or safety, repairs or funding. A low rank is not a judgement on the school."
   );
   const link = await sheet.locator("[data-region=print-link] span").textContent();
   const address = new URL(link!);
@@ -121,7 +123,7 @@ test("a record to verify prints on one page, with what to verify and no rank of 
   await expect(sheet.locator("[data-region=print-missing]")).toHaveText("Teacher count blank");
   await expect(sheet).toContainText("The number of teachers is blank in the record.");
   await expect(sheet.locator("[data-region=print-caveat]")).toContainText(
-    "A low place is not a judgement on the school."
+    "A low rank is not a judgement on the school."
   );
   await expect(page.locator("[data-region=print]:visible")).toHaveCount(1);
   const pdf = await page.pdf({ format: "A4", path: info.outputPath("record.pdf") });
@@ -184,6 +186,7 @@ test("the sheet fills in the email with the school, the data and the reasons tic
   await page.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);
   await expect(card(page)).toBeVisible();
+  await expect(card(page).getByRole("button", { name: "Is this record wrong?" })).toBeFocused();
   expect(sent).toEqual([]);
 });
 
@@ -202,4 +205,8 @@ test("a record to verify starts with the reasons its record already shows", asyn
   const email = await mail(page);
   expect(email.lines).toContain("What the record shows: Teacher count blank");
   expect(email.lines).toContain("What looks wrong: A count, such as classrooms, teachers or houses");
+
+  await sheet.getByRole("button", { name: "Cancel" }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(card(page).getByRole("button", { name: "Is this record wrong?" })).toBeFocused();
 });

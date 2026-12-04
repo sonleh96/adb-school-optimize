@@ -31,7 +31,7 @@ export const CARD_ACTIONS = Object.freeze({
   printedOn: (day: string, name: string, label: string) => `Printed on ${day}, under ${name} (${label}).`,
   recordOpen: "What the record leaves open",
   steady: "How steady its rank is",
-  notJudgement: "A low place is not a judgement on the school.",
+  notJudgement: "A low rank is not a judgement on the school.",
   linkLead: "Open this school with the latest data:",
   linkReport: (to: string) => `If its record looks wrong, write to the research team at ${to}.`,
 
