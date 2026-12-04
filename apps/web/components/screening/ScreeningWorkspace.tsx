@@ -21,7 +21,7 @@ import { screeningKeys, useAfterPaint } from "@/lib/screening/hooks";
 import { neighbour, reconcileSelection, splitRows, tabOf } from "@/lib/screening/list";
 import { type MarkPaint, NO_PAINT } from "@/lib/screening/method/paint";
 import { PRIMARY_RULE, SENSITIVITY_RULE } from "@/lib/screening/rule-pair";
-import { type MapSchool, bandsOf, toMapSchools } from "@/lib/screening/marks";
+import { type MapSchool, bandsOf, markCounts, toMapSchools } from "@/lib/screening/marks";
 import type { SchoolKey } from "@/lib/screening/types";
 import { layoutOf, mapPadding } from "@/lib/screening/workspace/layout";
 import { type PlainList, listHead, plainRows, queueHead } from "@/lib/screening/workspace/plain-list";
@@ -33,7 +33,7 @@ import { scrollPanelTo } from "./guide/dom";
 import { ActionsMenu, GuidanceLayer, HelpMenu } from "./guide/GuidanceLayer";
 import { GuidanceProvider, RailBoot, useGuidanceFrame } from "./guide/GuidanceProvider";
 import type { GuideData } from "./guide/types";
-import { Legend } from "./Legend";
+import { type KeyScope, Legend } from "./Legend";
 import type { TipContent } from "./MapTooltip";
 import { RuleArea, focusRuleControl } from "./RuleArea";
 import { SchoolCard } from "./SchoolCard";
@@ -377,6 +377,25 @@ function Workspace() {
     district: state.dist === null ? null : copy.cleanName(state.dist),
     name: state.q === null || state.q.trim() === "" ? null : state.q.trim().replace(/\s+/g, " "),
   };
+  // The full key's counts. The whole list's decide which marks it names; the find control's choice, the same one that
+  // fades the other marks on the map, scopes the numbers.
+  const wholeCounts = useMemo(() => markCounts(rows, bands), [rows, bands]);
+  const keyCounts = useMemo(
+    () =>
+      found
+        ? markCounts(
+            rows.filter((row) => admits(row, filters)),
+            bands
+          )
+        : wholeCounts,
+    [found, rows, filters, bands, wholeCounts]
+  );
+  const keyPlace = findWords.district ? `${findWords.district}, ${findWords.province}` : findWords.province;
+  const keyScope: KeyScope = !found
+    ? { kind: "all" }
+    : keyPlace !== null && findWords.name === null
+      ? { kind: "place", where: keyPlace }
+      : { kind: "search" };
   const listStatus =
     found && shown ? copy.LAYOUT.findShowing(listed.length, ordered.length, "list", findWords) : null;
 
@@ -767,6 +786,10 @@ function Workspace() {
           rule={shown?.rule ?? null}
           bands={bands}
           ranged={ordered.length - (bands.length ? bands[bands.length - 1].hi : 0)}
+          counts={keyCounts}
+          carried={wholeCounts}
+          all={counts?.all ?? rows.length}
+          scope={keyScope}
           stacked={layout.keyStacked}
           stale={stale}
           open={keyOpen}

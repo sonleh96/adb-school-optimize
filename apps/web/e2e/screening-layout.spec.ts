@@ -252,7 +252,7 @@ test.describe("the narrow layout", () => {
     const key = page.locator("[data-slot=legend]");
     await expect(key.locator("[data-region=legend-point]")).toHaveText("One rank");
     await key.getByRole("button", { name: "What the map shows" }).click();
-    await expect(key.locator("[data-region=legend-point]")).toContainText("Filled dot");
+    await expect(key.locator("[data-region=legend-point]")).toContainText("A school after the first ten.");
     await key.getByRole("button", { name: "What the map shows" }).click();
     await expect(key.locator("[data-region=legend-point]")).toHaveText("One rank");
 
