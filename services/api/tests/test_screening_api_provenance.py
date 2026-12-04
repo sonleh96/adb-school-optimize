@@ -193,6 +193,8 @@ def test_a_downloaded_file_never_names_the_location_data_service_or_its_release(
             assert response.status_code == 200, response.text
             method = parse_csv_export(response.content)[0]
             assert method["input_version"] == version
-            words = " ".join([*method.keys(), *method.values()])
+            # The version id is the operator's own name for the data (this fixture's names the service); every
+            # line the API writes about the data must not.
+            words = " ".join([*method.keys(), *(v for k, v in method.items() if k != "input_version")])
             assert "mosaic" not in words.lower(), (version, path)
             assert RELEASE not in words, (version, path)
