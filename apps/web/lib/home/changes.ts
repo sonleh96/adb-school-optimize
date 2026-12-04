@@ -56,8 +56,8 @@ export const ENTRIES: readonly ChangeEntry[] = Object.freeze([
   {
     date: "2026-12-04",
     moves: false,
-    title: "Same data, with the top 20 flag back",
-    text: `The flag "${TERMS.persistent_flag.label}" shows again on the schools it fits. It comes from a test in the research paper, now run on the 2025 data. Every score and rank is the same as on 1 December.`,
+    title: "Same data, and the top 20 flag shows again",
+    text: `The flag "${TERMS.persistent_flag.label}" shows again on the schools it fits. The 1 December data had no results from that test, so the flag did not show from 1 to 4 December. It comes from a test in the research paper, now run on the 2025 data. Every score and rank is the same as on 1 December.`,
     coverage: {
       title: `How many of the ${SCHOOLS_2026_12} schools have each of the six 2025 inputs`,
       total: SCHOOLS_2026_12,
@@ -69,7 +69,7 @@ export const ENTRIES: readonly ChangeEntry[] = Object.freeze([
         { input: TERMS.area_activity.label, count: 212 },
         { input: TERMS.area_conflict.label, count: 212 },
       ],
-      note: "Under the main method, 124 of the 212 schools are in order. The other 88 are records to verify, because a detail that school need uses is missing or a recorded value needs checking.",
+      note: "Under the main method, 124 of the 212 schools are in order. The other 88 are records to verify, because a detail used to work out school need is missing or a recorded value needs checking.",
     },
   },
   {
