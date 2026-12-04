@@ -51,7 +51,7 @@ from app.ingestion import mosaic_dataset as mosaic
 from app.ingestion.load_screening_inputs import SOURCE_FILES
 from school_scoring.screening import Table
 from screening_api_helpers import add_crosswalk
-from screening_db_factories import record, write_source_files
+from screening_db_factories import record, write_persistence_files, write_source_files
 from screening_db_helpers import SQL_DIR, apply_migrations, load, rows, scalar
 
 API_ROOT = Path(__file__).resolve().parents[1]
@@ -853,3 +853,103 @@ def test_a_key_with_a_stray_character_is_refused_and_never_printed(
     assert server.requests == []
     assert versions(connection) == 0
     assert not (tmp_path / "archive").exists()
+
+
+# PE30: persistence numbers go only with the inputs their experiment ran on ------------------------------------
+
+
+def archived_body(database_url, app_files, tmp_path) -> tuple[Path, str]:
+    """Load the fixture once to archive it; return the archived body and its SHA-256."""
+    with mosaic_serving() as server:
+        live = load_live(database_url, app_files, tmp_path / "archive", server)
+    assert live.returncode == 0, live.stderr
+    (meta,) = (tmp_path / "archive").glob("*.meta.json")
+    body = meta.with_name(meta.name.removesuffix(".meta.json") + ".json")
+    return body, json.loads(meta.read_text())["sha256"]
+
+
+FREQUENCIES_2025 = {name: (0.9, 0.95, 0.99) if i == 0 else (0.1, 0.2, 0.3) for i, name in enumerate(NAMES)}
+
+
+def rebuild_with_persistence(database_url, app_files, body: Path, relative: str):
+    return run(
+        database_url,
+        *app_files,
+        "--input-version",
+        "rebuilt",
+        "--from-archive",
+        str(body),
+        "--persistence",
+        f"additive_no_u={relative}",
+    )
+
+
+def test_a_version_from_a_release_takes_persistence_from_an_experiment_on_the_same_body(
+    connection, database_url, app_files, tmp_path
+):  # PE30
+    body, sha = archived_body(database_url, app_files, tmp_path)
+    relative = write_persistence_files(
+        app_files[0], FREQUENCIES_2025, urgency_omitted=True, input_dataset_sha256=sha
+    )
+
+    result = rebuild_with_persistence(database_url, app_files, body, relative)
+
+    assert result.returncode == 0, result.stderr
+    assert "persistence additive_no_u: created" in result.stdout
+    assert store.read_persistence(connection, "rebuilt")
+
+
+def test_an_experiment_on_the_studys_files_cannot_go_with_a_version_from_a_release(
+    connection, database_url, app_files, tmp_path
+):  # PE30
+    body, _ = archived_body(database_url, app_files, tmp_path)
+    relative = write_persistence_files(app_files[0], FREQUENCIES_2025, urgency_omitted=True)
+    before = versions(connection)
+
+    result = rebuild_with_persistence(database_url, app_files, body, relative)
+
+    assert result.returncode == 1
+    assert "ran on the study's own files" in result.stderr
+    assert versions(connection) == before
+
+
+def test_an_experiment_on_another_body_is_refused_and_both_bodies_are_named(
+    connection, database_url, app_files, tmp_path
+):  # PE30
+    body, sha = archived_body(database_url, app_files, tmp_path)
+    other = "f" * 64
+    relative = write_persistence_files(
+        app_files[0], FREQUENCIES_2025, urgency_omitted=True, input_dataset_sha256=other
+    )
+    before = versions(connection)
+
+    result = rebuild_with_persistence(database_url, app_files, body, relative)
+
+    assert result.returncode == 1
+    assert other in result.stderr and sha in result.stderr
+    assert versions(connection) == before
+
+
+def test_an_experiment_on_a_release_cannot_go_with_the_studys_files(
+    connection, database_url, tmp_path
+):  # PE30
+    reference, datasets = tmp_path / "reference", tmp_path / "datasets"
+    write_source_files(tuple(record(name, **FILE_VALUES) for name in NAMES), reference, datasets)
+    relative = write_persistence_files(
+        reference, FREQUENCIES_2025, urgency_omitted=True, input_dataset_sha256="e" * 64
+    )
+    before = versions(connection)
+
+    result = run(
+        database_url,
+        reference,
+        datasets,
+        "--input-version",
+        "files",
+        "--persistence",
+        f"additive_no_u={relative}",
+    )
+
+    assert result.returncode == 1
+    assert "ran on the dataset body " + "e" * 64 in result.stderr
+    assert versions(connection) == before
