@@ -1377,10 +1377,20 @@ li:has(> .row[aria-pressed="true"]) + li > .row::before {
     color: ButtonText;
   }
 }
-/* Below 360 px the icons give way, so the three still fit on one line. */
-@media (max-width: 359px) {
+/* Only the widest list column has room for the icons with a margin for wider-set text; below it they give way, so
+   the three always fit on one line. */
+@media (max-width: 1439px) {
   .workspaceNav svg {
     display: none;
+  }
+}
+/* A 320 px phone: tighter spacing keeps the same room to spare. */
+@media (max-width: 359px) {
+  .workspaceNav {
+    padding-inline: 8px;
+  }
+  .root .workspaceNav :is(a, button) {
+    padding: 0 4px;
   }
 }
 /* The row's room while its chunk loads: one row of buttons. */
