@@ -46,6 +46,19 @@ export function People({ className }: { className: string }) {
   );
 }
 
+/** ADB's pages for the RISE-PNG project and the technical assistance that prepares it, each named in full. */
+export function ProjectLinks({ className }: { className: string }) {
+  return (
+    <ul className={className}>
+      {HOME.projects.links.map((link) => (
+        <li key={link.href}>
+          <a href={link.href}>{link.label}</a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** The main method's weights as the bar draws them: school need, district context, then the four smaller parts. */
 const SEGMENTS = (Object.entries(MAIN_SHARES) as [keyof typeof MAIN_SHARES, number][]).map(
   ([key, share]) => ({

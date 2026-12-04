@@ -35,6 +35,9 @@
  *                                                                          -> "a picture that fails..."
  * 18. A phone shows the whole tool shrunk to a third of its size, too small to read
  *                                                                          -> "on a phone, the hero shows..."
+ * 19. The homepage or About RISE-PNG lacks a link to ADB's page for the RISE-PNG project or for TA 6805-REG, a link
+ *     goes to another page, or its words do not name the project and its number
+ *                                                                          -> "the study section and About..."
  */
 import type { Page } from "@playwright/test";
 
@@ -209,6 +212,33 @@ test("the study section and the footer each give both contacts as mail links tha
       await expect(link).toBeVisible();
       await expect(link).toHaveAttribute("href", `mailto:${person.email}`);
     }
+});
+
+test("the study section and About link to ADB's pages for the RISE-PNG project and TA 6805-REG", async ({
+  page,
+}) => {
+  // ADB's own pages, written out here rather than read from the copy, so a wrong address in the copy shows.
+  const PAGES = [
+    {
+      name: /^RISE-PNG: Reforming Inclusive Secondary Education in Papua New Guinea .*59216-001/,
+      href: "https://www.adb.org/projects/59216-001/main",
+    },
+    {
+      name: /^TA 6805-REG: Preparing Pacific Education Sector Projects .*55050-001/,
+      href: "https://www.adb.org/projects/55050-001/main",
+    },
+  ];
+  for (const [where, area] of [
+    ["/", (p: Page) => p.getByRole("region", { name: HOME.research.title })],
+    ["/about", (p: Page) => p.locator("section#who")],
+  ] as const) {
+    await page.goto(where);
+    for (const { name, href } of PAGES) {
+      const link = area(page).getByRole("link", { name });
+      await expect(link, `${where} ${href}`).toBeVisible();
+      await expect(link).toHaveAttribute("href", href);
+    }
+  }
 });
 
 // Failure mode: search engines are given no rules, so the tool's many view addresses get indexed, or the homepage
