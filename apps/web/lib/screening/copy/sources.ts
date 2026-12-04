@@ -42,8 +42,9 @@ export interface DataSources {
   readonly files: readonly string[];
 }
 
-/** A study file's short name: its experiment (EXP-15) or, for the raw table, the school table. */
-const fileName = (name: string): string => /^EXP-\d+/.exec(name)?.[0] ?? "the school table";
+/** A study file in a reader's words: the raw table is the school table, a prepared table is the study's prepared data. */
+const fileName = (name: string): string =>
+  /^EXP-\d+/.test(name) ? "the study's prepared data" : "the school table";
 
 /** The sources of one version, or null when the API sent none (an API from before `sources`). */
 export function dataSources(
@@ -67,7 +68,8 @@ export function dataSources(
     version,
     release: located?.release ?? null,
     inputs,
-    files: sources.filter((s) => s.kind === SOURCE_KIND.studyFile).map((s) => fileName(s.name)),
+    // Two prepared tables read as one phrase, so each name is said once.
+    files: [...new Set(sources.filter((s) => s.kind === SOURCE_KIND.studyFile).map((s) => fileName(s.name)))],
   };
 }
 

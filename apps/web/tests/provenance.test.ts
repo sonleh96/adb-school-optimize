@@ -151,7 +151,7 @@ describe("the October version", () => {
   it("lists only the study's files in the method details", () => {
     const line = buildMethod({ sources: october }).sources!;
     expect(line).toBe(
-      "Data version paper-2026-10-12 comes from the study's files: the school table, EXP-15 and EXP-20."
+      "Data version paper-2026-10-12 comes from the study's files: the school table and the study's prepared data."
     );
   });
 
@@ -282,8 +282,9 @@ describe("the updated version", () => {
     const line = buildMethod({ sources: updated }).sources!;
     expect(line).toMatch(/^Data version paper-2026-12-04 takes these inputs from 2025 sources: /);
     expect(line).toContain("air quality from CAMS forecasts");
-    expect(line).toContain("the school table and EXP-15");
-    expect(line).not.toContain("EXP-20");
+    expect(line).toContain("the school table and the study's prepared data");
+    // A reader never sees an experiment's code name.
+    expect(line).not.toMatch(/EXP-\d+/);
   });
 });
 
