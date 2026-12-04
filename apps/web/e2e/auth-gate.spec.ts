@@ -1,11 +1,11 @@
 /**
  * With sign-in required, which addresses a signed-out reader can reach. Failure modes, each with its test:
  *  1. A public page sends a signed-out reader to sign in                  -> "the public pages answer..."
- *  2. Opening the method, about and privacy pages opens something else too: another page, a route, a path that
+ *  2. Opening the method, what changed, about and privacy pages opens something else too: another page, a route, a path that
  *     starts the same (`/method/x`), an address no page has, or the API    -> "every other page and route..."
  *  3. A public page reads the API or the session while it loads, or shows a school's ID
  *                                                                         -> "the public pages load nothing..."
- *  4. The homepage's footer or the sign-in page loses its way to one of the three pages
+ *  4. The homepage's footer or the sign-in page loses its way to one of the public pages
  *                                                                         -> "the homepage's footer and the sign-in..."
  *
  * The pages, routes and metadata files come from reading app/ itself, so one added later is held behind sign-in by this file
@@ -23,7 +23,7 @@ import { type SignedInRequired, startSignedInRequired } from "./signed-in-requir
 test.describe.configure({ mode: "serial", timeout: 90_000 });
 
 /** The pages anyone may open. */
-const PUBLIC_PAGE_PATHS = ["/", "/method", "/about", "/privacy", "/sign-in"];
+const PUBLIC_PAGE_PATHS = ["/", "/method", "/changes", "/about", "/privacy", "/sign-in"];
 /** The files anyone may fetch: the health check, and what a browser reads first. */
 const PUBLIC_FILES = ["/healthz", "/robots.txt", "/manifest.webmanifest", "/icon.svg"];
 /** Supabase's link back, which answers itself: with no code it sends the reader to sign in with an error, not `next`. */
@@ -162,9 +162,7 @@ test("the public pages load nothing that needs sign-in, and show no school's ID"
   }
 });
 
-test("the homepage's footer and the sign-in page link to the method, about and privacy pages", async ({
-  page,
-}) => {
+test("the homepage's footer and the sign-in page link to every public page", async ({ page }) => {
   await page.goto(`${ORIGIN}/`);
   const footer = page.getByRole("contentinfo");
   for (const link of PUBLIC_LINKS)

@@ -9,6 +9,7 @@
  *  3. A page reads data while it is built or served: a module it imports fetches, or reads the server's settings,
  *     as the homepage's counts do                                          -> "nothing a public page imports..."
  *  4. A page writes words in its source, outside these guards              -> tests/home/page.test.ts
+ * The what changed page states totals of schools on purpose, so tests/home/changes.test.ts guards its words.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -23,7 +24,7 @@ import { HOW_IT_WORKS } from "@/lib/screening/copy/explainer";
 import { Corpus, textProblems } from "../screening/copy/helpers";
 
 const ROOT = path.resolve(__dirname, "../..");
-const PAGES = ["app/method/page.tsx", "app/about/page.tsx", "app/privacy/page.tsx"];
+const PAGES = ["app/method/page.tsx", "app/changes/page.tsx", "app/about/page.tsx", "app/privacy/page.tsx"];
 
 /** Every string a page's copy holds, with its path. Keys that hold addresses or ids are not words. */
 function strings(value: unknown, at: string): [string, string][] {
