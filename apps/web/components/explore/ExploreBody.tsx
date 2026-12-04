@@ -5,9 +5,9 @@ import { useEffect, useMemo, useState } from "react";
 import { PART_KEYS, partColumns } from "@/lib/explore/parts";
 import { type CopySchool, bindCopy, dataSources, inList, isCopyRuleId } from "@/lib/screening/copy";
 import { EXPLORE } from "@/lib/screening/copy/explore";
-import { replaceAddressParam } from "@/lib/screening/data-address";
 import { legacyKeysOf } from "@/lib/screening/school-ids";
 import type { InputsResponse, ResultsResponse, RulesResponse } from "@/lib/screening/types";
+import { RETIRED_KEYS } from "@/lib/screening/workspace/state";
 
 import { type Marked, PartChart } from "./PartChart";
 import { QuestionIndex } from "./QuestionIndex";
@@ -24,9 +24,16 @@ const markedInAddress = (): string | null =>
 
 /**
  * Keeps the marked school in the address, as `/screening` keeps an open school, so a link opens the page with it
- * marked. Each choice replaces the address rather than adding to the history: Back leaves the page.
+ * marked. Each choice replaces the address rather than adding to the history: Back leaves the page. A key the
+ * workspace no longer reads (an old link's `data`) leaves the address too, as it does on `/screening`.
  */
-const writeMarked = (id: string | null) => replaceAddressParam("school", id);
+function writeMarked(id: string | null) {
+  const url = new URL(window.location.href);
+  if (id) url.searchParams.set("school", id);
+  else url.searchParams.delete("school");
+  for (const key of RETIRED_KEYS) url.searchParams.delete(key);
+  window.history.replaceState(window.history.state, "", url);
+}
 
 /** The schools of the list by province, each by the name the tool shows it by, both in alphabetical order. */
 function groupsOf(
@@ -57,14 +64,11 @@ export function ExploreBody({
   results,
   inputs,
   failed,
-  dataLost = false,
 }: {
   rules: RulesResponse;
   results: ResultsResponse;
   inputs: InputsResponse;
   failed: string;
-  /** The address named a data version the API does not hold, so the page shows the default data instead. */
-  dataLost?: boolean;
 }) {
   const rule = results.run.rule_id;
   const version = rules.input_versions?.find((v) => v.input_version === results.run.input_version);
@@ -84,7 +88,8 @@ export function ExploreBody({
     return id ? (legacyKeysOf(inputs).get(id) ?? id) : null;
   });
   useEffect(() => {
-    if (marked !== markedInAddress()) writeMarked(marked);
+    const retired = RETIRED_KEYS.some((key) => new URLSearchParams(window.location.search).has(key));
+    if (retired || marked !== markedInAddress()) writeMarked(marked);
     // Only the first read can differ from the address; each later choice writes it itself.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -136,11 +141,6 @@ export function ExploreBody({
       <QuestionIndex />
       <div className={styles.controls}>
         <SchoolPicker groups={view.groups} value={school ? school.id : null} onChange={choose} />
-        {dataLost ? (
-          <p className={styles.note} role="status" data-region="link-lost">
-            {copy.LAYOUT.linkPartMissing(["data"])}
-          </p>
-        ) : null}
         {marked && !school ? (
           <p className={styles.note} role="status">
             {EXPLORE.pick.notInList}

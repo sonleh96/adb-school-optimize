@@ -376,9 +376,6 @@ describe("the service the API read the location data through", () => {
       LAYOUT.queueMade(name, label, DAY, updated.version, updated.release),
       ...listHead(bound, "additive_no_u", head, day),
       method.sources!,
-      method.data.option(updated.version, updated.release, true),
-      method.data.option(october.version, null, false),
-      method.data.differs(updated.release!, october.version),
     ];
     for (const line of lines) {
       expect(line, line).not.toMatch(SERVICE);
