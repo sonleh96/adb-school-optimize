@@ -193,6 +193,7 @@ def write_persistence_files(
     adjacency: bool | None = None,
     adjacent_count: int | None = None,
     receipt_urgency: bool | None = None,
+    input_dataset_sha256: str | None = None,
 ) -> str:
     """Write a persistence table and its receipt under ``reference_root``. Returns the path relative to the root.
 
@@ -204,6 +205,8 @@ def write_persistence_files(
     does not name the table), "none" (no record) or a SHA-256 to record instead. ``adjacency=True`` asks for the adjacency file of the
     urgency-included experiment too, and ``adjacent_count`` replaces the count it states. ``receipt_urgency``
     overrides whether the receipt says urgency had a weight, to make a receipt that contradicts its experiment.
+    ``input_dataset_sha256`` makes the receipt name the dataset body the experiment ran on, as a run on a release does;
+    without it the receipt names none, as a run on the study's own files does.
     """
     experiment = EXPERIMENT_NO_U if urgency_omitted else EXPERIMENT
     relative = PERSISTENCE_PATH_NO_U if urgency_omitted else PERSISTENCE_PATH
@@ -240,6 +243,12 @@ def write_persistence_files(
         if receipt_count is None
         else receipt_count,
     }
+    if input_dataset_sha256 is not None:
+        receipt["input_dataset"] = {
+            "release": "PNG-2025.2",
+            "dataset_version": "1.0.0",
+            "body_sha256": input_dataset_sha256,
+        }
     (path.parent / "run_receipt.json").write_text(json.dumps(receipt), encoding="utf-8")
     if hash_record != "none":
         # The record names files from the repository root, as the real one does.
