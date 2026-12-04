@@ -948,16 +948,21 @@ test("draws set 2 and the drivers' switch from the page's own data version after
   await expect(page.locator("figure[data-part] svg circle").first()).toBeVisible({ timeout: 45_000 });
   await expect(section(page)).toHaveAttribute("data-lists", "waiting");
 
-  // The API's latest data moves on before the reader scrolls to set 2. The new version's list of the earlier method
-  // leaves out that method's first school, so a chart that shows the new version's list instead of the page's shows it.
+  // The API's latest data moves on before the reader scrolls to set 2. The new version's lists leave out a school
+  // each, the earlier method's first and the main method's first under another rule, so a chart that shows the new
+  // version's list instead of the page's draws the difference.
   const first = saved(URGENCY).rows.find((r) => r.cohort === "complete" && r.point_rank.rank === 1)!.school
     .school_key;
+  const top = topRows()[0].school.school_key;
+  const other = "need_first_no_u";
+  const dropped: Record<string, string> = { [URGENCY]: first, [other]: top };
   await page.route(
-    (url) => listOf(URGENCY)(url) && !url.searchParams.has("input_version"),
-    async (route) => {
+    (url) => (listOf(URGENCY)(url) || listOf(other)(url)) && !url.searchParams.has("input_version"),
+    async (route, request) => {
+      const left = dropped[new URL(request.url()).searchParams.get("rule")!];
       const response = await route.fetch();
       const body = await response.json();
-      body.rows = body.rows.filter((r: SavedRow) => r.school.school_key !== first);
+      body.rows = body.rows.filter((r: SavedRow) => r.school.school_key !== left);
       await route.fulfill({ response, json: body });
     }
   );
@@ -967,6 +972,14 @@ test("draws set 2 and the drivers' switch from the page's own data version after
   await section(page).scrollIntoViewIfNeeded();
   await expect(section(page)).toHaveAttribute("data-lists", "ready", { timeout: 45_000 });
   await expect(bump(page).locator("svg circle").first()).toBeVisible();
+
+  // The chart of ranks gives the main method's first school its rank under the other rule, as the page's version
+  // has it, not "No result".
+  const rank = saved(other).rows.find((r) => r.school.school_key === top)!.point_rank.rank!;
+  await openTable(bump(page));
+  await expect(bump(page).locator(`tr[data-school-key="${top}"] td[data-rule=${other}]`)).toHaveText(
+    String(rank)
+  );
 
   // The earlier method's test is still offered and drawn from its own list.
   const buttons = frequencies(page).locator("[data-region=frequency-switch] button");
