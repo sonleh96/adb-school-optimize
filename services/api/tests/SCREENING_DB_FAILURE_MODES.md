@@ -137,13 +137,13 @@ The files and schools are invented.
 | PE27 | An experiment is stored under the rule it does not describe. | The circulated experiment (urgency had a weight) is read for `additive_no_u`, the revised experiment (no urgency weight) for `additive_u`, or a receipt that does not say is accepted. |
 | PE28 | The experiment's own hash is not checked. | A table that differs from the hash in `artifact_hashes.json` loads, a record that does not list the table loads, or a pin is ignored when a record exists. |
 | PE29 | The experiment's count of schools near the threshold is ignored, or counted differently from the experiment. | A `threshold_adjacency.json` whose count, cutoff or draws disagree with the table loads, the band used is not the rule's own, or a school just below the line, which the experiment counts, makes a true file refuse. |
-| PE30 | Persistence numbers are stored with inputs their experiment did not run on. | A version built from a release loads numbers from an experiment on the study's files, or on another body of that release, or a version of the study's files loads numbers from an experiment on a release. |
 | PE30 | The database refuses the revised rule's set. | A set for `additive_no_u` is rejected after 007. |
 | PE31 | The upgrade from 006 loses numbers or leaves the revised rule refused. | After 007 a set stored under 006 is changed, or the revised set still violates the check. |
 | PE32 | A failed 007 leaves the check half changed. | The rule check is dropped and not replaced, or replaced and the file fails. |
 | PE33 | The command takes a malformed pair or half loads. | A repeated rule, an argument without `=`, a pin without its file, or a set under the wrong rule gives a traceback or leaves inputs stored. |
 | PE34 | The hash check fails open. | A file with no recorded hash and no pin loads, or deleting `artifact_hashes.json` from the experiment's folder lets its file load unchecked. |
 | PE35 | A rule carries another experiment's numbers. | EXP-21's file loads for `additive_no_u`, EXP-22's for `additive_u`, or a folder named like the right one (`EXP-210`) loads, whatever the receipt says. |
+| PE36 | Persistence numbers are stored with inputs their experiment did not run on. | A version built from a release loads numbers from an experiment on the study's files, or on another body of that release, or a version of the study's files loads numbers from an experiment on a release. |
 
 | Test | Failure mode |
 | --- | --- |
@@ -194,6 +194,11 @@ The files and schools are invented.
 | `test_a_pin_is_checked_as_well_as_the_recorded_hash` | PE28 |
 | `test_a_count_near_the_threshold_that_disagrees_with_the_table_is_refused` | PE29 |
 | `test_an_experiment_that_counts_no_school_near_the_threshold_must_have_none_in_its_table` | PE29 |
+| `test_a_version_from_a_release_takes_persistence_from_an_experiment_on_the_same_body` | PE36 |
+| `test_an_experiment_on_the_studys_files_cannot_go_with_a_version_from_a_release` | PE36 |
+| `test_an_experiment_on_another_body_is_refused_and_both_bodies_are_named` | PE36 |
+| `test_an_experiment_on_a_release_cannot_go_with_the_studys_files` | PE36 |
+| `test_a_receipt_that_names_a_dataset_without_a_valid_hash_is_refused` | PE36 |
 | `test_the_adjacency_count_of_an_urgency_included_experiment_uses_one_standard_error` | PE29 |
 | `test_the_revised_rule_can_hold_a_set_in_the_database` | PE30 |
 | `test_007_lets_the_revised_rule_store_a_set_and_keeps_the_numbers_stored_under_006` | PE31 |

@@ -1192,7 +1192,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             read_persistence_source(args.reference_root, path, rule_id, pins.get(rule_id))
             for rule_id, path in files.items()
         ]
-        # An experiment's numbers go only with the inputs it ran on (PE30).
+        # An experiment's numbers go only with the inputs it ran on (PE36).
         check_persistence_inputs(persistence, body.sha256 if body is not None else None)
         with psycopg.connect(database_url) as connection:
             provenance: tuple[store.Provenance, ...] = ()

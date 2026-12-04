@@ -855,7 +855,7 @@ def test_a_key_with_a_stray_character_is_refused_and_never_printed(
     assert not (tmp_path / "archive").exists()
 
 
-# PE30: persistence numbers go only with the inputs their experiment ran on ------------------------------------
+# PE36: persistence numbers go only with the inputs their experiment ran on ------------------------------------
 
 
 def archived_body(database_url, app_files, tmp_path) -> tuple[Path, str]:
@@ -886,7 +886,7 @@ def rebuild_with_persistence(database_url, app_files, body: Path, relative: str)
 
 def test_a_version_from_a_release_takes_persistence_from_an_experiment_on_the_same_body(
     connection, database_url, app_files, tmp_path
-):  # PE30
+):  # PE36
     body, sha = archived_body(database_url, app_files, tmp_path)
     relative = write_persistence_files(
         app_files[0], FREQUENCIES_2025, urgency_omitted=True, input_dataset_sha256=sha
@@ -901,7 +901,7 @@ def test_a_version_from_a_release_takes_persistence_from_an_experiment_on_the_sa
 
 def test_an_experiment_on_the_studys_files_cannot_go_with_a_version_from_a_release(
     connection, database_url, app_files, tmp_path
-):  # PE30
+):  # PE36
     body, _ = archived_body(database_url, app_files, tmp_path)
     relative = write_persistence_files(app_files[0], FREQUENCIES_2025, urgency_omitted=True)
     before = versions(connection)
@@ -915,7 +915,7 @@ def test_an_experiment_on_the_studys_files_cannot_go_with_a_version_from_a_relea
 
 def test_an_experiment_on_another_body_is_refused_and_both_bodies_are_named(
     connection, database_url, app_files, tmp_path
-):  # PE30
+):  # PE36
     body, sha = archived_body(database_url, app_files, tmp_path)
     other = "f" * 64
     relative = write_persistence_files(
@@ -932,7 +932,7 @@ def test_an_experiment_on_another_body_is_refused_and_both_bodies_are_named(
 
 def test_an_experiment_on_a_release_cannot_go_with_the_studys_files(
     connection, database_url, tmp_path
-):  # PE30
+):  # PE36
     reference, datasets = tmp_path / "reference", tmp_path / "datasets"
     write_source_files(tuple(record(name, **FILE_VALUES) for name in NAMES), reference, datasets)
     relative = write_persistence_files(
