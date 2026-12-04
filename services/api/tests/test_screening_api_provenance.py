@@ -185,12 +185,14 @@ def test_a_release_without_names_prints_its_source_ids(api, connection, both_ver
 # P6 -------------------------------------------------------------------------------------------
 
 
-def test_a_downloaded_file_names_the_release_of_its_own_version(api, both_versions):
-    def record(version: str) -> dict[str, str]:
-        response = api.get(f"{BASE}/exports/top.csv", params={"input_version": version})
-        assert response.status_code == 200, response.text
-        return parse_csv_export(response.content)[0]
-
-    mosaic, paper = record(VERSION), record(PAPER)
-    assert (mosaic["mosaic_release"], mosaic["mosaic_dataset_version"]) == (RELEASE, "1.0.0")
-    assert not any(key.startswith("mosaic_") for key in paper)
+def test_a_downloaded_file_never_names_the_location_data_service_or_its_release(api, both_versions):
+    # Son asked for the service's name out of everything a reader downloads; the version id is what names the data.
+    for version in (VERSION, PAPER):
+        for path in ("top.csv", "incomplete.csv"):
+            response = api.get(f"{BASE}/exports/{path}", params={"input_version": version})
+            assert response.status_code == 200, response.text
+            method = parse_csv_export(response.content)[0]
+            assert method["input_version"] == version
+            words = " ".join([*method.keys(), *method.values()])
+            assert "mosaic" not in words.lower(), (version, path)
+            assert RELEASE not in words, (version, path)
