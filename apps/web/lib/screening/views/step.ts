@@ -64,9 +64,6 @@ export function viewStep(ctx: ViewContext, view: SavedView): ViewStep {
   const { GUIDE } = later;
   const { TERMS, IDEAS } = copy;
   const state = stateFromSearch(view.q, known);
-  // A view that names no data (a seed, which the loaded data builds, or one saved before the choice existed) opens on
-  // the data on screen; a view saved since names its own.
-  const patch = new URLSearchParams(view.q).has("data") ? state : { ...state, data: undefined };
   // The API's rule ids are the copy's; the workspace reads only ids the API listed.
   const rule = shownRule(state, known) as CopyRuleId;
   const ruleLine = para(`${TERMS.rule.label}: ${copy.ruleLabel(rule)}. ${copy.ruleRoleLine(rule)}.`);
@@ -75,7 +72,7 @@ export function viewStep(ctx: ViewContext, view: SavedView): ViewStep {
     title: viewTitle(later, view),
     tryIt: null,
     // The whole state, so every key lands where the view was saved and nothing from the screen before stays.
-    patch,
+    patch: state,
     onMap: false,
     dropped: droppedKeys(view.q, known),
   } as const;
