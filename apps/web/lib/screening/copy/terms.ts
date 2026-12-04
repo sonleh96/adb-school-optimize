@@ -306,7 +306,7 @@ export function buildTerms(
     rank_range: {
       technical: "Rank bounds (best and worst rank)",
       label: "Possible ranks in the list",
-      line: "The highest and lowest ranks in the list a school could take when its air-quality figure is missing.",
+      line: "The highest and lowest ranks in the list a school could take when its air-quality, nearby emissions or land-cover figure is missing.",
       help: `${groupsSentence(c, reads)} Rather than guess a missing figure, the tool works out the highest and lowest ranks in the list each school that shows a range could take among ${orderedPhrase(c)}. The list shows them where they would sit if their missing figures added nothing to their score.`,
       where: "List rank column for range schools, school panel, map range mark",
     },
@@ -488,7 +488,7 @@ export function buildTerms(
     mark_range: {
       technical: "Interval mark",
       label: "Ring with a centre dot",
-      line: "A school with a range of possible ranks in the list, because its air-quality figure is missing.",
+      line: "A school with a range of possible ranks in the list, because its air-quality, nearby emissions or land-cover figure is missing.",
       help: "It has none of the blue used for ranks in the list, so it never looks like it has one rank.",
       where: "Map and key",
     },

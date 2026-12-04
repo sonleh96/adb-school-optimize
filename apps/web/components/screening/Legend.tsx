@@ -3,8 +3,9 @@
 import { ChevronUp } from "lucide-react";
 import { useId, useState } from "react";
 
-import type { BoundCopy, CopyRuleId } from "@/lib/screening/copy";
-import { RAMP_HEX } from "@/lib/screening/marks";
+import { type BoundCopy, type CopyRuleId, formatCount } from "@/lib/screening/copy";
+import { KEY_MARKS } from "@/lib/screening/copy/key";
+import { type MarkCounts, RAMP_HEX } from "@/lib/screening/marks";
 import type { Band } from "@/lib/screening/workspace/bands";
 
 import styles from "./screening.module.css";
@@ -24,16 +25,37 @@ function NumberMark() {
   );
 }
 
+/** What the find control holds, for the key's total: nothing, a province or district, or a name. */
+export type KeyScope = { kind: "all" } | { kind: "place"; where: string } | { kind: "search" };
+
+/** How many schools carry a mark, and the same number with its noun for a screen reader. */
+function Count({ n }: { n: number }) {
+  return (
+    <span className={styles.keyCount} data-count={n}>
+      {formatCount(n)}
+      <span className={styles.keyCountWord}> {KEY_MARKS.countWord(n)}</span>
+    </span>
+  );
+}
+
 /**
  * The map's key. It starts as one line: the colour strip from the first place to the last, and the three marks with a
  * few words each. "What the map shows" opens the full key above it: which rule the places belong to, the place bands
- * from the data, and what each mark means. The words are the copy's.
+ * from the data, and what each mark means with how many schools carry it. A mark no school in the list carries is left
+ * out, as the short key leaves out the range then. While the find control holds a choice, the map still draws the
+ * other schools faint, so the key keeps naming every mark the list carries and counts only the chosen schools, 0
+ * included. The counts add up to the total under them: the list header's total with nothing chosen, "5 of 25" with a
+ * choice. The words are the copy's.
  */
 export function Legend({
   copy,
   rule,
   bands,
   ranged,
+  counts,
+  carried,
+  all,
+  scope,
   stacked,
   stale,
   open,
@@ -44,6 +66,13 @@ export function Legend({
   bands: readonly Band[];
   /** How many schools in the list show a range: the strip leaves them out, and the full key says so. */
   ranged: number;
+  /** The marks the schools the find control leaves carry, every school's when it holds nothing. */
+  counts: MarkCounts;
+  /** The marks every school in the list carries: a mark with none here is left out of the key. */
+  carried: MarkCounts;
+  /** Every school under the rule: the list header's total. */
+  all: number;
+  scope: KeyScope;
   stacked: boolean;
   stale: boolean;
   /** The full key is open. The workspace holds it, so the key keeps it when the narrow Map view moves it in the page. */
@@ -52,6 +81,7 @@ export function Legend({
 }) {
   const body = useId();
   const heading = useId();
+  const marksHeading = useId();
   const [bodyElement, setBodyElement] = useState<HTMLDivElement | null>(null);
   const scrolls = useOverflows(bodyElement);
   const { LAYOUT, TERMS } = copy;
@@ -60,6 +90,53 @@ export function Legend({
     band.lo === band.hi
       ? copy.ordinal(band.lo)
       : LAYOUT.placeRange(copy.ordinal(band.lo), copy.ordinal(band.hi));
+  const shown = counts.numbered + counts.dot + counts.range + counts.incomplete;
+  const marksTitle =
+    scope.kind === "all"
+      ? KEY_MARKS.heading
+      : scope.kind === "place"
+        ? KEY_MARKS.headingIn(scope.where)
+        : KEY_MARKS.headingMatching;
+  const marks = [
+    {
+      region: "legend-number",
+      mark: <NumberMark />,
+      name: LAYOUT.keyNumbers,
+      term: undefined,
+      line: KEY_MARKS.numbered,
+      kind: "numbered",
+    },
+    {
+      region: "legend-point",
+      mark: <Mark kind="dot" />,
+      name: LAYOUT.keyDot,
+      term: "mark_dot",
+      line: KEY_MARKS.dot,
+      kind: "dot",
+    },
+    {
+      region: "legend-range",
+      mark: <Mark kind="range" />,
+      name: LAYOUT.keyRange,
+      term: "mark_range",
+      line: KEY_MARKS.range,
+      kind: "range",
+    },
+    {
+      region: "legend-queue",
+      mark: <Mark kind="ring" />,
+      name: LAYOUT.keyRing,
+      term: "mark_ring",
+      line: KEY_MARKS.ring,
+      kind: "incomplete",
+    },
+  ] as const;
+  const totalLabel =
+    scope.kind === "all"
+      ? KEY_MARKS.all
+      : scope.kind === "place"
+        ? KEY_MARKS.inPlace(scope.where)
+        : KEY_MARKS.matching;
   const first = bands[0];
   const last = bands[bands.length - 1];
 
@@ -107,29 +184,34 @@ export function Legend({
               {LAYOUT.keyRampNote(last.hi, ranged)}
             </p>
           ) : null}
-          <ul className={styles.keys}>
-            <li data-region="legend-number">
-              <NumberMark />
-              <b>{LAYOUT.keyNumbers}</b>
-            </li>
-            <li data-region="legend-point">
-              <Mark kind="dot" />
-              <b data-term="mark_dot">{TERMS.mark_dot.label}</b>
-              <span>{TERMS.mark_dot.line}</span>
-            </li>
-            {ranged > 0 ? (
-              <li data-region="legend-range">
-                <Mark kind="range" />
-                <b data-term="mark_range">{TERMS.mark_range.label}</b>
-                <span>{TERMS.mark_range.line}</span>
-              </li>
-            ) : null}
-            <li data-region="legend-queue">
-              <Mark kind="ring" />
-              <b data-term="mark_ring">{TERMS.mark_ring.label}</b>
-              <span>{TERMS.mark_ring.line}</span>
-            </li>
+          <p id={marksHeading} className={styles.keysHeading} data-region="legend-marks-heading">
+            {marksTitle}
+          </p>
+          <ul className={styles.keys} aria-labelledby={marksHeading}>
+            {marks
+              .filter(({ kind }) => carried[kind] > 0)
+              .map(({ region, mark, name, term, line, kind }) => (
+                <li key={region} data-region={region}>
+                  {mark}
+                  <span>
+                    <b data-term={term}>{name}</b>
+                    <small>{line}</small>
+                  </span>
+                  <Count n={counts[kind]} />
+                </li>
+              ))}
           </ul>
+          <p className={styles.keyTotal} data-region="legend-total">
+            <span>{totalLabel}</span>
+            <span className={styles.keyCount} data-count={shown}>
+              {scope.kind === "all" ? formatCount(all) : KEY_MARKS.ofAll(shown, all)}
+            </span>
+          </p>
+          {counts.unmapped > 0 ? (
+            <p className={styles.rampNote} data-region="legend-unmapped">
+              {KEY_MARKS.unmapped(counts.unmapped)}
+            </p>
+          ) : null}
         </div>
       ) : null}
       <div className={styles.keyLine}>

@@ -45,6 +45,31 @@ export function numberOnMark(mark: Mark): number | null {
   return mark.kind === "dot" && mark.rank <= LABELLED_PLACES ? mark.rank : null;
 }
 
+/**
+ * How many schools carry each mark the key names: a numbered dot, a dot with no number, a range, an empty ring. Each
+ * school counts once, so the four add up to the rows given. `unmapped` counts those of them the map cannot draw, for
+ * want of coordinates; they are in the four as well, as the list holds them.
+ */
+export interface MarkCounts {
+  numbered: number;
+  dot: number;
+  range: number;
+  incomplete: number;
+  unmapped: number;
+}
+
+/** The marks the given rows carry, by the same rule the map draws them with (`markOf`, `numberOnMark`). */
+export function markCounts(rows: readonly ListedRow[], bands: readonly Band[]): MarkCounts {
+  const counts: MarkCounts = { numbered: 0, dot: 0, range: 0, incomplete: 0, unmapped: 0 };
+  for (const row of rows) {
+    const mark = markOf(row, bands);
+    if (mark.kind === "dot") counts[numberOnMark(mark) === null ? "dot" : "numbered"] += 1;
+    else counts[mark.kind] += 1;
+    if (row.school.latitude === null || row.school.longitude === null) counts.unmapped += 1;
+  }
+  return counts;
+}
+
 /** A school as the map draws it. What the tooltip says comes from the copy, at the workspace's data boundary. */
 export interface MapSchool {
   key: SchoolKey;
