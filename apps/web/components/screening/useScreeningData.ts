@@ -169,15 +169,25 @@ export function useScreeningData(): ScreeningData {
     if (legacyKeys) store.setKnown({ legacyKeys });
   }, [store, legacyKeys]);
 
-  const pairCompare = pair ? (isMainPair ? mainCompare.data : otherCompare.data) : mainCompare.data;
+  // Only data of the shown list's version is joined to it. After the API's latest data moves, what was read before
+  // the move is asked for again (see `screeningKeys`), and until it is in, it counts as not loaded.
+  const version = data?.run.input_version;
+  const ofShown = <T extends { input_version: string }>(read: T | undefined) =>
+    read && read.input_version === version ? read : undefined;
+  const shownInputs = ofShown(inputs.data);
+  const shownMainCompare = ofShown(mainCompare.data);
+  const pairCompare = ofShown(pair ? (isMainPair ? mainCompare.data : otherCompare.data) : mainCompare.data);
   const ruleNames = state.analyst ? "lettered" : "plain";
   const others = [mainList.data, urgencyList.data, fromList.data];
   const shown = useMemo((): ShownList | null => {
-    if (!data || !shownId || !inputs.data) return null;
+    if (!data || !shownId || !shownInputs) return null;
     // A list kept while another loads is the previous rule's: only lists of their own rule count.
     const lists = [
       data,
-      ...others.filter((l): l is ResultsResponse => !!l && l.run.rule_id !== data.run.rule_id),
+      ...others.filter(
+        (l): l is ResultsResponse =>
+          !!l && l.run.rule_id !== data.run.rule_id && l.run.input_version === data.run.input_version
+      ),
     ];
     const unique = lists.filter((l, i) => lists.findIndex((m) => m.run.rule_id === l.run.rule_id) === i);
     const version = rules.data?.input_versions?.find((v) => v.input_version === data.run.input_version);
@@ -185,7 +195,7 @@ export function useScreeningData(): ScreeningData {
     // Plain words name each rule on the first screen; the method details keep the paper's letters (S0, S, ...).
     const bound = bindCopy({
       view: shownId,
-      inputs: inputs.data,
+      inputs: shownInputs,
       lists: unique,
       compare: pairCompare,
       ruleNames,
@@ -203,7 +213,7 @@ export function useScreeningData(): ScreeningData {
   }, [
     data,
     shownId,
-    inputs.data,
+    shownInputs,
     pairCompare,
     mainList.data,
     urgencyList.data,
@@ -217,7 +227,7 @@ export function useScreeningData(): ScreeningData {
   const view = listView(
     { hasData: Boolean(rules.data), isPlaceholderData: false, error: rules.error },
     {
-      hasData: Boolean(data && inputs.data),
+      hasData: Boolean(data && shownInputs),
       isPlaceholderData: results.isPlaceholderData,
       error: results.error ?? inputs.error,
     },
@@ -228,7 +238,7 @@ export function useScreeningData(): ScreeningData {
   const pairQuery = isMainPair ? mainCompare : otherCompare;
   // A read with no data goes back to pending while it is asked for again, so its earlier failure is read from the
   // count of errors it has had.
-  const comparisonStatus: Comparison["status"] = pairQuery.data
+  const comparisonStatus: Comparison["status"] = ofShown(pairQuery.data)
     ? "ready"
     : pairQuery.isError
       ? "failed"
@@ -249,14 +259,16 @@ export function useScreeningData(): ScreeningData {
 
   // The statement is about the main rule and the urgency sensitivity, so it reads their comparison even while What
   // changed reads another.
+  // A comparison of another version is one still being asked for again.
+  const mainComparePending = mainCompare.isPending || (!!mainCompare.data && !shownMainCompare);
   const statement = useMemo(
     () =>
-      shown && !mainCompare.isPending
+      shown && !mainComparePending
         ? shown.copy.defaultListStatement(
-            mainCompare.data ? pairwiseFromCompare(mainCompare.data) : { pairwise: [] }
+            shownMainCompare ? pairwiseFromCompare(shownMainCompare) : { pairwise: [] }
           )
         : null,
-    [shown, mainCompare.isPending, mainCompare.data]
+    [shown, mainComparePending, shownMainCompare]
   );
 
   const rulesList = useMemo((): RuleChoice[] | null => {
@@ -279,7 +291,7 @@ export function useScreeningData(): ScreeningData {
     idleCopy,
     // A failed read goes back to pending while What changed's Retry asks for it again; it has still settled, so the
     // column stays on screen.
-    statementReady: !mainCompare.isPending || mainCompare.errorUpdateCount > 0,
+    statementReady: !mainComparePending || mainCompare.errorUpdateCount > 0,
     statement,
     empty:
       isEmptyStore(results.error) ||
