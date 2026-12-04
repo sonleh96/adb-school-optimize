@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 
 import type { BoundCopy, CopyRuleId, CopySchool, ListedSchool } from "@/lib/screening/copy";
-import { CARD_ACTIONS } from "@/lib/screening/copy/card-actions";
+import { CARD_ACTION_LABELS } from "@/lib/screening/copy/card-action-labels";
 import type { Band } from "@/lib/screening/workspace/bands";
 
 import css from "./card-actions.module.css";
@@ -143,7 +143,7 @@ export function CardActions(props: CardActionsProps) {
         data-testid="print-school"
       >
         <Printer size={14} aria-hidden />
-        {CARD_ACTIONS.print}
+        {CARD_ACTION_LABELS.print}
       </button>
       <button
         type="button"
@@ -155,7 +155,7 @@ export function CardActions(props: CardActionsProps) {
         data-testid="record-wrong"
       >
         <Flag size={14} aria-hidden />
-        {CARD_ACTIONS.report}
+        {CARD_ACTION_LABELS.report}
       </button>
       {printing && ready && Page && props.root
         ? createPortal(<Page {...props} record={record} data={data} />, props.root)

@@ -4,6 +4,7 @@
  *
  * Nothing in the entry `./index` imports this file; the card imports it directly.
  */
+import { CARD_ACTION_LABELS } from "./card-action-labels";
 import { formatCount } from "./format";
 
 /** What a reader can say looks wrong in a school's record, in the order the sheet lists them. */
@@ -17,8 +18,7 @@ export const RECORD_REASONS: readonly RecordReason[] = ["count", "map", "service
 export const RECORD_CHECK_TO = "shle.consultant@adb.org";
 
 export const CARD_ACTIONS = Object.freeze({
-  print: "Print this school",
-  report: "Is this record wrong?",
+  ...CARD_ACTION_LABELS,
 
   // The printed page.
   schoolId: (id: string) => `School ID ${id}`,
