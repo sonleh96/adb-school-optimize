@@ -255,10 +255,8 @@ def write_persistence_files(
     if adjacency or (urgency_omitted and adjacency is None):
         se = (threshold * (1 - threshold) / DRAWS) ** 0.5
         band = (2 if urgency_omitted else 1) * se
-        near = sum(
-            all(f >= threshold for f in freqs) and min(freqs) - threshold < band
-            for freqs in frequencies.values()
-        )
+        # The experiment counts schools within the band on either side of the line, as EXP-22 does.
+        near = sum(abs(min(freqs) - threshold) <= band for freqs in frequencies.values())
         (path.parent / "threshold_adjacency.json").write_text(
             json.dumps(
                 {

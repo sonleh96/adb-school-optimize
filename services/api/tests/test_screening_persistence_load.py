@@ -712,6 +712,28 @@ def test_an_experiment_that_counts_no_school_near_the_threshold_must_have_none_i
         read_persistence_source(reference, relative, "additive_no_u")
 
 
+def test_a_school_just_below_the_line_counts_as_the_experiment_counts_it(reference):  # PE29
+    # The revised experiment counts every school whose lowest frequency is within two standard errors of the line,
+    # on either side. Here 0.808 is just above and 0.796 just below, so its file says 2. The table must agree.
+    frequencies = {**FREQUENCIES_NO_U, "UPPER Case School": (0.796, 0.9, 0.95)}
+    relative = write_persistence_files(reference, frequencies, urgency_omitted=True, adjacent_count=2)
+
+    source = read_persistence_source(reference, relative, "additive_no_u")
+
+    assert dict(source.rows)["UPPER Case School"] == (0.796, 0.9, 0.95)
+
+
+def test_a_count_that_leaves_out_the_school_just_below_the_line_is_refused(reference):  # PE29
+    # The same table as above, with the file counting only the school above the line.
+    frequencies = {**FREQUENCIES_NO_U, "UPPER Case School": (0.796, 0.9, 0.95)}
+    relative = write_persistence_files(reference, frequencies, urgency_omitted=True, adjacent_count=1)
+
+    with pytest.raises(
+        ScreeningLoadError, match=r"1 school\(s\) near the threshold, but the table gives .* 2 within 2"
+    ):
+        read_persistence_source(reference, relative, "additive_no_u")
+
+
 def test_the_adjacency_count_of_an_urgency_included_experiment_uses_one_standard_error(reference):  # PE29
     # The same table is counted with a band of one standard error under the circulated rule: 0.008 is outside it.
     relative = write_persistence_files(reference, FREQUENCIES_NO_U, adjacency=True)
