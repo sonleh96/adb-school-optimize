@@ -16,9 +16,14 @@
   --navy-2: #1c5cab;
   --edge: color-mix(in srgb, var(--navy) 10%, transparent);
   --field-edge: rgba(17, 26, 44, 0.48);
-  --r-panel: 14px;
-  --r-control: 8px;
+  --r-panel: 0;
+  --r-control: 0;
   --sans: var(--font-screening-sans), system-ui, sans-serif;
+  --serif: var(--font-screening-serif), Georgia, serif;
+  /* The title band, as on the public pages (app/home.module.css): white and a light navy on a deep navy. */
+  --deep: #0b1a33;
+  --on-navy: #fff;
+  --on-navy-2: #c7d3ea;
   --track-label: 0.13em;
   --track-title: -0.02em;
   /* The marks: the marked school takes the even map ramp's darkest step, the logo's navy, and every other school its
@@ -70,7 +75,7 @@
   height: 36px;
 }
 .mastName {
-  font-weight: 600;
+  font: 600 19px/22px var(--serif);
   white-space: nowrap;
 }
 .mastSub {
@@ -108,12 +113,24 @@
 .charts:focus {
   outline: none;
 }
+/* The page's title, lede and caveat on a deep navy band the full width of the window, as on the public pages. The
+   ring and the clip draw the band past the reading column without widening the page. */
 .intro {
   max-width: 46em;
+  margin-top: -32px;
+  padding-block: 28px 32px;
+  background: var(--deep);
+  box-shadow: 0 0 0 100vmax var(--deep);
+  clip-path: inset(0 -100vmax);
+  color: var(--on-navy);
+}
+.intro .lede,
+.intro .caveat {
+  color: var(--on-navy-2);
 }
 .title {
   font-size: 32px;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.15;
   letter-spacing: var(--track-title);
 }

@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 
 import { AdbLogo } from "@/components/AdbLogo";
 import { HOME, KEEP_TOGETHER, MAIN_SHARES } from "@/lib/home/copy";
-import { PUBLIC_LINKS } from "@/lib/home/pages";
+import { PUBLIC_LINKS, PUBLIC_PAGES } from "@/lib/home/pages";
 import { LAYOUT } from "@/lib/screening/copy/words";
 
 import styles from "@/app/home.module.css";
@@ -95,10 +95,21 @@ export function Weights({ titleId }: { titleId?: string }) {
   );
 }
 
+/** The bar under the masthead, as on the US Climate Vulnerability Index's pages: the public pages, then the list. */
+const SITE_LINKS = [
+  PUBLIC_PAGES.method,
+  { href: TOOL.explore, label: LAYOUT.explore },
+  PUBLIC_PAGES.changes,
+  PUBLIC_PAGES.about,
+  PUBLIC_PAGES.privacy,
+] as const;
+
 /**
- * The masthead. On the homepage the brand is the page itself; on any other page it leads back to the homepage.
+ * The masthead. On the homepage the brand is the page itself; on any other page it leads back to the homepage. Under
+ * it, on a wide screen, the bar of pages with Open the list at its end; a narrower screen keeps the one button beside
+ * the brand, and the footer lists the pages.
  */
-export function Masthead({ home = false }: { home?: boolean }) {
+export function Masthead({ home = false, current }: { home?: boolean; current?: string }) {
   const brand = (
     <>
       <AdbLogo className={styles.logo} label={LAYOUT.logoAria} />
@@ -121,6 +132,22 @@ export function Masthead({ home = false }: { home?: boolean }) {
           {HOME.open}
         </a>
       </div>
+      <nav className={styles.siteNav} aria-label={HOME.siteNav}>
+        <div className={`${styles.wrap} ${styles.siteNavInner}`}>
+          <ul>
+            {SITE_LINKS.map((link) => (
+              <li key={link.href}>
+                <a href={link.href} aria-current={link.href === current ? "page" : undefined}>
+                  {link.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+          <a className={styles.siteNavOpen} href={TOOL.list}>
+            {HOME.open}
+          </a>
+        </div>
+      </nav>
     </header>
   );
 }

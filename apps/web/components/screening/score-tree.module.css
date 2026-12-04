@@ -102,7 +102,7 @@
 }
 .bar:empty,
 .segment {
-  border-radius: 0 3px 3px 0;
+  border-radius: 0;
   background: var(--bar);
   print-color-adjust: exact;
   -webkit-print-color-adjust: exact;
