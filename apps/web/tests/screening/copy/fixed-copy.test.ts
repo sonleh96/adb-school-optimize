@@ -22,6 +22,7 @@ import * as copy from "@/lib/screening/copy";
 import { bindCopy, copyFor } from "@/lib/screening/copy";
 import * as later from "@/lib/screening/copy/later";
 import { METHOD, buildMethod } from "@/lib/screening/copy/method";
+import { WORKSPACE_NAV } from "@/lib/screening/copy/workspace-nav";
 import { parseWith } from "@/lib/screening/schema";
 import { resultsResponse } from "@/lib/screening/types";
 
@@ -216,6 +217,8 @@ describe("every fixed string follows the writing rules", () => {
     }
     for (const [k, v] of Object.entries(copy.KEYS))
       corpus.add(`KEYS.${k}`, v, { sentence: false, keys: true });
+    for (const [k, v] of Object.entries(WORKSPACE_NAV))
+      corpus.add(`WORKSPACE_NAV.${k}`, v, { sentence: false });
 
     const G = later.GUIDE;
     corpus.add("GUIDE.stepOf", G.stepOf(1, 3), { sentence: false });

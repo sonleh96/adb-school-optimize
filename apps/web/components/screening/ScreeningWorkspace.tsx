@@ -32,7 +32,7 @@ import { FindPanel, type FindPatch, FindStatus, FindToggle } from "./Find";
 import { PrintView } from "./PrintView";
 import { scrollPanelTo } from "./guide/dom";
 import { ActionsMenu, GuidanceLayer, HelpMenu } from "./guide/GuidanceLayer";
-import { GuidanceProvider, RailBoot, useGuidanceFrame } from "./guide/GuidanceProvider";
+import { GuidanceProvider, RailBoot, useGuidanceFrame, useLayerStore } from "./guide/GuidanceProvider";
 import type { GuideData } from "./guide/types";
 import { type KeyScope, Legend } from "./Legend";
 import type { TipContent } from "./MapTooltip";
@@ -224,16 +224,71 @@ function useKeyboardLast(root: React.RefObject<HTMLElement | null>): boolean {
   return keyboard;
 }
 
+// The row of home, the charts page and the guides comes in its own chunk, asked for as the workspace mounts: the
+// first load has no room for it. Kept once loaded, so a remount shows it at once.
+type NavComponent = (typeof import("./WorkspaceNav"))["WorkspaceNav"];
+let navLoaded: NavComponent | null = null;
+let navLoad: Promise<NavComponent> | null = null;
+function loadNav(): Promise<NavComponent> {
+  return (navLoad ??= import("./WorkspaceNav").then(
+    (mod) => (navLoaded = mod.WorkspaceNav),
+    (error: unknown) => {
+      navLoad = null;
+      throw error;
+    }
+  ));
+}
+
+function LazyWorkspaceNav({
+  copy,
+  ready,
+  guidesShown,
+  className,
+}: {
+  copy: BoundCopy;
+  ready: boolean;
+  guidesShown: boolean;
+  className: string;
+}) {
+  const store = useLayerStore();
+  const [Nav, setNav] = useState<NavComponent | null>(() => navLoaded);
+  useEffect(() => {
+    if (Nav) return;
+    let live = true;
+    loadNav().then(
+      (component) => live && setNav(() => component),
+      (error: unknown) => console.error(error)
+    );
+    return () => {
+      live = false;
+    };
+  }, [Nav]);
+  return Nav ? (
+    <Nav
+      copy={copy}
+      ready={ready}
+      guidesShown={guidesShown}
+      onToggleGuides={() => store.dispatch({ type: "toggleGuides" })}
+      className={`${styles.workspaceNav} ${className}`}
+    />
+  ) : (
+    // Holds the row's room while it loads, so the list does not shift when it arrives.
+    <div className={`${styles.workspaceNav} ${className} ${styles.navPending}`} aria-hidden="true" />
+  );
+}
+
 /**
  * The product's name. It heads the column; in the narrow layout the same masthead is the top bar, with the actions.
  * The stylesheet shows one of the two, so the page always has one visible heading.
  */
 function Masthead({
   copy,
+  nav,
   actions,
   className = styles.masthead,
 }: {
   copy: BoundCopy;
+  nav?: React.ReactNode;
   actions?: React.ReactNode;
   className?: string;
 }) {
@@ -243,6 +298,7 @@ function Masthead({
       <AdbLogo className={styles.logo} label={LAYOUT.logoAria} />
       <h1 className={styles.mastName}>{LAYOUT.productName}</h1>
       <p className={styles.mastSub}>{LAYOUT.productSub}</p>
+      {nav}
       {actions ? <div className={styles.mastActions}>{actions}</div> : null}
     </header>
   );
@@ -878,6 +934,14 @@ function Workspace() {
         <Masthead
           copy={copy}
           className={styles.topBar}
+          nav={
+            <LazyWorkspaceNav
+              copy={copy}
+              ready={ready}
+              guidesShown={guidance.railOpen}
+              className={styles.inTopBar}
+            />
+          }
           actions={
             <>
               <HelpMenu copy={copy} ready={ready} />
@@ -946,6 +1010,12 @@ function Workspace() {
           data-aside={layout.docked || undefined}
         >
           <Masthead copy={copy} />
+          <LazyWorkspaceNav
+            copy={copy}
+            ready={ready}
+            guidesShown={guidance.railOpen}
+            className={styles.inList}
+          />
           {/* The narrow layout's head of the list: what the tool is for, and the caveat, once, where the list shows it
               whether or not the map band is open. Wide layouts keep both in the masthead and the map's foot. */}
           <div className={styles.narrowHead} data-region="list-head">
