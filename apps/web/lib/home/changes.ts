@@ -17,7 +17,9 @@
  *    EXP-21 and EXP-22 v0.2.0, and made the default; its 1,484 results equal the 1 December version's row for row.
  *  - The coverage counts: the API's own loader (`parse_dataset`) run over the dataset body production loaded on
  *    1 December and again on 4 December (SHA-256 be054cd9…c16f), counting the schools whose value is not missing.
- *    These are the counts the API's `/input-versions` reports as `statuses` for `paper-2026-12-04`. The 124 and 88 are the split of the main
+ *    A figure of 0 where the source found nothing nearby counts as a figure, as the engine scores it. Each count is
+ *    the sum of the "measured" and "none found" counts in the `statuses` that the API's `/input-versions` reports for
+ *    `paper-2026-12-04`. The 124 and 88 are the split of the main
  *    method on the 1 December version, from that record's signed-in check, and hold for `paper-2026-12-04`, whose
  *    results are the same row for row.
  */
@@ -67,7 +69,7 @@ export const ENTRIES: readonly ChangeEntry[] = Object.freeze([
         { input: TERMS.area_activity.label, count: 212 },
         { input: TERMS.area_conflict.label, count: 212 },
       ],
-      note: "Under the main method, 124 of the 212 schools are in order and 88 are records to verify.",
+      note: "Under the main method, 124 of the 212 schools are in order. The other 88 are records to verify, because a detail that school need uses is missing or a recorded value needs checking.",
     },
   },
   {
@@ -146,7 +148,7 @@ export const CHANGES = Object.freeze({
   moves: "Moves the list",
   same: "Same list",
   inputHeader: "Input",
-  countHeader: "Schools with it",
+  countHeader: "Schools with a figure",
   countOf: (count: number, total: number) => `${count} of ${total}`,
   entries: ENTRIES,
 });

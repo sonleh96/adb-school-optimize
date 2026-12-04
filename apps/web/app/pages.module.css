@@ -287,6 +287,8 @@
   list-style: none;
 }
 .change {
+  display: flex;
+  flex-direction: column;
   padding-block: 28px;
   border-top: 1px solid var(--hair);
 }
@@ -295,6 +297,7 @@
   padding-top: 8px;
 }
 .changeHead {
+  order: -1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
