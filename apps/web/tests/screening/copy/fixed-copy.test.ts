@@ -33,6 +33,7 @@ import {
   addFixedCopy,
   fixtureInputs,
   fixtureResults,
+  school,
   withLater,
   type FixedCopy,
 } from "./helpers";
@@ -61,6 +62,13 @@ const SMALL = {
   remotenessOnly: 1,
   flagged: 1,
 };
+/** The counts of range schools that lack each figure, every one known. */
+const lacking = (range: number, lacks: { aqi?: number; emissions?: number; land?: number }) => ({
+  range,
+  rangeAqi: lacks.aqi ?? 0,
+  rangeEmissions: lacks.emissions ?? 0,
+  rangeLand: lacks.land ?? 0,
+});
 
 describe("every fixed string follows the writing rules", () => {
   it("with no data bound, as the module exports them", () => {
@@ -421,20 +429,104 @@ describe("the three ideas", () => {
   });
 
   it("never says 'Some schools' of a single school, and uses the plural for several", () => {
-    const one = copy.buildIdeas({ ...SMALL, range: 1, ranked: 7, queue: 1 });
+    const one = copy.buildIdeas({ ...SMALL, ranked: 7, queue: 1, ...lacking(1, { aqi: 1 }) });
     expect(one.ranges.title).toBe("One school shows a range because an air-quality figure is missing");
     expect(one.queue.title).toBe("One school is not in the list yet because its record needs verifying");
     for (const text of Object.values(one.ranges).concat(Object.values(one.queue)))
       expect(text, text).not.toMatch(/\bSome schools\b|\b(?:they|their|them|these schools|each one)\b/i);
     expect(one.queue.long).toMatch(/^One of the 12 schools has a record to verify/);
-    const several = copy.buildIdeas({ ...SMALL, range: 2, queue: 4 });
+    const several = copy.buildIdeas({ ...SMALL, queue: 4, ...lacking(2, { aqi: 2 }) });
     expect(several.ranges.title).toBe("Two schools show a range because an air-quality figure is missing");
     expect(several.queue.short).toMatch(/^4 schools are not in the list yet/);
   });
 
-  it("says what an air-quality figure is wherever it names the range", () => {
-    expect(copy.IDEAS.ranges.short).toContain("air-pollution");
-    expect(copy.IDEAS.ranges.long).toContain("air-pollution");
+  // How the ideas could name the wrong figure: air quality when only land cover is missing (the data of
+  // 4 December 2026), one figure when the schools lack different ones, "and" when not every school lacks them all,
+  // air quality alone when no school shows a range, or a name that differs from the school's own sentence.
+  it("names land cover, not air quality, when the range schools lack only land cover", () => {
+    const { ranges } = copy.buildIdeas({ ...SMALL, ranked: 7, ...lacking(1, { land: 1 }) });
+    expect(ranges.title).toBe("One school shows a range because a land-cover figure is missing");
+    expect(ranges.short).toMatch(
+      /^One school lacks a land-cover figure, the water and flooded vegetation nearby\./
+    );
+    expect(ranges.long).toContain("if the missing figure added nothing at all to its score");
+    for (const text of Object.values(ranges)) expect(text, text).not.toMatch(/air/i);
+  });
+
+  it("names each figure the range schools lack when they lack different ones", () => {
+    const mixed = copy.buildIdeas({ ...SMALL, ...lacking(2, { aqi: 1, land: 1 }) }).ranges;
+    expect(mixed.title).toBe(
+      "Two schools show a range because air-quality or land-cover figures are missing"
+    );
+    expect(mixed.short).toMatch(/^Two schools lack air-quality or land-cover figures, /);
+    expect(mixed.long).toContain("if the missing figures added nothing at all to their score");
+    expect(mixed.short).not.toMatch(/emissions/);
+    // Every range school lacks both: "and", not "or".
+    const both = copy.buildIdeas({ ...SMALL, ...lacking(2, { aqi: 2, emissions: 2 }) }).ranges;
+    expect(both.title).toBe(
+      "Two schools show a range because air-quality and nearby emissions figures are missing"
+    );
+    // One school that lacks two figures lacks them both.
+    const one = copy.buildIdeas({ ...SMALL, ranked: 7, ...lacking(1, { emissions: 1, land: 1 }) });
+    expect(one.ranges.title).toBe(
+      "One school shows a range because nearby emissions and land-cover figures are missing"
+    );
+  });
+
+  it("does not single out air quality when no school shows a range, or when the counts do not say", () => {
+    const none = copy.buildIdeas({ ...SMALL, ranked: 6, ...lacking(0, {}) }).ranges;
+    for (const ranges of [none, copy.IDEAS.ranges]) {
+      for (const text of [ranges.short, ranges.long]) {
+        expect(text, text).toMatch(/air-quality, nearby emissions (or|and) land-cover figures/);
+        expect(text, text).not.toMatch(/an air-quality figure|air quality added/);
+      }
+    }
+    expect(none.long).toContain("listing it where that figure added nothing");
+    expect(copy.IDEAS.ranges.title).toBe("Some schools show a range because a figure is missing");
+  });
+
+  it("says what the one figure it names is", () => {
+    const one = (k: "aqi" | "emissions" | "land") =>
+      copy.buildIdeas({ ...SMALL, ...lacking(2, { [k]: 2 }) }).ranges;
+    for (const [k, what] of [
+      ["aqi", "an air-pollution index"],
+      ["emissions", "greenhouse gases from fixed sources"],
+      ["land", "the water and flooded vegetation nearby"],
+    ] as const) {
+      expect(one(k).short, k).toContain(what);
+      expect(one(k).long, k).toContain(what);
+    }
+  });
+
+  it("names the figure the way the range school's own sentence does", () => {
+    const schools = [
+      school({ id: "c1", name: "Alpha", place: 1, score: 0.9, need: 0.9 }),
+      school({ id: "c2", name: "Beta", place: 2, score: 0.8, need: 0.8 }),
+      school({ id: "i1", name: "Gamma", cohort: "interval", bounds: [1, 3], blank: ["land"] }),
+    ];
+    const P = copyFor({ schools });
+    expect(P.IDEAS.ranges.title).toBe("One school shows a range because a land-cover figure is missing");
+    expect(P.rankSentence(schools[2], "additive_u")).toContain("Its land-cover figure is not recorded");
+    expect(P.groupsSentence("additive_u")).toContain("one more lacks a land-cover figure and shows a range");
+  });
+
+  it.each([
+    [1, { aqi: 1 }],
+    [1, { emissions: 1 }],
+    [1, { land: 1 }],
+    [1, { aqi: 1, emissions: 1, land: 1 }],
+    [3, { aqi: 1, land: 2 }],
+    [3, { aqi: 3, land: 3 }],
+    [3, { aqi: 1, emissions: 1 }],
+    [3, { aqi: 3, emissions: 3 }],
+    [3, { emissions: 1, land: 2 }],
+    [3, { emissions: 3, land: 3 }],
+    [3, { aqi: 1, emissions: 1, land: 1 }],
+    [3, { aqi: 3, emissions: 3, land: 3 }],
+  ])("hold their word counts when %i range schools lack %o", (range, lacks) => {
+    const { ranges } = copy.buildIdeas({ ...SMALL, ranked: 6 + range, ...lacking(range, lacks) });
+    expect(words(ranges.short)).toBe(25);
+    expect(words(ranges.long)).toBe(60);
   });
 });
 
@@ -460,7 +552,7 @@ describe("the explainer and the questions", async () => {
       `Under the paper's main rule, ${P.groupsSentence("additive_no_u").replace(/^./, (c) => c.toLowerCase())}`
     );
     expect(P.scope("additive_u").groups).toBe(
-      "96 schools have every input recorded, and three more lack a figure such as air quality and show a range of ranks, so 99 schools can be put in order."
+      "96 schools have every input recorded, and three more lack an air-quality, nearby emissions or land-cover figure and show a range of ranks, so 99 schools can be put in order."
     );
   });
 
@@ -681,7 +773,7 @@ describe("counts belong to the data they came from", () => {
     expect(later.HOW_IT_WORKS).toEqual(later.buildHow({}));
     expect(later.FIRST_QUESTIONS).toEqual(later.buildQuestions());
     expect(copy.buildScope({}).groups).toBe(
-      "Schools with every input recorded have one rank each, and schools that lack a figure such as air quality show a range of ranks; together they can be put in order."
+      "Schools with every input recorded have one rank each, and schools that lack an air-quality, nearby emissions or land-cover figure show a range of ranks; together they can be put in order."
     );
   });
 

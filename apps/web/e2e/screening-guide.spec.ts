@@ -24,6 +24,8 @@
  *                                                                                      -> "with junk storage ...", "with blocked storage ..."
  * 15. The school need step leaves the line under each part, which compares its record with the list, unexplained
  *                                                                                      -> "the school need step ..."
+ * 16. The range step names a figure the range schools do not lack, such as air quality alone
+ *                                                                                      -> "the range step names ..."
  */
 import type { Page } from "@playwright/test";
 
@@ -700,4 +702,14 @@ test("while the guide copy downloads, the rail, the page and the glossary say wh
   release();
   await expect(rail(page).getByRole("heading", { name: "What do you want to find out?" })).toBeVisible();
   await expect(page.getByRole("main", { name: "How this works" }).locator("section h2")).toHaveCount(6);
+});
+
+test("the range step names the figures the range schools lack", async ({ page }) => {
+  await ready(page, "?guide=q3&gstep=1");
+  // The fixture's five range schools lack different figures: air quality, emissions and land cover between them.
+  const body = page.getByTestId("guide-step-body");
+  await expect(body).toContainText(
+    "Five schools lack air-quality, nearby emissions or land-cover figures the rule reads."
+  );
+  await expect(body).not.toContainText("an air-pollution index");
 });

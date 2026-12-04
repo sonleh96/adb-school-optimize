@@ -2,9 +2,10 @@
  * Counts taken from the data they describe. Every count in the copy comes from here, never from a constant.
  * A function that states a count takes `opts.counts` and, without it, says the same thing without a number.
  */
-import { SMALL, capitalise, formatCount, plural } from "./format";
+import { SMALL, capitalise, formatCount, joinList, plural } from "./format";
 import { isNeedGate } from "./gates";
 import type { CountBag, CountableSchool, Counts, PersistenceRule, VerifyGroup } from "./model";
+import { READINGS, RANGE_LACKS, type Reading, aReading, missingReadings, readingStem } from "./readings";
 
 /** A school whose record gives only its remoteness category and nothing else. */
 export function isRemotenessOnly(school: CountableSchool): boolean {
@@ -63,6 +64,9 @@ export function countsFrom(schools: readonly CountableSchool[] = [], flaggedRule
     urgencyZero: 0,
     emissionsNone: 0,
     airMissing: 0,
+    rangeAqi: 0,
+    rangeEmissions: 0,
+    rangeLand: 0,
     remotenessOnly: 0,
     queueMissing: 0,
     queueZero: 0,
@@ -71,8 +75,10 @@ export function countsFrom(schools: readonly CountableSchool[] = [], flaggedRule
   };
   for (const s of schools) {
     if (s.cohort === "complete") c.complete += 1;
-    else if (s.cohort === "interval") c.range += 1;
-    else if (s.cohort === "queue") c.queue += 1;
+    else if (s.cohort === "interval") {
+      c.range += 1;
+      for (const k of missingReadings(s)) c[RANGE_LACKS[k]] += 1;
+    } else if (s.cohort === "queue") c.queue += 1;
     if (s.components && s.components.U === 0) c.urgencyZero += 1;
     if (s.cohort !== "queue" && s.raw && s.raw.E_raw === 0) c.emissionsNone += 1;
     if (s.cohort !== "queue" && ((s.raw && s.raw.Q_raw == null) || s.missing_env?.aqi)) c.airMissing += 1;
@@ -179,15 +185,41 @@ export const amongAllOrdered = (c: CountBag | undefined): string =>
     ? `all ${formatCount(c.ranked)} schools that can be put in order`
     : "all schools that can be put in order";
 
+/** The figures the schools that show a range lack, and whether every such school lacks all of them. */
+export type RangeFigures = { readonly keys: Reading[]; readonly every: boolean } | null;
+/**
+ * The figures the schools that show a range lack, from the counts. Null when the counts do not say, so the words
+ * name no one figure.
+ */
+export function rangeFigures(c: CountBag | null | undefined): RangeFigures {
+  if (!known(c, "range") || c.range === 0) return null;
+  if (!READINGS.every((k) => known(c, RANGE_LACKS[k]))) return null;
+  const keys = READINGS.filter((k) => (c[RANGE_LACKS[k]] as number) > 0);
+  if (keys.length === 0) return null;
+  return { keys, every: keys.every((k) => c[RANGE_LACKS[k]] === c.range) };
+}
+/**
+ * What the schools that show a range lack, named the way each school's own sentence names it: "a land-cover figure",
+ * "air-quality or land-cover figures", or, when the counts do not say, "an air-quality, nearby emissions or
+ * land-cover figure".
+ */
+export function lackedFigures(c: CountBag | null | undefined): string {
+  const f = rangeFigures(c);
+  if (!f) return `an ${joinList(READINGS.map(readingStem), "or")} figure`;
+  if (f.keys.length === 1) return aReading(f.keys[0]);
+  return `${joinList(f.keys.map(readingStem), f.every ? "and" : "or")} figures`;
+}
+
 // One sentence for the groups, explained together wherever either count first appears.
-// A rule that reads no air-quality figure has no range schools, so it says nothing about a missing figure.
+// A rule that reads no air-quality, emissions or land-cover figure has no range schools, so it says nothing about a
+// missing figure.
 export function groupsSentence(c: CountBag | undefined, reads?: Reads): string {
   const every = everyInput(reads);
   const readsReadings = reads?.readings ?? true;
   // The prototype read `ranked` unchecked; a bag that lacks it now gets the count-free sentence instead of "NaN".
   if (!known(c, "complete") || !known(c, "range") || !known(c, "ranked")) {
     return readsReadings
-      ? `Schools with ${every} have one rank each, and schools that lack a figure such as air quality show a range of ranks; together they can be put in order.`
+      ? `Schools with ${every} have one rank each, and schools that lack ${lackedFigures(c)} show a range of ranks; together they can be put in order.`
       : `Schools with ${every} have one rank each, and can be put in order.`;
   }
   const { ranked } = c;
@@ -195,12 +227,12 @@ export function groupsSentence(c: CountBag | undefined, reads?: Reads): string {
   // A group of none is said as none, and a clause about a group that is empty is left out.
   if (c.complete === 0) {
     if (!showsRanges) return `No school has ${every}, so no school can be put in order.`;
-    return `No school has ${every}, but ${countWord(c.range)} ${plural(c.range, "lacks", "lack")} a figure such as air quality and ${plural(c.range, "shows", "show")} a range of ranks, so ${formatCount(ranked)} ${plural(ranked, "school", "schools")} can be put in order.`;
+    return `No school has ${every}, but ${countWord(c.range)} ${plural(c.range, "lacks", "lack")} ${lackedFigures(c)} and ${plural(c.range, "shows", "show")} a range of ranks, so ${formatCount(ranked)} ${plural(ranked, "school", "schools")} can be put in order.`;
   }
   const done = `${formatCount(c.complete)} ${plural(c.complete, "school has", "schools have")} ${every}`;
   if (!showsRanges)
     return `${done}, so ${formatCount(ranked)} ${plural(ranked, "school", "schools")} can be put in order.`;
-  const more = `${countWord(c.range)} more ${plural(c.range, "lacks", "lack")} a figure such as air quality and ${plural(c.range, "shows", "show")} a range of ranks`;
+  const more = `${countWord(c.range)} more ${plural(c.range, "lacks", "lack")} ${lackedFigures(c)} and ${plural(c.range, "shows", "show")} a range of ranks`;
   return `${done}, and ${more}, so ${formatCount(ranked)} ${plural(ranked, "school", "schools")} can be put in order.`;
 }
 
