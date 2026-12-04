@@ -386,7 +386,7 @@ test("the key starts as one line, opens to name the rule, cuts its rank bands fr
   await expect(page.getByTestId("legend-rule")).toHaveText("Rank in the list under the main method");
   await expect(bands).toHaveText(["1st to 10th", "11th to 17th"]);
   await expect(key.locator("[data-region=legend-range] small")).toHaveText(
-    "A figure such as air quality is missing. The school is shown where it would sit if that figure added nothing, and the range covers where it could sit."
+    "A figure such as air quality is missing. The school is listed where it would sit if that figure added nothing, and the range covers where it could sit."
   );
   await more.click();
   await expect(more).toHaveAttribute("aria-expanded", "false");

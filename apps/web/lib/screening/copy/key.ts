@@ -8,10 +8,14 @@ import { formatCount, plural } from "./format";
 
 export const KEY_MARKS = {
   heading: "What the marks mean",
+  /** The heading while the find control holds a province or district: the counts under it are that place's. */
+  headingIn: (where: string) => `What the marks mean in ${where}`,
+  /** The heading while the find control holds a name. */
+  headingMatching: "What the marks mean for the schools that match your search",
   numbered: "The first ten schools in the list.",
   dot: "A school after the first ten. Darker is earlier in the list.",
   range:
-    "A figure such as air quality is missing. The school is shown where it would sit if that figure added nothing, and the range covers where it could sit.",
+    "A figure such as air quality is missing. The school is listed where it would sit if that figure added nothing, and the range covers where it could sit.",
   ring: "A detail in its record is missing or needs checking. This says nothing about its need.",
   /** The total under the marks with nothing found by: every school the list header counts. */
   all: "All schools",
@@ -23,4 +27,9 @@ export const KEY_MARKS = {
   ofAll: (n: number, all: number) => `${formatCount(n)} of ${formatCount(all)}`,
   /** Read after each count, for a screen reader: "10 schools". */
   countWord: (n: number) => plural(n, "school", "schools"),
+  /** Under the total, when some of the schools counted have no coordinates: the list holds them, the map cannot. */
+  unmapped: (n: number) =>
+    n === 1
+      ? "One of these schools has no location recorded, so it is in the list but not on the map."
+      : `${formatCount(n)} of these schools have no location recorded, so they are in the list but not on the map.`,
 } as const;

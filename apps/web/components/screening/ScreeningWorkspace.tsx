@@ -377,13 +377,21 @@ function Workspace() {
     district: state.dist === null ? null : copy.cleanName(state.dist),
     name: state.q === null || state.q.trim() === "" ? null : state.q.trim().replace(/\s+/g, " "),
   };
-  // The full key's counts: the marks of the schools the filters leave, which the map draws at full strength.
+  // The full key's counts. The whole list's decide which marks it names; the find control's choice, the same one that
+  // fades the other marks on the map, scopes the numbers.
+  const wholeCounts = useMemo(() => markCounts(rows, bands), [rows, bands]);
   const keyCounts = useMemo(
-    () => markCounts(filtering(filters) ? rows.filter((row) => admits(row, filters)) : rows),
-    [rows, filters]
+    () =>
+      found
+        ? markCounts(
+            rows.filter((row) => admits(row, filters)),
+            bands
+          )
+        : wholeCounts,
+    [found, rows, filters, bands, wholeCounts]
   );
   const keyPlace = findWords.district ? `${findWords.district}, ${findWords.province}` : findWords.province;
-  const keyScope: KeyScope = !filtering(filters)
+  const keyScope: KeyScope = !found
     ? { kind: "all" }
     : keyPlace !== null && findWords.name === null
       ? { kind: "place", where: keyPlace }
@@ -781,7 +789,8 @@ function Workspace() {
           bands={bands}
           ranged={ordered.length - (bands.length ? bands[bands.length - 1].hi : 0)}
           counts={keyCounts}
-          all={rows.length}
+          carried={wholeCounts}
+          all={counts?.all ?? rows.length}
           scope={keyScope}
           stacked={layout.keyStacked}
           stale={stale}
