@@ -89,7 +89,7 @@
 .rail .primary kbd {
   padding: 1px 4px;
   border: 1px solid rgba(255, 255, 255, 0.32);
-  border-radius: 3px;
+  border-radius: 0;
   font: 500 9.5px/12px var(--mono);
   letter-spacing: 0.04em;
   color: rgba(255, 255, 255, 0.72);
@@ -194,7 +194,7 @@
 .progress i {
   flex: 1;
   height: 3px;
-  border-radius: 2px;
+  border-radius: 0;
   background: rgba(21, 24, 29, 0.12);
 }
 .progress i[data-at="done"] {
@@ -440,7 +440,7 @@
 .rail .howLink:focus-visible {
   outline: 2px solid var(--navy);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: 0;
 }
 
 /* a step */
@@ -581,7 +581,7 @@
   left: 0;
   top: 0;
   border: 2px solid var(--navy);
-  border-radius: 10px;
+  border-radius: 0;
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--navy) 13%, transparent);
 }
 /* A ring already on screen moves to the next step's place; the size eases with it (notes/final.md, "Critique pass 2"). */
@@ -665,14 +665,14 @@
   width: 16px;
   height: 16px;
   border: 1px solid rgba(21, 24, 29, 0.25);
-  border-radius: 3px;
+  border-radius: 0;
   font: 500 10.5px/1 var(--mono);
   color: var(--ink-2);
 }
 .badge {
   margin-left: 2px;
   padding: 2px 5px;
-  border-radius: 4px;
+  border-radius: 0;
   background: rgba(21, 24, 29, 0.06);
   font: 500 10.5px/1 var(--mono);
   color: var(--ink-3);

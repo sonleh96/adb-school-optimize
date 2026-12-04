@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { PublicPage } from "@/components/home/PublicPage";
 import { CHANGES, longDate } from "@/lib/home/changes";
+import { PUBLIC_PAGES } from "@/lib/home/pages";
 
 import styles from "../pages.module.css";
 
@@ -15,7 +16,13 @@ export const metadata: Metadata = {
 
 export default function ChangesPage() {
   return (
-    <PublicPage eyebrow={CHANGES.eyebrow} title={CHANGES.title} lead={CHANGES.lead} note={CHANGES.note}>
+    <PublicPage
+      current={PUBLIC_PAGES.changes.href}
+      eyebrow={CHANGES.eyebrow}
+      title={CHANGES.title}
+      lead={CHANGES.lead}
+      note={CHANGES.note}
+    >
       <ol className={styles.changes} role="list" aria-label={CHANGES.listLabel}>
         {CHANGES.entries.map((entry) => (
           <li key={`${entry.date} ${entry.title}`} className={styles.change}>

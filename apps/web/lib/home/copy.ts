@@ -55,6 +55,8 @@ export const HOME = Object.freeze({
   },
   skip: "Skip to the main content",
   open: "Open the list",
+  // The bar of the public pages under the masthead, named for a screen reader.
+  siteNav: "Pages",
   // Beside the list's buttons, and in the footer: the charts of every school.
   explore: LAYOUT.explore,
 

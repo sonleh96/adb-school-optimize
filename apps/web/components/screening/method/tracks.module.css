@@ -60,7 +60,7 @@
   right: 0;
   top: 5px;
   height: 6px;
-  border-radius: 3px;
+  border-radius: 0;
   background: rgba(17, 26, 44, 0.08);
 }
 .band {

@@ -16,10 +16,10 @@
   --alert-wash: rgba(143, 29, 20, 0.07);
   --edge: color-mix(in srgb, var(--navy) 10%, transparent);
   --field-edge: rgba(17, 26, 44, 0.48);
-  --shadow: 0 1px 2px rgba(10, 20, 40, 0.06), 0 18px 40px -24px rgba(10, 20, 40, 0.34);
-  --r-panel: 14px;
-  --r-box: 10px;
-  --r-control: 8px;
+  --shadow: 0 0 0 1px var(--hair);
+  --r-panel: 0;
+  --r-box: 0;
+  --r-control: 0;
   --serif: var(--font-screening-serif), Georgia, serif;
   --sans: var(--font-screening-sans), system-ui, sans-serif;
   --track-label: 0.13em;
@@ -74,8 +74,7 @@
 }
 .name {
   margin: 0;
-  font: 600 12px/14px var(--sans);
-  letter-spacing: var(--track-label);
+  font: 600 17px/20px var(--serif);
 }
 .sub {
   margin: 0;
@@ -177,7 +176,7 @@
 .restart:focus-visible {
   outline: 2px solid var(--navy);
   outline-offset: 2px;
-  border-radius: 2px;
+  border-radius: 0;
 }
 
 .hint {
@@ -205,7 +204,7 @@
 .more a:focus-visible {
   outline: 2px solid var(--navy);
   outline-offset: 2px;
-  border-radius: 2px;
+  border-radius: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {

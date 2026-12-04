@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { PublicPage, Section } from "@/components/home/PublicPage";
 import { People } from "@/components/home/Site";
-import { PRIVACY } from "@/lib/home/pages";
+import { PRIVACY, PUBLIC_PAGES } from "@/lib/home/pages";
 
 import styles from "../pages.module.css";
 
@@ -16,7 +16,12 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <PublicPage eyebrow={PRIVACY.eyebrow} title={PRIVACY.title} lead={PRIVACY.lead}>
+    <PublicPage
+      current={PUBLIC_PAGES.privacy.href}
+      eyebrow={PRIVACY.eyebrow}
+      title={PRIVACY.title}
+      lead={PRIVACY.lead}
+    >
       {PRIVACY.sections.map((section) => (
         <Section key={section.id} id={section.id} title={section.title} paragraphs={section.paragraphs} />
       ))}

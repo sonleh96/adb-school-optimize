@@ -32,14 +32,17 @@
   --ring-chosen: 0 1px 2px rgba(10, 20, 40, 0.12), inset 0 0 0 1.5px var(--navy);
   --control-edge: color-mix(in srgb, var(--navy) 26%, transparent);
   /* Depth: a soft shadow with a negative spread, so a panel floats without a dark rim. */
-  --shadow: 0 1px 2px rgba(10, 20, 40, 0.06), 0 18px 40px -24px rgba(10, 20, 40, 0.34);
-  --shadow-pop: 0 1px 2px rgba(10, 20, 40, 0.08), 0 24px 48px -20px rgba(10, 20, 40, 0.4);
+  /* Flat surfaces: a hairline ring marks a panel's edge over the map. A menu or popover over text keeps a short,
+     faint drop under its ring, so it reads as on top. */
+  --shadow: 0 0 0 1px var(--hair);
+  --shadow-pop: 0 0 0 1px var(--hair), 0 6px 16px -8px rgba(10, 20, 40, 0.28);
   /* Corners: a floating panel, a box or popover inside or over it, a control, a chip. */
-  --r-panel: 14px;
-  --r-box: 10px;
-  --r-control: 8px;
-  --r-chip: 999px;
-  /* Type: Plex Sans for the interface, Newsreader for lead sentences. Small labels are tracked capitals; titles and
+  /* Square corners throughout, after the US Climate Vulnerability Index's methodology page (Son, 4 December 2026). */
+  --r-panel: 0;
+  --r-box: 0;
+  --r-control: 0;
+  --r-chip: 0;
+  /* Type: Open Sans for the interface, Newsreader for the product's name and lead sentences. Small labels are tracked capitals; titles and
      figures are set tight. */
   --serif: var(--font-screening-serif), Georgia, serif;
   --sans: var(--font-screening-sans), system-ui, sans-serif;
@@ -308,8 +311,7 @@
 .mastName {
   grid-column: 2;
   margin: 0;
-  font: 600 12px/14px var(--sans);
-  letter-spacing: var(--track-label);
+  font: 600 17px/20px var(--serif);
 }
 .mastSub {
   grid-column: 2;
@@ -971,7 +973,7 @@
 .segmented button {
   padding: 1px 10px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 0;
   background: transparent;
   font: 500 12px/18px var(--sans);
   color: var(--ink-2);
@@ -1059,7 +1061,7 @@ li + li > .row::before {
   top: 6px;
   bottom: 6px;
   width: 3px;
-  border-radius: 0 3px 3px 0;
+  border-radius: 0;
   background: var(--navy);
 }
 li + li > .row[aria-pressed="true"]::before,
@@ -1548,7 +1550,7 @@ li:has(> .row[aria-pressed="true"]) + li > .row::before {
 .miniSwatches i {
   width: 13px;
   height: 7px;
-  border-radius: 1.5px;
+  border-radius: 0;
 }
 .keysShort {
   display: flex;
@@ -1620,7 +1622,7 @@ li:has(> .row[aria-pressed="true"]) + li > .row::before {
 .ramp i {
   display: block;
   height: 8px;
-  border-radius: 2px;
+  border-radius: 0;
 }
 .ramp span {
   font-size: 11px;
@@ -1902,7 +1904,7 @@ li:has(> .row[aria-pressed="true"]) + li > .row::before {
 .cardName:focus-visible {
   outline: 2px solid var(--navy);
   outline-offset: 4px;
-  border-radius: 3px;
+  border-radius: 0;
 }
 .cardMeta {
   margin: 4px 0 0;
@@ -2151,7 +2153,7 @@ li:has(> .row[aria-pressed="true"]) + li > .row::before {
 .barMissing {
   display: inline-block;
   height: 6px;
-  border-radius: 1px;
+  border-radius: 0;
 }
 .bar {
   position: relative;
@@ -2161,7 +2163,7 @@ li:has(> .row[aria-pressed="true"]) + li > .row::before {
 .bar i {
   display: block;
   height: 100%;
-  border-radius: 1px;
+  border-radius: 0;
   background: var(--navy-2);
 }
 .barMissing {
@@ -2265,7 +2267,7 @@ li:has(> .row[aria-pressed="true"]) + li > .row::before {
   margin-left: 8px;
   padding: 0 6px;
   border: 1px solid var(--hair);
-  border-radius: 3px;
+  border-radius: 0;
   font: 500 11.5px/16px var(--sans);
   color: var(--ink-2);
 }
