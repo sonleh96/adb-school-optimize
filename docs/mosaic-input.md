@@ -30,7 +30,11 @@ Son took these on 2026-11-30.
    Why: readers should not wait on a version that is already accepted, and no one should see one that is not.
 3. For a Mosaic version, the loader keeps reading progression rates and corrected district labels from the study's EXP-15 tables, and stops reading the columns that Mosaic now supplies from EXP-15 and EXP-20.
    Why: Mosaic does not produce the app's own columns, and reading its six columns from two places would let them disagree.
-4. Readers can choose between the paper's data and Mosaic's, but only inside the method details.
-   Why: the first screen stays as simple as the first-time-user tests left it, while anyone checking the paper can still reach its data.
+4. The web app always shows the default input version, the latest data, and offers no choice of data.
+   A link or a saved view from when the method details offered one, carrying `data=`, opens the default.
+   The address bar and every link the tool writes, the saved views file's included, leave `data` out; a view already saved in the browser keeps it, and the tool ignores it.
+   Son took this on 2026-12-04, replacing the method-details choice approved on 2026-11-30.
+   Why: officials should all see the same, latest list, and the line beside the caveat already names the data version on screen and in every file.
+   The paper's version stays loaded, and the API still serves it to anyone who names it: `input_version` on `/screening/results`, `/screening/inputs`, `/screening/compare`, both school routes and the three files under `/screening/exports`.
 5. Mosaic's new context fields, such as clinics nearby, flood depth and catchment outlines, wait for a later program that starts with a first-time-user prototype.
    Why: each new field adds to a screen that first-time users already found busy, so it has to earn its place in a test first.

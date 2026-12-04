@@ -10,7 +10,6 @@ import {
   useSyncExternalStore,
 } from "react";
 
-import { ScreeningPin, useScreeningRules } from "@/lib/screening/hooks";
 import { PRIMARY_RULE } from "@/lib/screening/rule-pair";
 import { RuleId } from "@/lib/screening/types";
 import { DEFAULT_STATE, type WorkspaceState } from "@/lib/screening/workspace/state";
@@ -63,26 +62,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   }, [store]);
 
   const value = useMemo(() => ({ store, urlRead }), [store, urlRead]);
-  return (
-    <WorkspaceContext.Provider value={value}>
-      <PinnedToData>{children}</PinnedToData>
-    </WorkspaceContext.Provider>
-  );
-}
-
-/**
- * Every read under the workspace reads the data the state names, once the rules say the API holds it: a link to data
- * it does not hold asks for nothing, and falls back to the default when the rules arrive.
- */
-function PinnedToData({ children }: { children: ReactNode }) {
-  const data = useWorkspaceData();
-  const versions = useScreeningRules().data?.input_versions;
-  const waiting = data !== null && !versions?.some((v) => v.input_version === data);
-  return (
-    <ScreeningPin inputVersion={data} waiting={waiting}>
-      {children}
-    </ScreeningPin>
-  );
+  return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
 }
 
 function useContextValue(): Context {
@@ -98,16 +78,6 @@ export const useUrlRead = (): boolean => useContextValue().urlRead;
 export function useWorkspaceState(): WorkspaceState {
   const store = useWorkspaceStore();
   return useSyncExternalStore(store.subscribe, store.snapshot, () => DEFAULT_STATE);
-}
-
-/** The data the state names, alone, so a component that reads only it does not re-render on every other change. */
-export function useWorkspaceData(): string | null {
-  const store = useWorkspaceStore();
-  return useSyncExternalStore(
-    store.subscribe,
-    () => store.snapshot().data,
-    () => null
-  );
 }
 
 /** The controller the guide rail and help mode drive the workspace through. */

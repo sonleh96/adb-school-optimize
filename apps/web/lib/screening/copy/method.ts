@@ -58,31 +58,6 @@ function sourcesLine(sources: DataSources | null | undefined): string | null {
   return files ? `${lead} Everything else comes from the study's files: ${files}.` : lead;
 }
 
-const MONTHS = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-] as const;
-/**
- * The date of the paper version a data version was loaded for, from an ID such as paper-2026-10-12: its month
- * ("October 2026") and its day ("12 October 2026"). Null for an ID of another shape, whose words then give no date.
- */
-function paperDate(version: string | null | undefined): { month: string; day: string } | null {
-  const m = /^paper-(\d{4})-(\d{2})-(\d{2})$/.exec(version ?? "");
-  const month = m ? MONTHS[Number(m[2]) - 1] : undefined;
-  if (!m || !month || Number(m[3]) < 1 || Number(m[3]) > 31) return null;
-  return { month: `${month} ${m[1]}`, day: `${Number(m[3])} ${month} ${m[1]}` };
-}
-
 // "the 16 schools both rules put in order", or the same without a count.
 const commonPhrase = (n?: number): string => {
   if (n === undefined || !Number.isInteger(n) || n === 0) return "the schools both rules put in order";
@@ -180,27 +155,6 @@ export function buildMethod(ctx: MethodContext = {}) {
       hideFormula: "Hide formula",
       primaryAria: "Main rule and urgency sensitivity",
       leaveCompare: "Back to the list",
-    }),
-    // The choice of the data every list is read from: the updated data, whose location inputs come from newer
-    // sources and which the current version of the paper uses, or the study's own files, which the earlier version of
-    // the paper scored, dated by its version's ID. "Updated" and "earlier" come first so a reader who sees two years
-    // does not take the later one for the newer data. Each option names its data version as the line beside the
-    // caveat does.
-    data: Object.freeze({
-      label: "Data",
-      aria: "The data the lists are read from",
-      option: (version: string, release: string | null, isDefault: boolean) => {
-        const sources = sourcesOf(release);
-        const date = paperDate(version);
-        const name = sources ? `Updated data, ${sources}` : `Earlier data${date ? `, ${date.month}` : ""}`;
-        return `${name}${isDefault ? " (default)" : ""}`;
-      },
-      version: (version: string) => `Data version ${version}`,
-      // `earlier` is the data version of the study's own files, when the choice holds one.
-      differs: (release: string, earlier: string | null) => {
-        const date = paperDate(earlier);
-        return `The updated data is what the current version of the paper uses: six of its inputs, such as air quality, emissions and how many people live nearby, come from ${sourcesOf(release) ?? "newer sources"}. The earlier data is what ${date ? `the earlier version of the paper, of ${date.day},` : "an earlier version of the paper"} used: every input comes from the study's own files.`;
-      },
     }),
     list: Object.freeze({
       toUpper: "Show the sensitivity check",

@@ -9,8 +9,7 @@
  *  - a value the loaded data does not know (a rule the API has no run for, a school not in the list) is invalid once
  *    the data is known, and accepted until then, so a pasted link survives the page's first render. A rule the
  *    screen has no words for is invalid at once;
- *  - a school's key from before permanent IDs is read as the school's ID (see `school-ids.ts`);
- *  - the data version the API serves by default is stored as `null`, so a link to the default list names no data.
+ *  - a school's key from before permanent IDs is read as the school's ID (see `school-ids.ts`).
  */
 import { isCopyRuleId } from "../copy/rules";
 import { isLegacyKey } from "../school-ids";
@@ -43,11 +42,6 @@ export type TopLength = 10 | 20 | 30;
 export type FullRows = 10 | 20;
 
 export interface WorkspaceState {
-  /**
-   * The data version every list is read from, chosen in the method details. `null` is the version the API serves by
-   * default, so a link to the default list carries no `data` and follows the default when it changes.
-   */
-  readonly data: string | null;
   /** The rule whose list is shown. `null` is the API's default rule. */
   readonly rule: RuleId | null;
   /** The rule the list was switched from; What changed compares the two. `null` hides What changed. */
@@ -108,7 +102,6 @@ export type StateKey = keyof WorkspaceState;
 const NO_LAYERS: readonly MapLayer[] = Object.freeze([]);
 
 export const DEFAULT_STATE: WorkspaceState = Object.freeze({
-  data: null,
   rule: null,
   compare: null,
   school: null,
@@ -146,9 +139,6 @@ export interface Known {
   /** The provinces the list holds, each with its districts, and the remoteness classes, for the filters. */
   readonly places?: ReadonlyMap<string, readonly string[]> | null;
   readonly localities?: ReadonlySet<string> | null;
-  /** The data versions the API lists, and the one it serves by default. Absent or `null` until the rules are in. */
-  readonly versions?: ReadonlySet<string> | null;
-  readonly defaultVersion?: string | null;
 }
 
 /**
@@ -195,18 +185,6 @@ const schoolKey: KeyDef<SchoolKey | null> = {
     if (!known.schoolKeys || known.schoolKeys.has(key)) return key as SchoolKey;
     // An old key waits for the inputs, which say whose it is; one they do not name opens nothing.
     return isLegacyKey(value) && !known.legacyKeys ? (value as SchoolKey) : INVALID;
-  },
-  write: (value) => value,
-};
-
-/** The longest data version id a link may carry: longer than any the loader writes. */
-const VERSION_MAX = 100;
-
-/** A data version the API lists, or any well-formed id while the list is not known. */
-const dataKey: KeyDef<string | null> = {
-  parse: (value, known) => {
-    if (typeof value !== "string" || value === "" || value.length > VERSION_MAX) return INVALID;
-    return known.versions && !known.versions.has(value) ? INVALID : value;
   },
   write: (value) => value,
 };
@@ -277,7 +255,6 @@ const hideKey: KeyDef<readonly MapLayer[]> = {
 
 /** Every key, in the order the URL writes them. */
 export const KEYS: { readonly [K in StateKey]: KeyDef<WorkspaceState[K]> } = {
-  data: dataKey,
   analyst: flag,
   mode: enumKey<Mode>("screen", "screen", "compare"),
   rule: ruleKey,
@@ -309,6 +286,13 @@ export const KEYS: { readonly [K in StateKey]: KeyDef<WorkspaceState[K]> } = {
 
 const STATE_KEYS = Object.keys(KEYS) as StateKey[];
 
+/**
+ * Keys the workspace once wrote and no longer reads. A link that carries one opens as if it did not, and the address
+ * written back leaves it out, so a link copied after drops it. `data` named a data version; the screen now always
+ * shows the latest.
+ */
+export const RETIRED_KEYS: readonly string[] = Object.freeze(["data"]);
+
 /** The keys only the method details show or act on. */
 const METHOD_ONLY = ["loc", "miss", "hide", "formula", "parts", "k"] as const satisfies readonly StateKey[];
 
@@ -320,8 +304,6 @@ function normalise(state: WorkspaceState, known: Known): WorkspaceState {
   let next = state;
   // The default rule is stored as null, so a link to the default list carries no rule at all.
   if (next.rule === known.defaultRule) next = { ...next, rule: null };
-  // The default data version too, so a link to the default list carries no `data`.
-  if (next.data !== null && next.data === known.defaultVersion) next = { ...next, data: null };
   const shown = next.rule ?? known.defaultRule;
   if (next.compare === shown) next = { ...next, compare: null };
   // A district belongs to its province: without one, or under another, it is dropped.
@@ -424,7 +406,7 @@ export function stateFromSearch(search: string, known: Known): WorkspaceState {
 export function searchWithState(search: string, state: WorkspaceState): string {
   const params = new URLSearchParams(search);
   // `a` and `b` are read as `compare` and `rule`, and written under those names.
-  for (const key of [...STATE_KEYS, "a", "b"]) params.delete(key);
+  for (const key of [...STATE_KEYS, ...RETIRED_KEYS, "a", "b"]) params.delete(key);
   const own = new URLSearchParams();
   for (const key of STATE_KEYS) {
     const def = KEYS[key] as KeyDef<WorkspaceState[typeof key]>;
