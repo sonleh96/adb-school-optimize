@@ -38,13 +38,16 @@ export async function fetchTopList(
   rule: RuleId,
   k: number,
   place: FilePlace,
+  version: string,
   signal?: AbortSignal
 ): Promise<TopListFile> {
+  // Named, so the file is of the list on screen's version even after a data release moves the API's latest data.
   const url = screeningUrl("/exports/top.csv", {
     rule,
     k: String(k),
     province: place.province ?? undefined,
     district: place.district ?? undefined,
+    input_version: version || undefined,
   });
   const read = await apiFetchFile(url, { signal });
   const file = parseTopCsv(read.text);
@@ -57,11 +60,20 @@ export async function fetchTopList(
   };
 }
 
-/** The top list of `rule` at length `k`, cut to the province and district on screen, or nothing until `enabled`. */
-export function useTopList(rule: RuleId | null, k: number, place: FilePlace, enabled: boolean) {
+/**
+ * The top list of `rule` at length `k`, cut to the province and district on screen, or nothing until `enabled`.
+ * `version` is the data version of the list on screen; the file is read from that version, so it always matches.
+ */
+export function useTopList(
+  rule: RuleId | null,
+  k: number,
+  place: FilePlace,
+  enabled: boolean,
+  version: string
+) {
   return useQuery({
-    queryKey: ["screening", "export", "top", rule, k, place.province, place.district],
-    queryFn: ({ signal }) => fetchTopList(rule as RuleId, k, place, signal),
+    queryKey: ["screening", "export", "top", rule, k, place.province, place.district, version],
+    queryFn: ({ signal }) => fetchTopList(rule as RuleId, k, place, version, signal),
     enabled: enabled && rule !== null,
     retry: (failures, error) => failures < 1 && ["server", "network"].includes(classifyFailure(error)),
     // A file carries the time it was made, so an open sheet keeps the file it showed.

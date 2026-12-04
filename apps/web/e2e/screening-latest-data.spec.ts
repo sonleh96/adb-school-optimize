@@ -49,11 +49,12 @@ async function listOld(page: Page) {
   });
 }
 
-/** Every API read that names a data version. */
+/** Every API read that names a data version other than the latest. The research file names the list's own. */
 function versionReads(page: Page): string[] {
   const asked: string[] = [];
   page.on("request", (request) => {
-    if (request.url().includes("input_version=")) asked.push(request.url());
+    const named = new URL(request.url()).searchParams.get("input_version");
+    if (named !== null && named !== LATEST) asked.push(request.url());
   });
   return asked;
 }
