@@ -272,7 +272,15 @@
   margin-top: 14px;
   list-style: none;
 }
-.links a {
+/* ADB's pages for the project, one per line: each names a project in full, too long to sit side by side. */
+.projects {
+  display: grid;
+  gap: 4px;
+  margin-top: 14px;
+  list-style: none;
+}
+.links a,
+.projects a {
   display: inline-block;
   padding-block: 4px;
   font-weight: 600;
