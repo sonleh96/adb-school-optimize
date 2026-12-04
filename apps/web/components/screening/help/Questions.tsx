@@ -17,7 +17,8 @@ import styles from "./help.module.css";
 
 type Act = (fn: () => void) => () => void;
 
-export default function Questions({ act }: { act: Act }) {
+/** `queue` is how many records wait to be verified; with none, the way to them is left out, as it would show nothing. */
+export default function Questions({ act, queue }: { act: Act; queue?: number }) {
   const store = useLayerStore();
   const ws = useWorkspace();
   const [open, setOpen] = useState<string | null>(ASKED.questions[0]?.id ?? null);
@@ -31,7 +32,7 @@ export default function Questions({ act }: { act: Act }) {
       {ASKED.questions.map((item) => {
         const shown = open === item.id;
         const answer = `${base}-${item.id}`;
-        const { go } = item;
+        const go = item.go?.kind === "queue" && queue === 0 ? undefined : item.go;
         return (
           <div key={item.id} className={styles.ask} data-question={item.id} data-open={shown || undefined}>
             <button

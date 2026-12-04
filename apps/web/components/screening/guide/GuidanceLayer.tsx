@@ -505,9 +505,9 @@ function PopMenu({
 
 /**
  * Help: the one way to every kind of help, in a fixed place, the top right of the list panel (the top bar in the
- * narrow layout). Questions people ask comes first, with the first answer open. Guides opens or hides Start here, which a first visit opens on its own; Explain this screen, the
- * glossary and How this works follow, then the link to the explore page's charts of every school. "?" and "g" still
- * open help mode and the glossary from the keyboard.
+ * narrow layout). Questions people ask comes first, with the first answer open. Guides opens or hides Start here,
+ * which a first visit opens on its own; Explain this screen, the glossary and How this works follow, then the link to
+ * the explore page's charts of every school. "?" and "g" still open help mode and the glossary from the keyboard.
  */
 export function HelpMenu({ copy, ready }: { copy: BoundCopy; ready: boolean }) {
   const store = useLayerStore();
@@ -525,7 +525,7 @@ export function HelpMenu({ copy, ready }: { copy: BoundCopy; ready: boolean }) {
     >
       {(act) => (
         <>
-          <Questions act={act} />
+          <Questions act={act} queue={copy.counts.queue} />
           <button
             type="button"
             data-region="guides"

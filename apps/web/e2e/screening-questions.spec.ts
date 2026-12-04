@@ -7,12 +7,22 @@
  *                                                                                     -> "each way on ..."
  *  5. On a phone the section pushes Help past the window or past its right edge        -> "on a phone ..."
  *  6. The keyboard cannot reach a question, or Help's own choices, past the section   -> "the keyboard ..."
+ *  7. On a short window Help runs off the bottom, so its last choices cannot be reached -> "on a short window ..."
+ *  8. With no records to verify, the way to them closes Help and shows nothing        -> "with no records ..."
  */
 import type { Page } from "@playwright/test";
 
 import { ASKED } from "@/lib/screening/copy/asked";
 
-import { atPanelTop, expect, helpButton, openWorkspace, test, waitForMap } from "./screening-helpers";
+import {
+  atPanelTop,
+  expect,
+  helpButton,
+  openWorkspace,
+  test,
+  useMockDataset,
+  waitForMap,
+} from "./screening-helpers";
 
 test.use({ viewport: { width: 1440, height: 900 } });
 test.describe.configure({ timeout: 60_000 });
@@ -35,7 +45,6 @@ test("Help opens on the questions, with only the first answer showing, above Hel
   await openHelp(page);
   await expect(section(page).getByRole("heading", { name: ASKED.heading })).toBeVisible();
   await expect(questions(page)).toHaveText(QUESTIONS);
-  await expect(questions(page)).toHaveCount(4);
   for (const [i, question] of (await questions(page).all()).entries())
     await expect(question).toHaveAttribute("aria-expanded", i === 0 ? "true" : "false");
   await expect(section(page)).toContainText(ASKED.questions[0].answer.join(" "));
@@ -123,4 +132,28 @@ test("the keyboard reaches each question and Help's own choices after them", asy
   }
   await page.keyboard.press("Tab");
   await expect(menu(page).locator("[data-region=guides]")).toBeFocused();
+});
+
+test("on a short window, Help scrolls within the window and its last choice can still be pressed", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto("/screening");
+  await waitForMap(page);
+  await openHelp(page);
+  const box = (await menu(page).boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(390);
+  const last = menu(page).locator(":scope > a").last();
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport();
+});
+
+test("with no records to verify, the answer about them offers no way to them", async ({ page, context }) => {
+  await useMockDataset(context, "one");
+  await page.goto("/screening");
+  await waitForMap(page);
+  await openHelp(page);
+  await questions(page).nth(2).click();
+  await expect(section(page)).toContainText(ASKED.questions[2].answer.join(" "));
+  await expect(section(page).getByRole("button", { name: go("not-yet").label })).toHaveCount(0);
 });

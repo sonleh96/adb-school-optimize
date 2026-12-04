@@ -43,7 +43,7 @@ export const ASKED = Object.freeze({
       id: "not-yet",
       question: 'Why is a school "not in the list yet"?',
       answer: [
-        "Its record needs verifying first, like a blank power source or 0 classrooms.",
+        "Its record has something to verify first, like a blank power source or 0 classrooms.",
         "Its entry shows what to verify.",
         "Not being in the list yet does not mean its need is low.",
       ],
