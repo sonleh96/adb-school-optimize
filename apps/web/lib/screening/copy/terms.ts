@@ -405,7 +405,7 @@ export function buildTerms(
       technical: "Lower-score placement",
       label: "Where range schools sit",
       line: `In the list, ${rangePhrase(c)} ${oneRange(c) ? "sits where it would if its" : "sit where they would if their"} missing figures added nothing to ${theirScore(c)} score.`,
-      help: "The research team uses this as its main order. Listing them where air quality adds as much as it can is available as a labelled sensitivity check.",
+      help: "The research team uses this as its main order. Listing them where their missing figures add as much as they can is available as a labelled sensitivity check.",
       where: "Note under the scope line, sensitivity toggle",
     },
     shortlist_size: {
