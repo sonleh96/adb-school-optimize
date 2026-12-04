@@ -579,6 +579,7 @@ function Workspace() {
     requested: data.requested,
     rules: data.rules,
     ready,
+    version: shown?.response.run.input_version ?? "",
     stale,
     rows,
     ordered,
@@ -1190,6 +1191,8 @@ function Workspace() {
             key={shown.rule}
             copy={shown.copy}
             rule={shown.rule}
+            version={shown.response.run.input_version}
+            onRetryList={data.retry}
             listed={selectedSchool}
             schools={shown.schools}
             position={position}

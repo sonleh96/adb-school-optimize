@@ -259,7 +259,11 @@ function Stepper({
   const acted = useActed();
   const workspaceStore = useWorkspaceStore();
   const ringStores = useMemo(() => [workspaceStore, store], [workspaceStore, store]);
-  const compare = useScreeningCompare(data.urgencyRule ? MAIN_PAIR : null);
+  const compare = useScreeningCompare(
+    data.urgencyRule ? MAIN_PAIR : null,
+    {},
+    data.shown?.response.run.input_version
+  );
 
   const ctx = useMemo((): GuideContext | null => {
     const { shown } = data;
