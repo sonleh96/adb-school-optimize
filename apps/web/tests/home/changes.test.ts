@@ -15,6 +15,7 @@
 import { describe, expect, it } from "vitest";
 
 import { CHANGES, ENTRIES, isDay, longDate } from "@/lib/home/changes";
+import { SOURCE_KIND } from "@/lib/screening/types";
 
 import { Corpus } from "../screening/copy/helpers";
 
@@ -83,7 +84,9 @@ describe("the what changed page", () => {
   it("no entry names a school or the location-data service, and no count is above its total", () => {
     const all = JSON.stringify(CHANGES.entries);
     expect(all).not.toMatch(/PNG-SEC/i);
-    expect(all).not.toMatch(/mosaic|PNG-\d{4}\.\d/i);
+    // The service's name, spelled only in the API's contract string, and a release ID such as the PNG one of 2025.
+    expect(all).not.toMatch(new RegExp(SOURCE_KIND.locationData.split("_")[0], "i"));
+    expect(all).not.toMatch(/PNG-\d{4}\.\d/i);
     // A decimal pair would be a point on a map.
     expect(all).not.toMatch(/-?\d{1,3}\.\d{3,}/);
     for (const { coverage, date } of ENTRIES) {

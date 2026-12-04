@@ -16,16 +16,18 @@ export const metadata: Metadata = {
 export default function ChangesPage() {
   return (
     <PublicPage eyebrow={CHANGES.eyebrow} title={CHANGES.title} lead={CHANGES.lead} note={CHANGES.note}>
-      <ol className={styles.changes} aria-label={CHANGES.listLabel}>
+      <ol className={styles.changes} role="list" aria-label={CHANGES.listLabel}>
         {CHANGES.entries.map((entry) => (
           <li key={`${entry.date} ${entry.title}`} className={styles.change}>
+            {/* The title comes first, so a reader who moves from heading to heading hears it before the date; the
+                styles show the date and the mark above it. */}
+            <h2 className={styles.changeTitle}>{entry.title}</h2>
             <p className={styles.changeHead}>
               <time dateTime={entry.date}>{longDate(entry.date)}</time>
               <span className={styles.badge} data-moves={entry.moves ? "" : undefined}>
                 {entry.moves ? CHANGES.moves : CHANGES.same}
               </span>
             </p>
-            <h2 className={styles.changeTitle}>{entry.title}</h2>
             <p className={styles.text}>{entry.text}</p>
             {entry.coverage ? (
               <table className={styles.coverage}>
