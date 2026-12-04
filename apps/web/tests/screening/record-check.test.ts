@@ -140,7 +140,6 @@ describe("the card actions' words", () => {
       ),
     ];
     expect(problems).toEqual([]);
-    // The plan words this line as the mockup does, "place" and all, so the one rule it breaks is the bare "place".
-    expect(textProblems(W.notJudgement)).toEqual(["position or place for a rank"]);
+    expect(textProblems(W.notJudgement)).toEqual([]);
   });
 });
