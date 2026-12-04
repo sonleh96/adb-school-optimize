@@ -741,6 +741,10 @@
   display: flex;
   flex-direction: column;
   min-width: 220px;
+  /* Help holds its questions too: on a short window the list scrolls instead of running off the bottom. */
+  max-height: calc(100dvh - 72px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 6px;
   background: var(--panel);
   border: 1px solid var(--edge);
