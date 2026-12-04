@@ -1,0 +1,152 @@
+/* ---------- the school card's two actions: Print this school, and Is this record wrong? ---------- */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 20px 14px;
+}
+.action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--control-edge);
+  border-radius: var(--r-control);
+  background: var(--panel);
+  cursor: pointer;
+  font: 500 13px/18px var(--sans);
+  color: var(--navy);
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 150ms ease;
+}
+.action svg {
+  flex: none;
+}
+.action:not(:disabled):active {
+  transform: scale(0.97);
+}
+.action:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+@media (hover: hover) and (pointer: fine) {
+  .action:not(:disabled):hover {
+    background: var(--navy-wash);
+  }
+}
+@media (pointer: coarse) {
+  .action {
+    min-height: 40px;
+  }
+}
+
+/* ---------- the sheet ---------- */
+.sheet {
+  width: min(480px, 100%);
+}
+.choices {
+  margin: 22px 0 0;
+  padding: 0;
+  border: 0;
+}
+.choices legend {
+  padding: 0 0 8px;
+  font: 600 14px/20px var(--sans);
+}
+.choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 0;
+  border-top: 1px solid var(--hair-2);
+  cursor: pointer;
+  font: 400 15px/21px var(--sans);
+}
+.choice input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--navy);
+}
+.known {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.choices .known {
+  margin: 0 0 8px;
+}
+.foot {
+  padding-left: 24px;
+  padding-right: 24px;
+}
+.button {
+  display: inline-flex;
+  align-items: center;
+}
+.mail {
+  text-decoration: none;
+}
+
+/* ---------- the printed page of one school ---------- */
+@media print {
+  /* While one school prints, the whole-list printouts give way to it. */
+  :global(*):has(> .page) > :global([data-region="print"]):not(.page) {
+    display: none !important;
+  }
+  .page {
+    break-inside: avoid;
+  }
+  .name {
+    margin: 14pt 0 2pt;
+    font: 600 18pt/1.2 var(--sans);
+  }
+  .meta {
+    margin: 0 0 8pt;
+    font-size: 10pt;
+    color: #222;
+  }
+  .facts {
+    display: flex;
+    gap: 24pt;
+    margin: 0 0 6pt;
+    padding: 6pt 0;
+    border-top: 1pt solid #000;
+    border-bottom: 0.5pt solid #bbb;
+  }
+  .facts dt {
+    font: 600 8.5pt/1.2 var(--sans);
+  }
+  .facts dd {
+    margin: 2pt 0 0;
+    font: 600 13pt/1.2 var(--sans);
+  }
+  .head {
+    margin: 10pt 0 3pt;
+    font: 600 10.5pt/1.25 var(--sans);
+  }
+  .text {
+    margin: 0 0 4pt;
+  }
+  .reasons {
+    margin: 0 0 4pt;
+    padding-left: 14pt;
+  }
+  .reasons li {
+    margin-bottom: 2pt;
+  }
+  .caveat {
+    margin: 6pt 0 8pt;
+    padding: 6pt 8pt;
+    border: 0.5pt solid #000;
+  }
+  .address {
+    overflow-wrap: anywhere;
+    font-weight: 600;
+  }
+}

@@ -21,6 +21,9 @@ import type { SchoolDetailResponse, SchoolKey } from "@/lib/screening/types";
 import { scoreRangeOf } from "@/lib/screening/workspace/score";
 import { whyBlocks } from "@/lib/screening/workspace/why";
 
+import type { Band } from "@/lib/screening/workspace/bands";
+
+import { CardActions, type DataVersion } from "./CardActions";
 import { PartStripFigure } from "./PartStrip";
 import { PlaceText } from "./PlaceText";
 import { Sentence } from "./Sentence";
@@ -99,6 +102,13 @@ interface CardProps {
   onClose: () => void;
   /** The method details' layer of the card, which replaces the place and everything under it once the record loads. */
   methodLayer?: ((input: { record: CopySchool; detail: SchoolDetailResponse }) => ReactNode) | null;
+  /** The map's place bands, which give the printed page its group. */
+  bands: readonly Band[];
+  /** The data the list on screen comes from, for the printed page and the email. */
+  data: DataVersion | null;
+  /** The workspace's root, which the printed page joins, and the layer the record sheet opens in. */
+  root: HTMLElement | null;
+  layer: HTMLElement | null;
 }
 
 /**
@@ -156,6 +166,21 @@ export function SchoolCard(props: CardProps) {
         listed.cohort === "interval" ? TERMS.rank_range.label : TERMS.rank.label,
         copy.rulePlainName(rule)
       );
+
+  const actions = (
+    <CardActions
+      copy={copy}
+      rule={rule}
+      listed={listed}
+      record={record}
+      name={name}
+      place={{ headline, label: heroLabel, context: copy.placeContext(school, rule, { shortlist: 20 }) }}
+      bands={props.bands}
+      data={props.data}
+      root={props.root}
+      layer={props.layer}
+    />
+  );
 
   return (
     <aside
@@ -225,6 +250,7 @@ export function SchoolCard(props: CardProps) {
           </h2>
           <p className={styles.cardMeta}>{copy.locationLine(listed)}</p>
         </header>
+        {methodLayer ? actions : null}
         {methodLayer ? (
           // The method layer states the place in its own form, so it waits for the record instead of showing the
           // plain place first and replacing it.
@@ -266,6 +292,7 @@ export function SchoolCard(props: CardProps) {
                 </span>
               </div>
             </div>
+            {actions}
             {record === null ? (
               <CardPending
                 failed={detail.isError || (detail.isSuccess && record === null)}
