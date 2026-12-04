@@ -84,15 +84,17 @@ function Keys({ copy, ranges, incomplete }: Pick<Common, "copy" | "ranges" | "in
   const bare = (label: string) => label.replace(/\s*\(\d+\)$/, "");
   return (
     <>
-      <span className={styles.legendKey} data-region="legend-range">
-        <span className={base.keyMark} data-mark="range" aria-hidden />
-        <span>
-          <span data-term="rank_range">
-            {bare(TERMS.rank_range.label)} <em>{copy.formatCount(ranges)}</em>
+      {ranges > 0 ? (
+        <span className={styles.legendKey} data-region="legend-range">
+          <span className={base.keyMark} data-mark="range" aria-hidden />
+          <span>
+            <span data-term="rank_range">
+              {bare(TERMS.rank_range.label)} <em>{copy.formatCount(ranges)}</em>
+            </span>
+            <span className={styles.legendHint}>{LAYOUT.legendNoAirQuality}</span>
           </span>
-          <span className={styles.legendHint}>{LAYOUT.legendNoAirQuality}</span>
         </span>
-      </span>
+      ) : null}
       <span className={styles.legendKey} data-region="legend-queue">
         <span className={base.keyMark} data-mark="ring" aria-hidden />
         <span>

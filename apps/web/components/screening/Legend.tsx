@@ -117,11 +117,13 @@ export function Legend({
               <b data-term="mark_dot">{TERMS.mark_dot.label}</b>
               <span>{TERMS.mark_dot.line}</span>
             </li>
-            <li data-region="legend-range">
-              <Mark kind="range" />
-              <b data-term="mark_range">{TERMS.mark_range.label}</b>
-              <span>{TERMS.mark_range.line}</span>
-            </li>
+            {ranged > 0 ? (
+              <li data-region="legend-range">
+                <Mark kind="range" />
+                <b data-term="mark_range">{TERMS.mark_range.label}</b>
+                <span>{TERMS.mark_range.line}</span>
+              </li>
+            ) : null}
             <li data-region="legend-queue">
               <Mark kind="ring" />
               <b data-term="mark_ring">{TERMS.mark_ring.label}</b>
@@ -157,10 +159,12 @@ export function Legend({
               <Mark kind="dot" />
               <span data-term="mark_dot">{LAYOUT.keyDot}</span>
             </li>
-            <li data-region="legend-range">
-              <Mark kind="range" />
-              <span data-term="mark_range">{LAYOUT.keyRange}</span>
-            </li>
+            {ranged > 0 ? (
+              <li data-region="legend-range">
+                <Mark kind="range" />
+                <span data-term="mark_range">{LAYOUT.keyRange}</span>
+              </li>
+            ) : null}
             <li data-region="legend-queue">
               <Mark kind="ring" />
               <span data-term="mark_ring">{LAYOUT.keyRing}</span>
