@@ -99,7 +99,7 @@ export interface PlainList {
   readonly rows: readonly PlainRow[];
   /** The data version of the run behind the rows. */
   readonly version: string;
-  /** The Mosaic release six of the version's inputs came from; null or absent for the study's own files. */
+  /** The location data's release six of the version's inputs came from; null or absent for the study's own files. */
   readonly release?: string | null;
   /** What the find control holds and how many schools it leaves, or null when it holds nothing. */
   readonly status: string | null;

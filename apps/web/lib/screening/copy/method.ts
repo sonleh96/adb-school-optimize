@@ -14,7 +14,7 @@ import type { CopyRuleId, CountBag, PersistenceRule, PersistenceTest } from "./m
 import { sharedSize } from "./rank";
 import { RULE_IDS, urgencyNote } from "./rules";
 import { type Segments, nameSegment, seg, textOf } from "./segments";
-import type { DataSources, SourcedInput } from "./sources";
+import { type DataSources, type SourcedInput, sourcesOf } from "./sources";
 import { STRINGS } from "./strings";
 import { TERMS } from "./terms";
 
@@ -29,7 +29,7 @@ export interface MethodContext {
   readonly sources?: DataSources | null;
 }
 
-// Each input Mosaic can supply, as the sources line names it, in the order the list reads them.
+// Each input the location data can supply, as the sources line names it, in the order the list reads them.
 const SOURCED: readonly (readonly [SourcedInput, string])[] = [
   ["reach", "walking reach"],
   ["air", "air quality"],
@@ -41,7 +41,7 @@ const SOURCED: readonly (readonly [SourcedInput, string])[] = [
 
 /**
  * The method details' line on where the data version's values came from: for the study's files, the files; for a
- * Mosaic version, each input's sources and the release, then the files it still reads. Null without sources.
+ * version with location data, each input's primary sources, then the files it still reads. Null without sources.
  */
 function sourcesLine(sources: DataSources | null | undefined): string | null {
   if (!sources) return null;
@@ -50,11 +50,37 @@ function sourcesLine(sources: DataSources | null | undefined): string | null {
     const words = sources.inputs[input];
     return words ? [`${name} from ${joinList(words.names)}`] : [];
   });
-  if (!sources.release || sourced.length === 0)
+  const from = sourcesOf(sources.release);
+  if (!from || sourced.length === 0)
     return files ? `Data version ${sources.version} comes from the study's files: ${files}.` : null;
   // Each input's sources already join with "and", so the inputs are set apart with semicolons.
-  const lead = `Data version ${sources.version} comes through Mosaic release ${sources.release}: ${sourced.join("; ")}.`;
+  const lead = `Data version ${sources.version} takes these inputs from ${from}: ${sourced.join("; ")}.`;
   return files ? `${lead} Everything else comes from the study's files: ${files}.` : lead;
+}
+
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+] as const;
+/**
+ * The date of the paper version a data version was loaded for, from an ID such as paper-2026-10-12: its month
+ * ("October 2026") and its day ("12 October 2026"). Null for an ID of another shape, whose words then give no date.
+ */
+function paperDate(version: string | null | undefined): { month: string; day: string } | null {
+  const m = /^paper-(\d{4})-(\d{2})-(\d{2})$/.exec(version ?? "");
+  const month = m ? MONTHS[Number(m[2]) - 1] : undefined;
+  if (!m || !month || Number(m[3]) < 1 || Number(m[3]) > 31) return null;
+  return { month: `${month} ${m[1]}`, day: `${Number(m[3])} ${month} ${m[1]}` };
 }
 
 // "the 16 schools both rules put in order", or the same without a count.
@@ -155,16 +181,26 @@ export function buildMethod(ctx: MethodContext = {}) {
       primaryAria: "Main rule and urgency sensitivity",
       leaveCompare: "Back to the list",
     }),
-    // The choice of the data every list is read from: Mosaic's release or the study's own files, which the paper
-    // scored. Each option names its data version as the line beside the caveat does.
+    // The choice of the data every list is read from: the updated data, whose location inputs come from newer
+    // sources and which the current version of the paper uses, or the study's own files, which the earlier version of
+    // the paper scored, dated by its version's ID. "Updated" and "earlier" come first so a reader who sees two years
+    // does not take the later one for the newer data. Each option names its data version as the line beside the
+    // caveat does.
     data: Object.freeze({
       label: "Data",
       aria: "The data the lists are read from",
-      option: (release: string | null, isDefault: boolean) =>
-        `${release ? "Mosaic data" : "The paper's data"}${isDefault ? " (default)" : ""}`,
+      option: (version: string, release: string | null, isDefault: boolean) => {
+        const sources = sourcesOf(release);
+        const date = paperDate(version);
+        const name = sources ? `Updated data, ${sources}` : `Earlier data${date ? `, ${date.month}` : ""}`;
+        return `${name}${isDefault ? " (default)" : ""}`;
+      },
       version: (version: string) => `Data version ${version}`,
-      differs: (release: string) =>
-        `Mosaic data takes six of the inputs, such as air quality, emissions and how many people live nearby, from Mosaic's release ${release}; the paper's data takes every input from the study's own files, as the paper scored them.`,
+      // `earlier` is the data version of the study's own files, when the choice holds one.
+      differs: (release: string, earlier: string | null) => {
+        const date = paperDate(earlier);
+        return `The updated data is what the current version of the paper uses: six of its inputs, such as air quality, emissions and how many people live nearby, come from ${sourcesOf(release) ?? "newer sources"}. The earlier data is what ${date ? `the earlier version of the paper, of ${date.day},` : "an earlier version of the paper"} used: every input comes from the study's own files.`;
+      },
     }),
     list: Object.freeze({
       toUpper: "Show the sensitivity check",

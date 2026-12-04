@@ -179,7 +179,10 @@ export function urgencyReassurance(data: ComparisonData): string {
   return [
     `Among ${pairPhrase(row)}, ${lowerFirst(agreementSentence(row, 20, "with or without the urgency rating"))}`,
     `Adding it back changes the order in the list, and the largest move for any school is ${most} ${plural(most, "rank", "ranks")}.`,
-    `For ${rangePhrase(rc)}, adding it back can still move ${theirScore(rc)} possible ranks.`,
+    // When every school has one rank there is no range for it to move.
+    ...(rc?.range === 0
+      ? []
+      : [`For ${rangePhrase(rc)}, adding it back can still move ${theirScore(rc)} possible ranks.`]),
   ].join(" ");
 }
 

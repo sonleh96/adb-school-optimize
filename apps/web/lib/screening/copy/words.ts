@@ -4,12 +4,14 @@ import { formatCount, joinList, lowerFirst, plural, slug } from "./format";
 import type { CopyRuleId } from "./model";
 import { RULE_IDS, rule } from "./rules";
 import { type Segments, nameSegment, seg, textOf } from "./segments";
+import { sourcesOf } from "./sources";
 
-// How the files' first line names a Mosaic version's release: after the data version, in brackets.
-// "Mosaic" is a working name no reader knows, so the words say what it supplied and what it is, as the data choice
-// in method details does.
-const fromRelease = (release: string | null): string =>
-  release ? ` (six inputs from the Mosaic data service, release ${release})` : "";
+// How the files' first line says a version takes inputs from the location data: after the data version, in
+// brackets, by the year of its sources, as the data version line on screen says it.
+const fromRelease = (release: string | null): string => {
+  const sources = sourcesOf(release);
+  return sources ? ` (six inputs from ${sources})` : "";
+};
 
 /** The remove button's name for a saved view, with the name a person gave the view marked. */
 export const removeViewSegments = (name: string): Segments =>
@@ -163,15 +165,17 @@ export const LAYOUT = Object.freeze({
   downloadList: "Download the list",
   listFirstLine: "Its first line names the method, the date and the data version.",
   listMore: (n: number) => `And ${formatCount(n)} more in the file.`,
-  // `release` is the Mosaic release a version's location data came from; null for the study's own files, whose line
-  // reads as it always has.
+  // `release` is the release of the location data a version's sourced inputs came from; null for the study's own
+  // files, whose line reads as it always has. The words give its year, never its ID.
   listMade: (name: string, label: string, day: string, version: string, release: string | null = null) =>
     `Schools to look at first under ${name} (${label}), made on ${day} from data version ${version}${fromRelease(release)}.`,
   // The line beside the caveat on screen: the list's data version as `listMade` names it in the download and the
-  // printout, so the screen and the files cannot name it differently, the day the team loaded that data, and the
-  // Mosaic release its location data came from, which the files give in brackets.
-  dataVersion: (version: string, loaded: string, release: string | null = null) =>
-    `Data version ${version}, loaded ${loaded}.${release ? ` Six of its inputs, such as air quality and how many people live nearby, come from the Mosaic data service, release ${release}.` : ""}`,
+  // printout, so the screen and the files cannot name it differently, the day the team loaded that data, and the year
+  // of the sources its location data came from, which the files give in brackets.
+  dataVersion: (version: string, loaded: string, release: string | null = null) => {
+    const sources = sourcesOf(release);
+    return `Data version ${version}, loaded ${loaded}.${sources ? ` Six of its inputs, such as air quality and how many people live nearby, come from ${sources}.` : ""}`;
+  },
   // The first line of the records' printout. They are no order to look in, so it never says "look at first".
   queueMade: (name: string, label: string, day: string, version: string, release: string | null = null) =>
     `Schools not in the list yet under ${name} (${label}), made on ${day} from data version ${version}${fromRelease(release)}.`,
