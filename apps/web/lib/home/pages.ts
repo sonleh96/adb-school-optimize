@@ -1,7 +1,8 @@
 /**
  * The words of the three public pages beside the homepage: how the list is made, about the tool, and privacy. A
  * reader who has not signed in can open all three, so none of them holds a school's data: no name, no ID, no point on
- * a map, no score and no count. The method page reuses the homepage's summary and the tool's own How this works page
+ * a map, no score and no count. The public What changed page (`changes.ts`) is the one place that states counts, and
+ * only totals across all the schools. The method page reuses the homepage's summary and the tool's own How this works page
  * (`HOW_IT_WORKS` with no counts, so no sentence names a number of schools and the worked example is left out), and
  * the definitions the tool shows beside each input. They pass the same writing guards as the rest of the copy
  * (tests/home/pages.test.ts).
@@ -33,6 +34,7 @@ import { HOW_IT_WORKS } from "../screening/copy/explainer";
 import { TERMS } from "../screening/copy/terms";
 import { LAYOUT } from "../screening/copy/words";
 
+import { CHANGES } from "./changes";
 import { HOME, SITE } from "./copy";
 
 const DAY = 24 * 60 * 60;
@@ -43,12 +45,18 @@ const SESSION_DAYS = Math.round((DEFAULT_COOKIE_OPTIONS.maxAge ?? 0) / DAY);
 /** The public pages, by address, each with the words a link to it shows. */
 export const PUBLIC_PAGES = Object.freeze({
   method: { href: "/method", label: HOME.method.eyebrow },
+  changes: { href: "/changes", label: CHANGES.title },
   about: { href: "/about", label: `About ${LAYOUT.productName}` },
   privacy: { href: "/privacy", label: "Privacy" },
 });
 
 /** The links every public page and the sign-in page offer, in this order. */
-export const PUBLIC_LINKS = [PUBLIC_PAGES.method, PUBLIC_PAGES.about, PUBLIC_PAGES.privacy] as const;
+export const PUBLIC_LINKS = [
+  PUBLIC_PAGES.method,
+  PUBLIC_PAGES.changes,
+  PUBLIC_PAGES.about,
+  PUBLIC_PAGES.privacy,
+] as const;
 
 /** A section of a public page: a heading and its paragraphs, each paragraph a short run of sentences. */
 export interface PageSection {
@@ -173,7 +181,7 @@ export const ABOUT = Object.freeze({
       title: "Who can see the list",
       paragraphs: [
         "The list, the charts of every school and the data behind them are open only to people who sign in with a work email that has access.",
-        "The homepage, this page, the method and the privacy page are open to anyone, and hold no school's data.",
+        "The homepage, this page, the method, What changed and the privacy page are open to anyone, and hold no school's data.",
       ],
     },
   ] satisfies readonly PageSection[],
@@ -206,7 +214,7 @@ export const PRIVACY = Object.freeze({
       paragraphs: [
         "Only people who sign in with an allowed email address can see the list, the charts of every school or the data behind them. Today that means addresses at adb.org.",
         "The site checks the address before it sends a code, and again each time the tool reads school data.",
-        "The homepage, the method, About RISE-PNG and this page are open to anyone, and hold no school's data.",
+        "The homepage, the method, About RISE-PNG, What changed and this page are open to anyone, and hold no school's data.",
       ],
     },
     {
