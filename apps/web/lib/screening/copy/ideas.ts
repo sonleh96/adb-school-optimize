@@ -2,15 +2,15 @@
 import { capitalise, formatCount, joinList } from "./format";
 import { countWord, known, lackedFigures, rangeFigures, type RangeFigures } from "./counts";
 import type { CountBag } from "./model";
-import { READINGS, aReading, readingStem } from "./readings";
+import { READINGS, type Reading, aReading, readingStem } from "./readings";
 
 /* -------------------------------------------- the figures the ranges lack */
 
 // Words a list of several figures adds so the phrase always takes nine words, and the 25 and 60 word lengths hold.
-const SEVERAL_TAIL: Record<number, string> = {
-  4: ", two inputs the rule reads",
-  5: ", which the rule reads",
-  6: " the rule reads",
+// "Nearby emissions" is two words, so a list with it takes a word less of the tail.
+const tailFor = (keys: readonly Reading[]): string => {
+  if (keys.length === 3) return " the rule reads";
+  return keys.includes("emissions") ? ", which the rule reads" : ", two inputs the rule reads";
 };
 
 /**
@@ -25,8 +25,10 @@ function lacksPhrase(c: CountBag, f: RangeFigures, its: "its" | "their"): string
     if (k === "emissions") return `${aReading(k)}, greenhouse gases from fixed sources`;
     return `${aReading(k)}, the water and flooded vegetation nearby`;
   }
-  const list = f ? lackedFigures(c) : `${joinList(READINGS.map(readingStem), "or")} figures`;
-  return `${list}${SEVERAL_TAIL[list.split(" ").length]}`;
+  if (f) return `${lackedFigures(c)}${tailFor(f.keys)}`;
+  // Without the figures, one school is said in the singular: it may lack only one of them.
+  if (its === "its") return `an ${joinList(READINGS.map(readingStem), "or")} figure it needs`;
+  return `${joinList(READINGS.map(readingStem), "or")} figures${tailFor(READINGS)}`;
 }
 
 /** "a land-cover figure is missing", "air-quality or land-cover figures are missing", or "a figure is missing". */
@@ -56,7 +58,8 @@ export function buildIdeas(c: CountBag = {}) {
   const noQueue = known(c, "queue") && c.queue === 0;
   // The figures the range schools lack, named the way each school's own sentence names them (`missingReadingsClause`).
   const figures = rangeFigures(c);
-  const one = figures?.keys.length === 1;
+  // One figure, or one school whose figures the counts do not give, is said in the singular.
+  const one = figures ? figures.keys.length === 1 : oneRange;
   const them = one ? "it" : "them";
   const figure = one ? "figure" : "figures";
   return Object.freeze({

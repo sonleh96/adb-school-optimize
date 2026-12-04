@@ -53,7 +53,8 @@ export const LAYOUT = Object.freeze({
   amongAll124: "Among all schools that can be put in order",
   orderedTab: "The list",
   incompleteTab: "Not in the list yet",
-  legendNoAirQuality: "No air-quality figure",
+  // The schools that show a range can lack different figures, so the key names none; each school's tooltip does.
+  legendRangeHint: "A figure is missing",
   legendIncomplete: "Not in the list yet",
   workspaceHint: "Select a school to see why it is where it is in the list.",
   tooltipHint: "Select to see why",
