@@ -7,7 +7,7 @@
  *  2. The guides button does not hide guides that are on screen, or does not bring them back once hidden, on a wide
  *     screen (the rail) or a phone (the Start here card); or its words do not say what it will do
  *                                                                  -> "the guides button hides the guides ..."
- *  3. The row wraps to a second line in the narrowest list column, so the list moves when the row arrives or when
+ *  3. The row wraps to a second line in the narrowest list column or on a 320 px phone, so the list moves when the row arrives or when
  *     the guides button changes its words                          -> "the row stays one line ..."
  */
 import type { Page } from "@playwright/test";
@@ -91,6 +91,7 @@ test.describe("on a first visit", () => {
 for (const size of [
   { width: 1024, height: 768 },
   { width: 360, height: 740 },
+  { width: 320, height: 640 },
 ])
   test(`the row stays one line at ${size.width} px, whichever the guides button says`, async ({ page }) => {
     await page.setViewportSize(size);

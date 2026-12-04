@@ -51,8 +51,8 @@ export const GUIDE = Object.freeze({
   howTitle: LAYOUT.howTitle,
   explore: "Explore on my own",
   close: "Close guides",
-  firstNote: `To see the guides again, choose ${WORKSPACE_NAV.showGuides} at the top of the list.`,
-  returningNote: `To see the guides again, choose ${WORKSPACE_NAV.showGuides} at the top of the list.`,
+  firstNote: `To see the guides again, choose ${WORKSPACE_NAV.showGuides}.`,
+  returningNote: `To see the guides again, choose ${WORKSPACE_NAV.showGuides}.`,
   // Under "What do you want to find out?": what the tool is for, without the caveat the screen shows once at the map's foot.
   startLede: "This tool suggests which schools to look at first, with the main reason for each.",
   hide: "Hide the guides",

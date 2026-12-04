@@ -38,7 +38,7 @@ import { type KeyScope, Legend } from "./Legend";
 import type { TipContent } from "./MapTooltip";
 import { RuleArea, focusRuleControl } from "./RuleArea";
 import { SchoolCard } from "./SchoolCard";
-import { useMethodMounts } from "./method/mounts";
+import { once, useChunk, useMethodMounts } from "./method/mounts";
 import { IncompleteList, OrderedList, arrowKeyHandler, incompleteGroups } from "./SchoolList";
 import { ScreeningMap } from "./ScreeningMap";
 import { SignOut, useSignedIn } from "./SignOut";
@@ -225,55 +225,31 @@ function useKeyboardLast(root: React.RefObject<HTMLElement | null>): boolean {
 }
 
 // The row of home, the charts page and the guides comes in its own chunk, asked for as the workspace mounts: the
-// first load has no room for it. Kept once loaded, so a remount shows it at once.
-type NavComponent = (typeof import("./WorkspaceNav"))["WorkspaceNav"];
-let navLoaded: NavComponent | null = null;
-let navLoad: Promise<NavComponent> | null = null;
-function loadNav(): Promise<NavComponent> {
-  return (navLoad ??= import("./WorkspaceNav").then(
-    (mod) => (navLoaded = mod.WorkspaceNav),
-    (error: unknown) => {
-      navLoad = null;
-      throw error;
-    }
-  ));
-}
+// first load has no room for it.
+const loadNav = once(() => import("./WorkspaceNav"));
 
 function LazyWorkspaceNav({
   copy,
   ready,
   guidesShown,
-  className,
 }: {
   copy: BoundCopy;
   ready: boolean;
   guidesShown: boolean;
-  className: string;
 }) {
   const store = useLayerStore();
-  const [Nav, setNav] = useState<NavComponent | null>(() => navLoaded);
-  useEffect(() => {
-    if (Nav) return;
-    let live = true;
-    loadNav().then(
-      (component) => live && setNav(() => component),
-      (error: unknown) => console.error(error)
-    );
-    return () => {
-      live = false;
-    };
-  }, [Nav]);
+  const Nav = useChunk(loadNav, true).mod?.WorkspaceNav;
   return Nav ? (
     <Nav
       copy={copy}
       ready={ready}
       guidesShown={guidesShown}
       onToggleGuides={() => store.dispatch({ type: "toggleGuides" })}
-      className={`${styles.workspaceNav} ${className}`}
+      className={styles.workspaceNav}
     />
   ) : (
     // Holds the row's room while it loads, so the list does not shift when it arrives.
-    <div className={`${styles.workspaceNav} ${className} ${styles.navPending}`} aria-hidden="true" />
+    <div className={styles.workspaceNav} data-pending="" aria-hidden="true" />
   );
 }
 
@@ -834,6 +810,11 @@ function Workspace() {
     [copy, shown, ordered, ready, data.rules, layout.mode, viewport.width]
   );
 
+  // Home, the charts page and the guides: in the narrow layout's top bar where it has room for them, so a short
+  // screen keeps its first school in view, and at the head of the list everywhere else.
+  const navInBar = layout.mode === "narrow" && viewport.width >= 700;
+  const nav = <LazyWorkspaceNav copy={copy} ready={ready} guidesShown={guidance.railOpen} />;
+
   const mapFoot = (
     <div ref={foot} className={styles.foot} data-stale={stale || undefined}>
       {ready && method.legend ? (
@@ -934,14 +915,7 @@ function Workspace() {
         <Masthead
           copy={copy}
           className={styles.topBar}
-          nav={
-            <LazyWorkspaceNav
-              copy={copy}
-              ready={ready}
-              guidesShown={guidance.railOpen}
-              className={styles.inTopBar}
-            />
-          }
+          nav={navInBar ? nav : null}
           actions={
             <>
               <HelpMenu copy={copy} ready={ready} />
@@ -1010,12 +984,7 @@ function Workspace() {
           data-aside={layout.docked || undefined}
         >
           <Masthead copy={copy} />
-          <LazyWorkspaceNav
-            copy={copy}
-            ready={ready}
-            guidesShown={guidance.railOpen}
-            className={styles.inList}
-          />
+          {navInBar ? null : nav}
           {/* The narrow layout's head of the list: what the tool is for, and the caveat, once, where the list shows it
               whether or not the map band is open. Wide layouts keep both in the masthead and the map's foot. */}
           <div className={styles.narrowHead} data-region="list-head">
