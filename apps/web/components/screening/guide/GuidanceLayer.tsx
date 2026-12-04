@@ -22,6 +22,7 @@ import { useWorkspaceData, useWorkspaceState } from "../WorkspaceProvider";
 import { reducedMotion } from "./dom";
 import { useActed, useGuidanceFrame, useKeyboardRef, useLayerStore, useLayers } from "./GuidanceProvider";
 import { LazyLayer } from "./GuidanceBoundary";
+import Questions from "../help/Questions";
 import type { GuideData } from "./types";
 import { useLater } from "./useLater";
 import styles from "./guide.module.css";
@@ -391,6 +392,9 @@ function SeenBadge({ copy, n, of }: { copy: BoundCopy; n: number; of: number }) 
 /** Wraps a menu choice so it closes the menu and hands focus back to the menu button if nothing else takes it. */
 export type MenuAct = (fn: () => void) => () => void;
 
+/** The space a menu keeps from the window's left edge. */
+const GUTTER = 16;
+
 /**
  * A button that opens a short menu under it. A choice closes it; Escape closes it and hands focus back to its button,
  * as does a choice that leaves focus nowhere. Choices given as a function get the menu's own way to act.
@@ -433,6 +437,21 @@ function PopMenu({
       document.removeEventListener("pointerdown", away);
       window.removeEventListener("keydown", key, true);
     };
+  }, [open]);
+  // The list hangs from its button's right edge; on a phone, where Help sits away from the window's edge, it moves
+  // right just enough to keep the 16px gutter on the left. Measured from the wrapper, so the opening scale does not
+  // count.
+  useLayoutEffect(() => {
+    const element = menu.current;
+    const wrap = element?.parentElement;
+    if (!open || !element || !wrap) return;
+    const fit = () => {
+      const left = wrap.getBoundingClientRect().right - element.offsetWidth;
+      element.style.right = left < GUTTER ? `${left - GUTTER}px` : "";
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
   }, [open]);
   // A choice acts from the menu's button: the layer it opens takes the button as its opener and hands focus back to
   // it on closing, since the choice itself goes with the menu.
@@ -486,7 +505,7 @@ function PopMenu({
 
 /**
  * Help: the one way to every kind of help, in a fixed place, the top right of the list panel (the top bar in the
- * narrow layout). Guides opens or hides Start here, which a first visit opens on its own; Explain this screen, the
+ * narrow layout). Questions people ask comes first, with the first answer open. Guides opens or hides Start here, which a first visit opens on its own; Explain this screen, the
  * glossary and How this works follow, then the link to the explore page's charts of every school. "?" and "g" still
  * open help mode and the glossary from the keyboard.
  */
@@ -506,6 +525,7 @@ export function HelpMenu({ copy, ready }: { copy: BoundCopy; ready: boolean }) {
     >
       {(act) => (
         <>
+          <Questions act={act} />
           <button
             type="button"
             data-region="guides"
