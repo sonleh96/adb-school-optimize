@@ -8,12 +8,16 @@
  *  2. The counts keep the last rule's numbers after the rule changes.               -> "follow the rule switch ..."
  *  3. The counts keep counting every school after a province is chosen, or keep the
  *     province's numbers after it is cleared.                                       -> "follow the province ..."
- *  4. A mark no school carries keeps a row that names a mark the reader cannot find,
- *     or its leaving breaks the sum.                                                -> "a mark no school carries ...",
+ *  4. A mark no school in the list carries keeps a row naming a mark the reader cannot
+ *     find, or its leaving breaks the sum.                                          -> "a mark no school carries ..."
+ *  5. Under a choice, the key drops a mark the map still draws faint, or the counts and
+ *     the colour strip's whole-list note read as one set of numbers.               -> "follow the province ...",
+ *                                                                                      "a search that matches nothing ..."
+ *  6. The key counts schools the map cannot draw and says nothing about them.      -> "add up to the list header ...",
  *                                                                                      "follow the province ..."
- *  5. On a phone the counts overflow the key, sit away from their marks, or the total
+ *  7. On a phone the counts overflow the key, sit away from their marks, or the total
  *     cannot be reached.                                                            -> "on a phone ..."
- *  6. The short key grows counts and stops being one line.                          -> "add up to the list header ..."
+ *  8. The short key grows counts and stops being one line.                          -> "add up to the list header ..."
  *
  * The expected counts are read by hand from the synthetic fixture's result files (e2e/fixtures/screening/results).
  */
@@ -25,6 +29,8 @@ const key = (page: Page) => page.locator("[data-slot=legend]");
 const toggle = (page: Page) => key(page).locator("[data-region=key-toggle]");
 const ROWS = ["legend-number", "legend-point", "legend-range", "legend-queue"] as const;
 const countIn = (row: Locator) => row.locator("[data-count]");
+const heading = (page: Page) => key(page).locator("[data-region=legend-marks-heading]");
+const unmapped = (page: Page) => key(page).locator("[data-region=legend-unmapped]");
 
 /** The four marks' counts, null for a mark the open key leaves out, and the total line. */
 async function readKey(page: Page) {
@@ -60,7 +66,7 @@ test.describe("on a wide screen", () => {
     await expect(key(page).locator("[data-region=legend-total]")).toHaveCount(0);
 
     await toggle(page).click();
-    await expect(key(page).getByText("What the marks mean", { exact: true })).toBeVisible();
+    await expect(heading(page)).toHaveText("What the marks mean");
     await expect(key(page).locator("[data-region=legend-number] b")).toHaveText("Numbered: ranks 1 to 10");
     await expect(key(page).locator("[data-region=legend-point] b")).toHaveText("One rank");
     await expect(key(page).locator("[data-region=legend-range] b")).toHaveText("A range of ranks");
@@ -80,6 +86,10 @@ test.describe("on a wide screen", () => {
     expect(total).toBe("All schools\n25");
     // A screen reader hears the count with its noun.
     await expect(countIn(key(page).locator("[data-region=legend-number]"))).toHaveText("10 schools");
+    // Two of the 25 have no coordinates: the 13th and a record to verify. The list counts them; the map cannot draw them.
+    await expect(unmapped(page)).toHaveText(
+      "2 of these schools have no location recorded, so they are in the list but not on the map."
+    );
   });
 
   test("the counts follow the rule switch while the key is open", async ({ page }) => {
@@ -104,11 +114,21 @@ test.describe("on a wide screen", () => {
   }) => {
     await openWorkspace(page, "?prov=East+Province");
     await toggle(page).click();
-    // East Province: the 2nd, the 11th and 13th, two ranges, and no record to verify, so no empty ring to name.
+    // East Province: the 2nd, the 11th and 13th, two ranges, and no record to verify. The map still draws the other
+    // provinces' empty rings faint, so the key keeps naming that mark, with 0.
     let read = await readKey(page);
-    expect(read.counts).toEqual([1, 2, 2, null]);
+    expect(read.counts).toEqual([1, 2, 2, 0]);
     expect(sum(read.counts)).toBe(5);
     expect(read.total).toBe("Schools in East Province\n5 of 25");
+    // The heading scopes the counts, apart from the colour strip's note above, which counts the whole list.
+    await expect(heading(page)).toHaveText("What the marks mean in East Province");
+    await expect(key(page).locator("[data-region=legend-ramp-note]")).toContainText(
+      "17 schools with one rank"
+    );
+    // East's 13th has no coordinates.
+    await expect(unmapped(page)).toHaveText(
+      "One of these schools has no location recorded, so it is in the list but not on the map."
+    );
     // The header still counts every school, so the total names it.
     expect((await header(page)).all).toBe(25);
 
@@ -118,6 +138,17 @@ test.describe("on a wide screen", () => {
     });
     read = await readKey(page);
     expect(read.counts).toEqual([10, 7, 5, 3]);
+    await expect(heading(page)).toHaveText("What the marks mean");
+  });
+
+  test("a search that matches nothing still names every mark, each with 0", async ({ page }) => {
+    await openWorkspace(page, "?q=nothing+matches+this");
+    await toggle(page).click();
+    const { counts, total } = await readKey(page);
+    expect(counts).toEqual([0, 0, 0, 0]);
+    expect(total).toBe("Schools that match your search\n0 of 25");
+    await expect(heading(page)).toHaveText("What the marks mean for the schools that match your search");
+    await expect(unmapped(page)).toHaveCount(0);
   });
 
   test("a mark no school carries is left out, and the rows still add up", async ({ page }) => {
@@ -150,9 +181,9 @@ test.describe("on a phone", () => {
       await row.scrollIntoViewIfNeeded();
       const name = (await row.locator("b").boundingBox())!;
       const count = (await countIn(row).boundingBox())!;
-      // The count is on the name's line, right of it, and inside the key.
+      // The count is on the name's line, at the key's right side, and inside the key.
       expect(Math.abs(count.y - name.y)).toBeLessThan(6);
-      expect(count.x).toBeGreaterThan(name.x + name.width);
+      expect(count.x).toBeGreaterThan(box.x + box.width * 0.75);
       expect(count.x + count.width).toBeLessThanOrEqual(box.x + box.width);
     }
     const total = key(page).locator("[data-region=legend-total]");
