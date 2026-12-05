@@ -35,7 +35,7 @@
   box-sizing: border-box;
   width: 14px;
   height: 10px;
-  border-radius: 0 3px 3px 0;
+  border-radius: 0;
 }
 .swatch[data-kind="top"] {
   background: var(--bar-top);
@@ -73,7 +73,7 @@
 }
 /* The marked school's province: a light navy wash, as behind the marked school's column, and its name in bold. */
 .row[data-marked] {
-  border-radius: 6px;
+  border-radius: 0;
   background: color-mix(in srgb, var(--navy) 7%, transparent);
 }
 .name {
@@ -128,7 +128,7 @@
 /* Square at the baseline, rounded at the end. */
 .bar > :last-child,
 .waiting {
-  border-radius: 0 4px 4px 0;
+  border-radius: 0;
 }
 .waiting {
   box-sizing: border-box;

@@ -42,9 +42,9 @@ function Strip({
         <line key={q} x1={1 + q * 70} x2={1 + q * 70} y1="4" y2="10" stroke="rgba(21,24,29,.14)" />
       ))}
       {range ? (
-        <rect x={x0} y="2.5" width={width} height="9" rx="1" className={styles.stripRange} />
+        <rect x={x0} y="2.5" width={width} height="9" className={styles.stripRange} />
       ) : (
-        <rect x={width === 2 ? x0 - 1 : x0} y="3.5" width={width} height="7" rx="1" fill="#3d4759" />
+        <rect x={width === 2 ? x0 - 1 : x0} y="3.5" width={width} height="7" fill="#3d4759" />
       )}
     </svg>
   );

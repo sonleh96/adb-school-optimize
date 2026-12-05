@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 
-import { AdbLogo } from "@/components/AdbLogo";
 import { ExploreData } from "@/components/explore/ExploreData";
 import styles from "@/components/explore/explore.module.css";
-import { HOME } from "@/lib/home/copy";
+import { Masthead, TOOL } from "@/components/home/Site";
 import { EXPLORE } from "@/lib/screening/copy/explore";
 import { PRIMARY_RULE } from "@/lib/screening/copy/rules";
 import { LAYOUT } from "@/lib/screening/copy/words";
@@ -22,16 +21,7 @@ export default function ExplorePage() {
       <a className={styles.skip} href="#charts">
         {EXPLORE.skip}
       </a>
-      <header className={styles.masthead}>
-        <div className={styles.mastInner}>
-          <AdbLogo className={styles.logo} label={LAYOUT.logoAria} />
-          <p className={styles.mastName}>{LAYOUT.productName}</p>
-          <p className={styles.mastSub}>{LAYOUT.productSub}</p>
-          <a className={styles.mastLink} href="/screening">
-            {HOME.open}
-          </a>
-        </div>
-      </header>
+      <Masthead current={TOOL.explore} />
       <main id="main" className={styles.main}>
         <div className={styles.intro}>
           <h1 className={styles.title}>{EXPLORE.title}</h1>
