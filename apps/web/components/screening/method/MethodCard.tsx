@@ -55,11 +55,11 @@ function Bar({ track, fill, missing }: { track: number; fill: number; missing?: 
   return (
     <svg width={BAR} height="10" aria-hidden className={styles.bar}>
       {missing ? (
-        <rect x="0.5" y="1.5" width={t - 1} height="7" rx="1" className={styles.barMissing} />
+        <rect x="0.5" y="1.5" width={t - 1} height="7" className={styles.barMissing} />
       ) : (
         <>
-          <rect x="0" y="1" width={t} height="8" rx="1" fill="rgba(21,24,29,.07)" />
-          <rect x="0" y="1" width={Math.max(fill > 0 ? 1.5 : 0, fill)} height="8" rx="1" fill="#1c5cab" />
+          <rect x="0" y="1" width={t} height="8" fill="rgba(21,24,29,.07)" />
+          <rect x="0" y="1" width={Math.max(fill > 0 ? 1.5 : 0, fill)} height="8" fill="#1c5cab" />
         </>
       )}
     </svg>

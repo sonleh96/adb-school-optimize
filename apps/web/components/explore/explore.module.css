@@ -16,9 +16,16 @@
   --navy-2: #1c5cab;
   --edge: color-mix(in srgb, var(--navy) 10%, transparent);
   --field-edge: rgba(17, 26, 44, 0.48);
-  --r-panel: 14px;
-  --r-control: 8px;
+  --r-panel: 0;
+  --r-control: 0;
   --sans: var(--font-screening-sans), system-ui, sans-serif;
+  --serif: var(--font-screening-serif), Georgia, serif;
+  /* The title band, as on the public pages (app/home.module.css): white and a light navy on a deep navy. */
+  --deep: #0b1a33;
+  --on-navy: #fff;
+  --on-navy-2: #c7d3ea;
+  /* The public masthead's own (components/home/Site.tsx), which this page shares with its bar of pages. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --track-label: 0.13em;
   --track-title: -0.02em;
   /* The marks: the marked school takes the even map ramp's darkest step, the logo's navy, and every other school its
@@ -51,55 +58,6 @@
   transform: none;
 }
 
-/* The masthead: the logo and the product's name, as the tool sets them, and the way to the list. */
-.masthead {
-  background: var(--panel);
-  border-bottom: 1px solid var(--hair);
-}
-.mastInner {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  max-width: var(--wrap);
-  margin: 0 auto;
-  padding: 10px 20px;
-}
-.logo {
-  flex: none;
-  width: 36px;
-  height: 36px;
-}
-.mastName {
-  font-weight: 600;
-  white-space: nowrap;
-}
-.mastSub {
-  color: var(--ink-3);
-  font-size: 13px;
-  line-height: 1.3;
-}
-.mastLink {
-  flex: none;
-  margin-left: auto;
-  padding: 9px 14px;
-  border: 1.5px solid var(--navy);
-  border-radius: var(--r-control);
-  color: var(--navy);
-  font-weight: 600;
-  font-size: 14px;
-  line-height: 18px;
-}
-@media (hover: hover) and (pointer: fine) {
-  .mastLink:hover {
-    background: color-mix(in srgb, var(--navy) 6%, transparent);
-  }
-}
-@media (max-width: 599px) {
-  .mastSub {
-    display: none;
-  }
-}
-
 .main {
   max-width: var(--wrap);
   margin: 0 auto;
@@ -108,12 +66,24 @@
 .charts:focus {
   outline: none;
 }
+/* The page's title, lede and caveat on a deep navy band the full width of the window, as on the public pages. The
+   ring and the clip draw the band past the reading column without widening the page. */
 .intro {
   max-width: 46em;
+  margin-top: -32px;
+  padding-block: 28px 32px;
+  background: var(--deep);
+  box-shadow: 0 0 0 100vmax var(--deep);
+  clip-path: inset(0 -100vmax);
+  color: var(--on-navy);
+}
+.intro .lede,
+.intro .caveat {
+  color: var(--on-navy-2);
 }
 .title {
   font-size: 32px;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.15;
   letter-spacing: var(--track-title);
 }
@@ -429,7 +399,6 @@
 .select:focus-visible,
 .toggle:focus-visible,
 .retry:focus-visible,
-.mastLink:focus-visible,
 .skip:focus-visible {
   outline: 2px solid var(--navy);
   outline-offset: 2px;
@@ -457,5 +426,19 @@
   }
   .key[data-chosen] {
     background: Highlight;
+  }
+}
+
+/* On paper the title band is dark words on white, with no band beside the column. */
+@media print {
+  .intro {
+    background: none;
+    box-shadow: none;
+    clip-path: none;
+    color: var(--ink);
+  }
+  .intro .lede,
+  .intro .caveat {
+    color: var(--ink-2);
   }
 }

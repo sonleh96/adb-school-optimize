@@ -105,7 +105,7 @@ export function PartChart({ chart, marked }: { chart: PartColumns; marked: Marke
             focusable="false"
           >
             {markedDot && wash ? (
-              <rect className={styles.wash} x={wash.x} y={0} width={wash.width} height={base} rx={6} />
+              <rect className={styles.wash} x={wash.x} y={0} width={wash.width} height={base} />
             ) : null}
             <line className={styles.baseline} x1={0} x2={width} y1={base + 0.5} y2={base + 0.5} />
             {ticks.map((tick) =>

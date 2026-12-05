@@ -22,6 +22,7 @@ export function PublicPage({
   lead,
   note,
   contents,
+  current,
   children,
 }: {
   eyebrow: string;
@@ -29,6 +30,8 @@ export function PublicPage({
   lead: string;
   note?: string;
   contents?: Contents;
+  /** The page's own address, so the bar under the masthead marks it. */
+  current: string;
   children: ReactNode;
 }) {
   return (
@@ -36,11 +39,11 @@ export function PublicPage({
       <a className={home.skip} href="#main">
         {HOME.skip}
       </a>
-      <Masthead />
+      <Masthead current={current} />
       <main id="main" tabIndex={-1} className={home.main}>
         <header className={styles.head}>
           <div className={home.wrap}>
-            <p className={home.eyebrow}>{eyebrow}</p>
+            <p className={`${home.eyebrow} ${styles.headEyebrow}`}>{eyebrow}</p>
             <h1 className={styles.title}>{title}</h1>
             <p className={styles.lead}>{lead}</p>
             {note ? <p className={styles.note}>{note}</p> : null}

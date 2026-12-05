@@ -18,7 +18,12 @@ const CONTACT = "contact";
 
 export default function AboutPage() {
   return (
-    <PublicPage eyebrow={ABOUT.eyebrow} title={ABOUT.title} lead={ABOUT.lead}>
+    <PublicPage
+      current={PUBLIC_PAGES.about.href}
+      eyebrow={ABOUT.eyebrow}
+      title={ABOUT.title}
+      lead={ABOUT.lead}
+    >
       {ABOUT.sections.map((section) => (
         <Section key={section.id} id={section.id} title={section.title} paragraphs={section.paragraphs}>
           {section.id === "access" ? (

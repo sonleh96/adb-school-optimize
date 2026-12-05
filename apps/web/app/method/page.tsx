@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { Definitions, PublicPage, Section } from "@/components/home/PublicPage";
 import { People, Unbroken, Weights } from "@/components/home/Site";
 import { HOME } from "@/lib/home/copy";
-import { METHOD } from "@/lib/home/pages";
+import { METHOD, PUBLIC_PAGES } from "@/lib/home/pages";
 import { paragraphs } from "@/lib/paragraphs";
 
 import styles from "../pages.module.css";
@@ -23,6 +23,7 @@ const CONTACT = "contact";
 export default function MethodPage() {
   return (
     <PublicPage
+      current={PUBLIC_PAGES.method.href}
       eyebrow={METHOD.eyebrow}
       title={METHOD.title}
       lead={METHOD.lead}

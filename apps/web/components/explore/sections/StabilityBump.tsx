@@ -155,7 +155,7 @@ export function StabilityBump({
                   y={y1}
                   width={half * 2}
                   height={y2 - y1}
-                  rx={1}
+
                   data-rule={rule}
                   data-best={standing.best}
                   data-worst={standing.worst}

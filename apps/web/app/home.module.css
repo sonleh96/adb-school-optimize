@@ -1,8 +1,10 @@
 /*
  * The homepage, in the language of Darkhorse's own homepages with ADB's colours and logo
  * (.audit-work/build/audit-20261102/design-report.md, "Darkhorse as rendered"): display type set large and tight,
- * tracked capital eyebrows, generous bands that alternate light and dark, hairline cards with soft depth, numbered
- * notes, and motion only where a hand moves. Where Darkhorse uses gold or slate, this uses ADB's navy.
+ * tracked capital eyebrows, generous bands that alternate light and dark, numbered notes, and motion only where a hand
+ * moves. Where Darkhorse uses gold or slate, this uses ADB's navy. Since 4 December 2026 the corners are square and
+ * cards have hairline edges, not shadows, after the US Climate Vulnerability Index's methodology page; the public
+ * pages carry its bar of pages and deep navy title band.
  *
  * The tokens repeat components/screening/screening.module.css (`.root`), and tests/screening/tokens.test.ts holds the
  * shared ones equal and checks the contrast of each text colour on the surfaces it sits on.
@@ -24,13 +26,19 @@
   --on-navy: #fff;
   --on-navy-2: #c7d3ea;
   --on-navy-hair: rgba(255, 255, 255, 0.22);
+  /* The deep navy of a public page's title band and the footer, after the reference's near-black band. */
+  --deep: #0b1a33;
   --edge: color-mix(in srgb, var(--navy) 10%, transparent);
-  --shadow: 0 1px 2px rgba(10, 20, 40, 0.06), 0 18px 40px -24px rgba(10, 20, 40, 0.34);
-  /* Darkhorse's corners, 20 for a card and 26 for a panel, and the workspace's control corner, slightly rounder. */
-  --r-card: 20px;
-  --r-panel: 26px;
-  --r-control: 10px;
+  /* Flat surfaces, as on the reference's pages: a card's own 1 px border is its edge, so nothing casts a shadow. A
+     surface without a border takes `--edge-ring`. */
+  --shadow: none;
+  --edge-ring: 0 0 0 1px var(--hair);
+  /* Square corners throughout, after the US Climate Vulnerability Index's methodology page (Son, 4 December 2026). */
+  --r-card: 0;
+  --r-panel: 0;
+  --r-control: 0;
   --sans: var(--font-screening-sans), system-ui, sans-serif;
+  --serif: var(--font-screening-serif), Georgia, serif;
   --track-eyebrow: 0.2em;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --band-y: clamp(44px, 8vw, 112px);
@@ -59,8 +67,10 @@
   text-wrap: pretty;
 }
 
-/* Links the hand reaches: a navy ring off the edge, white on the navy surfaces. Never animated. */
-.page a:focus-visible {
+/* Links the hand reaches: a navy ring off the edge, white on the navy surfaces. Never animated. The masthead names its
+   own, because the charts page shares it without this page's root. */
+.page a:focus-visible,
+.masthead a:focus-visible {
   outline: 2px solid var(--navy);
   outline-offset: 3px;
 }
@@ -113,8 +123,7 @@
 }
 .mastName {
   grid-column: 2;
-  font: 600 12.5px/16px var(--sans);
-  letter-spacing: 0.13em;
+  font: 600 19px/22px var(--serif);
 }
 .mastSub {
   grid-column: 2;
@@ -138,10 +147,76 @@
   column-gap: 12px;
   align-items: center;
   justify-self: start;
-  border-radius: 6px;
+  border-radius: 0;
   color: inherit;
   text-decoration: none;
 }
+/* The bar of pages under the masthead, after the US Climate Vulnerability Index's: tracked capitals in ink, the page
+   one is on in navy with a rule under it (not colour alone), and Open the list as a solid navy block at its end. A
+   narrower screen hides it and keeps the masthead's button. */
+.siteNav {
+  display: none;
+  border-top: 1px solid var(--hair);
+}
+.siteNavInner {
+  display: flex;
+  align-items: stretch;
+}
+.siteNav ul {
+  display: flex;
+  margin: 0 0 0 -16px;
+  padding: 0;
+  list-style: none;
+}
+.siteNav li a,
+.siteNavOpen {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 16px;
+  font: 700 13px/1 var(--sans);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.siteNav li a {
+  color: var(--ink);
+}
+.siteNav li a[aria-current="page"] {
+  color: var(--navy-2);
+  box-shadow: inset 0 -3px 0 var(--navy);
+}
+/* The ring sits inside the link, so its lower edge never lands on the deep band below the bar. */
+.siteNav a:focus-visible {
+  outline-offset: -3px;
+}
+.siteNav .siteNavOpen:focus-visible {
+  outline-color: var(--on-navy);
+}
+@media (hover: hover) and (pointer: fine) {
+  .siteNav li a:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+}
+.siteNavOpen {
+  margin-left: auto;
+  padding-inline: 28px;
+  background: var(--navy);
+  color: var(--on-navy);
+}
+/* From 1180 px the bar holds its six with over 100 px to spare, room for text that sets wider on another system. */
+@media (min-width: 1180px) {
+  .siteNav {
+    display: block;
+  }
+  /* The bar's own Open the list takes over; the masthead's would say it twice. */
+  .masthead .mastButton {
+    display: none;
+  }
+}
+
 /* After the three notes on how the list is made, the way to the whole method. */
 .moreLink {
   margin-top: 28px;
@@ -196,7 +271,7 @@
   margin-top: 32px;
 }
 
-/* Type. Plex Sans throughout: display and titles at 600 with the tight tracking of Darkhorse's Space Grotesk. */
+/* Type. Open Sans throughout, the product's name in Newsreader: display and titles at 600 with tight tracking. */
 .eyebrow {
   margin-bottom: 12px;
   font: 600 12px/16px var(--sans);
@@ -525,11 +600,8 @@
   overflow: hidden;
   margin: 0;
   border: 1px solid var(--edge);
-  border-radius: 12px;
+  border-radius: 0;
   background: var(--paper);
-  box-shadow:
-    0 2px 6px rgba(10, 20, 40, 0.06),
-    0 44px 80px -40px rgba(0, 37, 105, 0.5);
 }
 .browserBar {
   position: relative;
@@ -671,14 +743,14 @@
 }
 .segment {
   flex-basis: 0;
-  border-radius: 3px;
+  border-radius: 0;
   background: var(--segment);
 }
 .segment:first-child {
-  border-radius: 999px 3px 3px 999px;
+  border-radius: 0;
 }
 .segment:last-child {
-  border-radius: 3px 999px 999px 3px;
+  border-radius: 0;
 }
 .page [data-factor="N"] {
   --segment: var(--navy);
@@ -870,7 +942,6 @@
     padding: 9px 9px 0;
     border-radius: 40px 40px 0 0;
     background: var(--ink);
-    box-shadow: 0 40px 80px -32px rgba(0, 37, 105, 0.5);
   }
   .phone .shot {
     border-radius: 31px 31px 0 0;
@@ -882,7 +953,7 @@
     z-index: 1;
     width: min(100%, 420px);
     background: color-mix(in srgb, var(--paper) 94%, transparent);
-    box-shadow: var(--shadow);
+    box-shadow: var(--edge-ring);
     transform: translateY(-50%);
   }
 }
@@ -894,16 +965,16 @@
   column-gap: 12px;
   align-items: start;
   padding: 14px 18px 15px 12px;
-  border-radius: 12px;
+  border-radius: 0;
   background: var(--panel);
-  box-shadow: var(--shadow);
+  box-shadow: var(--edge-ring);
 }
 .exampleRow::before {
   content: "";
   position: absolute;
   inset: 10px auto 10px 0;
   width: 3px;
-  border-radius: 0 3px 3px 0;
+  border-radius: 0;
   background: var(--navy);
 }
 .exampleRank {
@@ -1054,7 +1125,7 @@
 /* The footer: the logo on a white plate, since the navy would swallow its navy square. */
 .footer {
   padding-block: clamp(36px, 5vw, 48px) clamp(28px, 4vw, 40px);
-  background: var(--navy);
+  background: var(--deep);
   color: var(--on-navy);
 }
 .footGrid {
@@ -1094,7 +1165,7 @@
   flex: none;
   place-items: center;
   padding: 6px;
-  border-radius: 8px;
+  border-radius: 0;
   background: #fff;
 }
 .footLogo {
@@ -1102,8 +1173,7 @@
   height: 40px;
 }
 .footName {
-  font: 600 13px/16px var(--sans);
-  letter-spacing: 0.13em;
+  font: 600 19px/22px var(--serif);
 }
 .footSub {
   font-size: 14px;
@@ -1194,6 +1264,7 @@
   /* The pictures stay on screen; on paper the words carry everything, so the credits go with them. */
   .skip,
   .mastButton,
+  .siteNav,
   .actions,
   .arrowLink,
   .footNav,
