@@ -1,9 +1,9 @@
 /** Short interface words, keyboard hints and help-mode words, so every screen names the same controls the same way. */
 import { countWord } from "./counts";
-import { formatCount, joinList, lowerFirst, plural, slug } from "./format";
+import { formatCount, joinList, lowerFirst, plural } from "./format";
 import type { CopyRuleId } from "./model";
 import { RULE_IDS, rule } from "./rules";
-import { type Segments, nameSegment, seg, textOf } from "./segments";
+import { type Segments, nameSegment, seg } from "./segments";
 import { sourcesOf } from "./sources";
 
 // How the files' first line says a version takes inputs from the location data: after the data version, in
@@ -20,7 +20,9 @@ export const removeViewSegments = (name: string): Segments =>
 export const savedViewSegments = (name: string): Segments => [nameSegment(name, "saved-view")];
 
 /** What a saved view's key names, in plain words, and what the screen shows when the data no longer has it. */
-const LOST: Readonly<Record<string, { readonly missing: string; readonly instead: string } | undefined>> = {
+export const LOST: Readonly<
+  Record<string, { readonly missing: string; readonly instead: string } | undefined>
+> = {
   rule: { missing: "the rule", instead: "the paper's main rule" },
   compare: { missing: "the other rule in the comparison", instead: "no comparison" },
   school: { missing: "the school", instead: "no school selected" },
@@ -53,8 +55,6 @@ export const LAYOUT = Object.freeze({
   amongAll124: "Among all schools that can be put in order",
   orderedTab: "The list",
   incompleteTab: "Not in the list yet",
-  // The schools that show a range can lack different figures, so the key names none; each school's tooltip does.
-  legendRangeHint: "A figure is missing",
   legendIncomplete: "Not in the list yet",
   workspaceHint: "Select a school to see why it is where it is in the list.",
   tooltipHint: "Select to see why",
@@ -73,15 +73,12 @@ export const LAYOUT = Object.freeze({
   paneMap: "Map",
   rulePair: "How the list is ordered",
   howBack: "Back to the map",
-  showMe: "Show me on the screen",
   // Under Change, after the statement that says why the main rule leaves urgency out: the link to the comparison with
   // the rule that puts the urgency rating back.
   seeWithUrgency: "Compare with the earlier method, which also counts an urgency rating",
-  backToCirculated: (label: string) => `Back to ${label.charAt(0).toLowerCase()}${label.slice(1)}`,
   backToMainRule: "Back to the paper's main rule",
   whatChanged: "What changed",
   hideComparison: "Hide this comparison",
-  fullComparison: "See the full comparison",
   example: "Example",
   whyKey: "Why",
   why: "Why it sits here",
@@ -142,29 +139,6 @@ export const LAYOUT = Object.freeze({
   /** The heading of the group of incomplete records whose province is blank. */
   provinceNotRecorded: "Province not recorded",
   savedViews: "Saved views for meetings",
-  notComputedGroup: (name: string, n: number) => `Not computed under ${name} (${n})`,
-  listTitle: (n: number, name: string) => `Top list: the first ${n} under ${name}`,
-  // The plain download's name: the list's length and the rule's plain label, with no rule letters.
-  topListFileName: (n: number, ruleLabel: string) => `rise-png-top-${n}-${slug(ruleLabel)}.csv`,
-  // The plain download: the list on screen, by the day it is made and, when the screen shows one province or
-  // district, by that too.
-  listFileName: (ruleLabel: string, day: string, where: string | null) =>
-    `rise-png-list-${where ? `${slug(where)}-` : ""}${slug(ruleLabel)}-${day}.csv`,
-  // What the plain download and the printout hold, the rows the sheet shows of them, and the line every copy of the
-  // list starts with. The sheet opens over either tab, so it says "in the list", not "on screen"; `filtered` says
-  // the find control holds something.
-  listLede: (n: number, filtered: boolean) => {
-    const which = filtered ? "the search leaves" : "in the list";
-    return n === 0
-      ? "No school in the list matches the search, so there is nothing to download or print. Clear the search to see every school."
-      : n === 1
-        ? `A spreadsheet or a printout of the one school ${which}, with the main reason it is where it is in the list.`
-        : `A spreadsheet or a printout of the ${formatCount(n)} schools ${which}, in order, with the main reason for each.`;
-  },
-  // The plain sheet's main button, beside Print the list.
-  downloadList: "Download the list",
-  listFirstLine: "Its first line names the method, the date and the data version.",
-  listMore: (n: number) => `And ${formatCount(n)} more in the file.`,
   // `release` is the release of the location data a version's sourced inputs came from; null for the study's own
   // files, whose line reads as it always has. The words give its year, never its ID.
   listMade: (name: string, label: string, day: string, version: string, release: string | null = null) =>
@@ -180,37 +154,7 @@ export const LAYOUT = Object.freeze({
   queueMade: (name: string, label: string, day: string, version: string, release: string | null = null) =>
     `Schools not in the list yet under ${name} (${label}), made on ${day} from data version ${version}${fromRelease(release)}.`,
   rankHead: "Rank",
-  printList: "Print the list",
-  // The research team's file, the API's own: the plain sheet's second choice and the method sheet's download.
-  researchFile: "Download the research file",
-  forResearchers: "For researchers",
-  researchNote: (k: number) =>
-    `The research team's file of the first ${k} schools under this method, with every input, score and source fingerprint, so anyone can rebuild the list.`,
-  researchNotByName: "It follows the province and district, but not the name search.",
-  researchFailed: "The research file did not download.",
-  loadingResearch: "Getting the research file",
-  afterDownloadPlain: "Downloaded the list. Its first line names the method, the date and the data version.",
-  // In the export sheet, when a remoteness filter is on screen: the API cannot cut the file by remoteness.
-  fileNotByRemoteness:
-    "The file follows the province filter but not the remoteness filter, so it can list schools you do not see here.",
-  rulesInPack: "Rules the saved views use",
-  sharedRecord: "Shared by every list in the saved views",
-  fingerprints: (n: number) =>
-    n === 1
-      ? "1 source file. The downloaded file names it with its fingerprint."
-      : `${n} source files. The downloaded file names each one with its fingerprint.`,
-  downloadPack: "Download the saved views",
-  copyRecord: "Copy the method record",
   shares: "How the rule adds up",
-  afterDownload: (what: string) => `Downloaded ${what}. The method record is in the first lines of the file.`,
-  saveView: "Save this view",
-  viewName: "Name this view",
-  present: "Presentation mode",
-  stopPresenting: "Leave presentation mode",
-  presentationMode: "Presentation mode",
-  stopPresentationMode: "Leave presentation mode",
-  viewOf: (i: number, n: number) => `Saved view ${i} of ${n}`,
-  meetingScript: "Meeting script",
   // Round 6: product, landmarks and states.
   howTitle: "How this works",
   // The explore page's name, and the link to it from Help, method details and the homepage. It names what the page
@@ -234,7 +178,6 @@ export const LAYOUT = Object.freeze({
   },
   listAria: "Schools",
   attribution: "\u00a9 OpenStreetMap contributors, \u00a9 CARTO",
-  mapbarAria: "Guidance and map",
   legendAria: "Map key",
   selectedSchool: "Selected school",
   prevSchool: "Previous school",
@@ -244,45 +187,13 @@ export const LAYOUT = Object.freeze({
   placeRange: (a: string, b: string) => `${a} to ${b}`,
   valueRange: (lo: string, hi: string) => `${lo} to ${hi}`,
   underRule: (label: string, ruleName: string) => `${label} under ${ruleName}`,
-  emptyFiltered: "No school that can be put in order matches these filters.",
   emptyIncompleteFiltered: "No record to verify matches these filters.",
   groupMany: (n: number) => `${n} ${plural(n, "kind", "kinds")} of detail missing`,
   // Loading the schools, and loading the map under them.
   loading: "Loading the schools",
   // Under that line once loading has taken a few seconds: a slow connection, not a broken page.
   stillLoading: "Still loading. On a slow connection this can take up to a minute.",
-  // A comparison of two rules, and the top-list file the export sheet reads.
-  loadingComparison: "Loading the comparison",
-  loadingTopList: "Loading the top list",
   mapLoading: "Loading the map",
-  tooltipMissing: (labels: string) => `Missing: ${labels}`,
-  tipNotComputed: (shortName: string) => `Not computed for this school under ${shortName}`,
-  downloadKindAria: "What to download",
-  recordCopied: "Method record copied",
-  linksCopied: "Links to the saved views copied",
-  savedToast: (n: number) => `Saved as view ${n}`,
-  // The saved views list: nothing in it (in the rail and in the export sheet's tab), and the way back to the four
-  // that come with the screen. Restoring asks first only when it would drop a view a person saved.
-  noViews: "There are no saved views yet. Give the screen a name and save it, and it will be listed here.",
-  resetViews: "Restore the starting views",
-  resetViewsConfirm: "Remove my views and restore the starting ones",
-  keepViews: "Keep my views",
-  viewsRestored: "Starting views restored",
-  // Shown when the list holds the most a person can keep, beside the Save button that is then unavailable.
-  viewsFull: (max: number) =>
-    `The list holds ${max} saved views, the most you can keep. Remove a view first to save another.`,
-  // Shown when a saved view names something the loaded data no longer has. The keys are the screen's own
-  // (rule, compare, school, hover, prov, loc); they are said in plain words, with what the screen shows instead.
-  // `placement` is the view's stored range placement: it needs nothing from the data, so when it is not the default
-  // ("upper", the sensitivity order) the sentence says it still applies.
-  viewPartMissing: (keys: readonly string[], placement?: string | null) => {
-    const found = [...new Set(keys.map((k) => (k === "hover" ? "school" : k)))].map((k) => {
-      const words = LOST[k];
-      if (!words) throw new Error(`No words for a saved view's ${k}`);
-      return words;
-    });
-    return `Part of this view could not be reopened: ${joinList(found.map((w) => w.missing))} ${plural(found.length, "is", "are")} no longer in the data, so the screen shows ${joinList(found.map((w) => w.instead))} instead${placement === "upper" ? ", and the order it saved for the schools that show a range still applies" : ""}.`;
-  },
   // The same for a link someone pasted or was sent, whose province or district the data does not hold.
   linkPartMissing: (keys: readonly string[]) => {
     const found = [...new Set(keys)].map((k) => {
@@ -292,12 +203,6 @@ export const LAYOUT = Object.freeze({
     });
     return `Part of this link could not be opened: ${joinList(found.map((w) => w.missing))} ${plural(found.length, "is", "are")} not in the data, so the screen shows ${joinList(found.map((w) => w.instead))} instead.`;
   },
-  removeView: (name: string) => textOf(removeViewSegments(name)),
-  afterDownloadList: "Downloaded the research file. The method record is in the first lines of the file.",
-  afterDownloadPack:
-    "Downloaded the saved views for meetings. The method record is in the first lines of the file.",
-  copyNotDone: "That did not copy. Select the text and copy it by hand.",
-  copyAllLinks: "Copy all links",
   copyLink: "Copy link",
   linkCopied: "Link to this screen copied",
   linkNotCopied: "The link did not copy. Copy the address from your browser's address bar instead.",
@@ -341,9 +246,6 @@ export const LAYOUT = Object.freeze({
   checkAgain: "Check again",
   checkingAgain: "Checking again",
   availableAfterLoad: "Available once the schools are on screen.",
-  // The map's keyboard route, a background that did not load, a list that did not refresh, and an ended session.
-  mapKeyboard: "To choose a school with the keyboard, use the list.",
-  basemapUnavailable: "The map's background did not load. The schools and the list still work.",
   refreshFailed: "The list did not refresh, so this is the last one that loaded.",
   refreshStale: "The results for this rule are out of date, so this is the last list that loaded.",
   sessionEnded: "Your session has ended.",

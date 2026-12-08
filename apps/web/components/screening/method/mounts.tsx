@@ -9,7 +9,16 @@
  * Every change goes through the workspace controller, so a guide, a pasted link and a click land on the same screen.
  */
 import { Download } from "lucide-react";
-import { type ReactNode, createRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ComponentProps,
+  type ReactNode,
+  createRef,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { type BoundCopy, type CopyRuleId, type CopySchool, RULE_IDS } from "@/lib/screening/copy";
 import { type RulePair, useScreeningCompare, useScreeningRules } from "@/lib/screening/hooks";
@@ -22,7 +31,7 @@ import type { PlainList } from "@/lib/screening/workspace/plain-list";
 import type { WorkspaceState } from "@/lib/screening/workspace/state";
 import type { WorkspaceStore } from "@/lib/screening/workspace/store";
 
-import type { MapBarClasses, MenuAct } from "../guide/GuidanceLayer";
+import type { GuidanceLayer, MenuAct } from "../guide/GuidanceLayer";
 import type { RuleChoice } from "../useScreeningData";
 import base from "../screening.module.css";
 import styles from "./actions.module.css";
@@ -123,8 +132,8 @@ export interface Mounts {
   /** Compare mode's column, which replaces the rule, the tabs and the list. */
   compareColumn: ReactNode | null;
   legend: ReactNode | null;
-  /** Map layers, for the end of the guidance map bar. */
-  mapBar: ((classes: MapBarClasses) => ReactNode) | null;
+  /** The map bar with its Map layers. */
+  mapBar: ComponentProps<typeof GuidanceLayer>["mapBar"];
   /** The incomplete records' filter by what is missing, the rows the filters leave, and the count before the order. */
   queueFilter: ReactNode | null;
   queueRows: (<T extends ListedRow>(rows: readonly T[]) => readonly T[]) | null;

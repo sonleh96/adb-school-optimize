@@ -16,6 +16,7 @@
  */
 import { describe, expect, it } from "vitest";
 
+import { SHEET } from "@/lib/screening/copy/sheet-words";
 import * as copy from "@/lib/screening/copy";
 import {
   countsByRuleFromResults,
@@ -65,7 +66,7 @@ async function bind(rule: copy.CopyRuleId) {
     ]),
     P.listStartsSentence(undefined, rule),
   ];
-  const neutral = [P.TERMS, P.STRINGS, P.IDEAS, P.LAYOUT, later.HOW_IT_WORKS, later.FIRST_QUESTIONS];
+  const neutral = [P.TERMS, P.STRINGS, P.IDEAS, P.LAYOUT, SHEET, later.HOW_IT_WORKS, later.FIRST_QUESTIONS];
   // Everything a person can read about the rules and the paper, the guides and the glossary's terms included.
   const about = [
     neutral,

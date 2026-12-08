@@ -10,6 +10,7 @@ import { ArrowLeft } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { paragraphs } from "@/lib/paragraphs";
+import { SHEET } from "@/lib/screening/copy/sheet-words";
 import { type Segments, textOf } from "@/lib/screening/copy";
 import type { GuideId } from "@/lib/screening/guide/machine";
 import { useScreeningRules } from "@/lib/screening/hooks";
@@ -165,7 +166,7 @@ export default function HowPage({ data }: { data: GuideData }) {
                     className={styles.link}
                     onClick={() => store.dispatch({ type: "openGuide", guide: SHOW_ME[section.key] })}
                   >
-                    {copy.LAYOUT.showMe}
+                    {SHEET.showMe}
                   </button>
                 ) : null}
               </section>

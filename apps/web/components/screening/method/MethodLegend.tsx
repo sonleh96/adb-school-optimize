@@ -3,6 +3,7 @@
 import { ChevronUp } from "lucide-react";
 import { useId } from "react";
 
+import { SHEET } from "@/lib/screening/copy/sheet-words";
 import type { BoundCopy, CopyRuleId } from "@/lib/screening/copy";
 import type { Method } from "@/lib/screening/copy/method";
 import { RAMP_HEX } from "@/lib/screening/marks";
@@ -91,7 +92,7 @@ function Keys({ copy, ranges, incomplete }: Pick<Common, "copy" | "ranges" | "in
             <span data-term="rank_range">
               {bare(TERMS.rank_range.label)} <em>{copy.formatCount(ranges)}</em>
             </span>
-            <span className={styles.legendHint}>{LAYOUT.legendRangeHint}</span>
+            <span className={styles.legendHint}>{SHEET.legendRangeHint}</span>
           </span>
         </span>
       ) : null}

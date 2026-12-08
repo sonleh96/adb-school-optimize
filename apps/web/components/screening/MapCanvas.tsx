@@ -13,12 +13,12 @@ import { Map as MapView, NavigationControl, useControl, type MapRef } from "@vis
 import { setWorkerUrl, type Map as MapLibreMap, type StyleSpecification } from "maplibre-gl";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import { SHEET } from "@/lib/screening/copy/sheet-words";
 import { LAND_COLOUR, type MapSchool, WATER_COLOUR, boundsOf } from "@/lib/screening/marks";
 import { type MarkPaint, NO_PAINT } from "@/lib/screening/method/paint";
 import type { SchoolKey } from "@/lib/screening/types";
 import { clearCentreOffset, fitPadding } from "@/lib/screening/workspace/layout";
 
-import { LAYOUT } from "@/lib/screening/copy";
 import { buildMarkLayers, buildRingLayers } from "./map-layers";
 import { MapTooltip, type TipContent } from "./MapTooltip";
 import { RankLabels } from "./RankLabels";
@@ -450,7 +450,7 @@ export default function MapCanvas({
           loaded.current = true;
           calmBasemap(event.target);
           // The canvas is the one stop on the map: name it, and point to the list as the keyboard route.
-          event.target.getCanvas().setAttribute("aria-label", `${label}. ${LAYOUT.mapKeyboard}`);
+          event.target.getCanvas().setAttribute("aria-label", `${label}. ${SHEET.mapKeyboard}`);
           setReady(true);
         }}
       >
@@ -471,7 +471,7 @@ export default function MapCanvas({
       </MapView>
       {basemapFailed ? (
         <p className={styles.notice} role="status" data-testid="basemap-notice">
-          {LAYOUT.basemapUnavailable}
+          {SHEET.basemapUnavailable}
         </p>
       ) : null}
       {hovered && tipAt && !moving ? (
