@@ -48,6 +48,13 @@ const DAY = 24 * 60 * 60;
 /** How long the cookies of a sign-in last, from the library that set them. */
 const SESSION_DAYS = Math.round((DEFAULT_COOKIE_OPTIONS.maxAge ?? 0) / DAY);
 
+/**
+ * How long what readers send is kept. No period has been decided; when one is, this sentence is the only one on the site
+ * to change. docs/release-runbook.md, "Review what readers sent", says the same to the research team.
+ */
+const SUBMISSIONS_KEPT =
+  "No end date is set yet, so what you send is kept until the research team deletes it.";
+
 /** The public pages, by address, each with the words a link to it shows. */
 export const PUBLIC_PAGES = Object.freeze({
   method: { href: "/method", label: HOME.method.eyebrow },
@@ -246,8 +253,9 @@ export const PRIVACY = Object.freeze({
       paragraphs: [
         "When you choose Send, the site stores the school's details, your name, your email address and your organisation, the time, and which version of the study's data you were looking at. It does not store your IP address or anything about your browser with them.",
         "The research team uses them to check the details with you. The site does not check who you are. Sending a school does not change the list.",
-        "No page of the site shows what you sent, and only the research team can read it. It is kept while the team checks the details.",
-        "Removing a school from your browser does not delete what you already sent. To see it or have it deleted, write to one of the people below.",
+        "Supabase, the database service the site uses, stores these for the research team. No page of the site shows what you sent.",
+        `${SUBMISSIONS_KEPT} You can ask at any time to see what you sent or to have it deleted: write to one of the people below. After a deletion, a backup of the database can still hold a copy for a time.`,
+        "Removing a school from your browser does not delete what you already sent.",
         "If sending does not work, the tool offers to open your own email with the same details. You read that message and send it yourself.",
       ],
     },
