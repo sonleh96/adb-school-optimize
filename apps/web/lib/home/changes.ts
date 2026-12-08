@@ -15,6 +15,8 @@
  *  - 4 December 2026, the reload: the release record of 4 December. The 2025 data was loaded again as
  *    `paper-2026-12-04` at 01:34Z, from the same body (same input SHA-256 3cbab4db…), with the top-20 test results of
  *    EXP-21 and EXP-22 v0.2.0, and made the default; its 1,484 results equal the 1 December version's row for row.
+ *  - 4 December 2026, research files: PR #89 (commit 381bac531), which took the release back out of the method record,
+ *    live on the API at 04:03Z.
  *  - The coverage counts: the API's own loader (`parse_dataset`) run over the dataset body production loaded on
  *    1 December and again on 4 December (SHA-256 be054cd9…c16f), counting the schools whose value is not missing.
  *    A figure of 0 where the source found nothing nearby counts as a figure, as the engine scores it. Each count is
@@ -53,6 +55,12 @@ const SCHOOLS_2026_12 = 212;
 
 /** Newest first. A new entry goes at the top. */
 export const ENTRIES: readonly ChangeEntry[] = Object.freeze([
+  {
+    date: "2026-12-04",
+    moves: false,
+    title: "Research files name the data version only",
+    text: "The research file names its data by the data version, the same one the screen shows. From 1 to 4 December it also named the release of the 2025 sources. The figures in the file are the same.",
+  },
   {
     date: "2026-12-04",
     moves: false,

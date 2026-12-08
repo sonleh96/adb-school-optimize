@@ -1,0 +1,251 @@
+/*
+ * The technical guide's text, which its build writes as plain HTML (lib/home/guide.generated.ts), so the rules below
+ * name elements and the build's data attributes. It reads the homepage's tokens and adds no colour. Whatever can be
+ * wider than a phone, a table, an equation or code, scrolls inside its own box.
+ */
+.download {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 10px 22px;
+  background: var(--panel);
+  color: var(--navy);
+  font-weight: 600;
+  text-decoration: none;
+}
+/* Two classes, to win over the page's navy ring, which does not show on the deep band. */
+a.download:focus-visible {
+  outline-color: var(--on-navy);
+}
+@media (hover: hover) and (pointer: fine) {
+  .download:hover {
+    background: var(--navy-tint);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+}
+.facts {
+  font-size: 15.5px;
+  color: var(--on-navy-2);
+}
+
+.prose {
+  font-size: 17px;
+  line-height: 1.65;
+  color: var(--ink-2);
+  overflow-wrap: break-word;
+}
+.prose p,
+.prose ul,
+.prose ol,
+.prose dl,
+.prose blockquote {
+  margin-top: 14px;
+}
+.prose ul,
+.prose ol {
+  padding-left: 1.5em;
+}
+.prose ul {
+  list-style: disc;
+}
+.prose ol {
+  list-style: decimal;
+}
+.prose li + li {
+  margin-top: 6px;
+}
+.prose li > p:first-child {
+  margin-top: 0;
+}
+.prose dt,
+.prose strong {
+  font-weight: 600;
+  color: var(--ink);
+}
+.prose blockquote {
+  padding-left: 18px;
+  border-left: 3px solid var(--navy);
+}
+.prose h3,
+.prose h4,
+.prose h5 {
+  color: var(--ink);
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+  scroll-margin-top: 16px;
+}
+.prose h3 {
+  margin-top: 36px;
+  font-size: 22px;
+}
+.prose h4,
+.prose h5 {
+  margin-top: 28px;
+  font-size: 18px;
+}
+.prose a,
+.caption a {
+  color: var(--navy);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.prose a[href^="http"] {
+  overflow-wrap: anywhere;
+}
+
+.prose code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.88em;
+  color: var(--ink);
+}
+.prose :not(pre) > code {
+  overflow-wrap: anywhere;
+}
+.prose pre {
+  margin-top: 18px;
+  padding: 14px 16px;
+  border: 1px solid var(--edge);
+  border-left: 3px solid var(--navy);
+  line-height: 1.55;
+}
+
+.prose [data-scroll],
+.prose [data-math] {
+  max-width: 100%;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  /* A shade at the edge that hides more, since a phone shows no scrollbar: the covers move with the content, so each
+     shade shows only while there is something past it. */
+  --cover: var(--paper);
+  background:
+    linear-gradient(var(--cover), var(--cover)) left / 18px calc(100% + 2px) no-repeat local,
+    linear-gradient(var(--cover), var(--cover)) right / 18px calc(100% + 2px) no-repeat local,
+    linear-gradient(to right, rgba(17, 26, 44, 0.22), transparent) left / 14px 100% no-repeat scroll,
+    linear-gradient(to left, rgba(17, 26, 44, 0.22), transparent) right / 14px 100% no-repeat scroll,
+    var(--cover);
+}
+.prose pre[data-scroll] {
+  --cover: var(--panel);
+}
+.prose :is([data-scroll], [data-math]):focus-visible {
+  outline: 2px solid var(--navy);
+  outline-offset: 2px;
+}
+
+/* An equation on its own line. As wide as its content, so a long one scrolls from its first symbol and a short one sits
+   in the middle. */
+.prose [data-math] {
+  display: block;
+  margin-block: 18px;
+  padding-block: 4px;
+  color: var(--ink);
+}
+.prose [data-math] > math {
+  width: max-content;
+  min-width: 100%;
+}
+.prose math {
+  font-size: 1.08em;
+}
+/* The site's reset clears the spacing a browser gives the rows and columns of aligned equations. */
+.prose mtd {
+  padding: 0.8ex 0.4em;
+}
+.prose mtd:empty {
+  padding-left: 1em;
+}
+.prose [data-table] {
+  margin-block: 26px;
+  scroll-margin-top: 16px;
+}
+.prose [data-caption],
+.caption {
+  font-size: 15.5px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.prose [data-caption] {
+  margin-bottom: 10px;
+}
+.caption {
+  margin-top: 10px;
+}
+.caption strong {
+  font-weight: 600;
+  color: var(--ink);
+}
+/* The PDF's tables: a rule above, under the headings and below, and none between columns. */
+.prose table {
+  width: 100%;
+  border-collapse: collapse;
+  border-block: 2px solid var(--ink);
+  font-size: 15px;
+  line-height: 1.45;
+}
+.prose table[data-wide] {
+  /* The text column at 1024 px, its narrowest beside the contents, so a table scrolls only on a smaller screen. */
+  min-width: 39rem;
+}
+.prose table[data-wide="3"] {
+  min-width: 32rem;
+}
+.prose th,
+.prose td {
+  padding: 8px 16px 8px 0;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: normal;
+}
+.prose :is(th, td):last-child {
+  padding-right: 0;
+}
+.prose thead th {
+  font-weight: 600;
+  color: var(--ink);
+  vertical-align: bottom;
+  border-bottom: 1px solid var(--ink);
+}
+.prose tbody tr + tr > * {
+  border-top: 1px solid var(--hair);
+}
+
+.figure {
+  margin-block: 28px;
+  scroll-margin-top: 16px;
+}
+/* The picture opens its full-size file. */
+.figure a {
+  display: block;
+}
+.figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--hair);
+  background: var(--panel);
+}
+
+@media print {
+  .download,
+  .facts {
+    display: none;
+  }
+  .prose [data-scroll],
+  .prose [data-math] {
+    overflow: visible;
+    background: none;
+  }
+  .prose pre {
+    white-space: pre-wrap;
+  }
+  .prose table[data-wide] {
+    min-width: 0;
+  }
+  .figure,
+  .prose tr {
+    break-inside: avoid;
+  }
+}

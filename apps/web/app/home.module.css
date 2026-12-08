@@ -164,7 +164,7 @@
 }
 .siteNav ul {
   display: flex;
-  margin: 0 0 0 -16px;
+  margin: 0 0 0 -12px;
   padding: 0;
   list-style: none;
 }
@@ -173,9 +173,9 @@
   display: flex;
   align-items: center;
   min-height: 48px;
-  padding: 0 16px;
+  padding: 0 12px;
   font: 700 13px/1 var(--sans);
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   text-decoration: none;
   white-space: nowrap;
@@ -202,11 +202,11 @@
 }
 .siteNavOpen {
   margin-left: auto;
-  padding-inline: 28px;
+  padding-inline: 22px;
   background: var(--navy);
   color: var(--on-navy);
 }
-/* From 1180 px the bar holds its six with over 100 px to spare, room for text that sets wider on another system. */
+/* From 1180 px the bar holds its six with room to spare for text that sets wider on another system. */
 @media (min-width: 1180px) {
   .siteNav {
     display: block;

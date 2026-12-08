@@ -135,7 +135,9 @@ test("nothing on the charts page is rounded or casts a soft shadow", async ({ pa
 });
 
 for (const href of [...Object.values(PUBLIC_PAGES).map((p) => p.href), "/explore"])
-  test(`the bar of pages lists every public page on a wide screen and marks ${href}`, async ({ page }) => {
+  test(`the bar of pages lists the public pages on a wide screen and marks the one on ${href}`, async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(href);
     const bar = page.getByRole("navigation", { name: HOME.siteNav });
@@ -143,14 +145,16 @@ for (const href of [...Object.values(PUBLIC_PAGES).map((p) => p.href), "/explore
     const links = bar.getByRole("link");
     expect(await links.evaluateAll((all) => all.map((a) => a.getAttribute("href")))).toEqual([
       PUBLIC_PAGES.method.href,
+      PUBLIC_PAGES.guide.href,
       "/explore",
       PUBLIC_PAGES.changes.href,
       PUBLIC_PAGES.about.href,
-      PUBLIC_PAGES.privacy.href,
       "/screening",
     ]);
-    await expect(bar.locator("[aria-current=page]")).toHaveAttribute("href", href);
-    await expect(bar.locator("[aria-current=page]")).toHaveCount(1);
+    // Privacy is in the footer alone, so the bar marks nothing there.
+    const marked = bar.locator("[aria-current=page]");
+    await expect(marked).toHaveCount(href === PUBLIC_PAGES.privacy.href ? 0 : 1);
+    if (href !== PUBLIC_PAGES.privacy.href) await expect(marked).toHaveAttribute("href", href);
     // The masthead says Open the list once: the bar's own takes the place of the button beside the brand.
     await expect(page.getByRole("banner").getByRole("link", { name: HOME.open })).toHaveCount(1);
   });

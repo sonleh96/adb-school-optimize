@@ -1,6 +1,7 @@
 /**
- * A public page beside the homepage (the method, about, privacy): the homepage's masthead and footer around a
- * heading, a lead and a column of reading. A page with sections lists them first, as links. Server markup only.
+ * A public page beside the homepage (the method, the technical guide, about, privacy): the homepage's masthead and
+ * footer around a heading, a lead and a column of reading. A page with sections lists them first, as links. Server
+ * markup only.
  */
 import type { ReactNode } from "react";
 
@@ -11,9 +12,26 @@ import { Masthead, SiteFooter } from "./Site";
 import home from "@/app/home.module.css";
 import styles from "@/app/pages.module.css";
 
+interface ContentsItem {
+  readonly id: string;
+  readonly title: string;
+  /** The section's number, for a page whose sections have one. */
+  readonly number?: string;
+}
+
 export interface Contents {
   readonly label: string;
-  readonly items: readonly { readonly id: string; readonly title: string }[];
+  /** Each section, and the sections inside it when the page is long enough to need them listed. */
+  readonly items: readonly (ContentsItem & { readonly items?: readonly ContentsItem[] })[];
+}
+
+function ContentsLink({ item }: { item: ContentsItem }) {
+  return (
+    <a href={`#${item.id}`}>
+      {item.number ? `${item.number} ` : null}
+      {item.title}
+    </a>
+  );
 }
 
 export function PublicPage({
@@ -21,6 +39,7 @@ export function PublicPage({
   title,
   lead,
   note,
+  action,
   contents,
   current,
   children,
@@ -29,6 +48,8 @@ export function PublicPage({
   title: string;
   lead: string;
   note?: string;
+  /** What a reader can do with the page, such as download it, under the lead. */
+  action?: ReactNode;
   contents?: Contents;
   /** The page's own address, so the bar under the masthead marks it. */
   current: string;
@@ -47,6 +68,7 @@ export function PublicPage({
             <h1 className={styles.title}>{title}</h1>
             <p className={styles.lead}>{lead}</p>
             {note ? <p className={styles.note}>{note}</p> : null}
+            {action ? <div className={styles.action}>{action}</div> : null}
           </div>
         </header>
         <div className={`${home.wrap} ${styles.layout}`} data-contents={contents ? "" : undefined}>
@@ -58,7 +80,16 @@ export function PublicPage({
               <ol>
                 {contents.items.map((item) => (
                   <li key={item.id}>
-                    <a href={`#${item.id}`}>{item.title}</a>
+                    <ContentsLink item={item} />
+                    {item.items?.length ? (
+                      <ol>
+                        {item.items.map((inner) => (
+                          <li key={inner.id}>
+                            <ContentsLink item={inner} />
+                          </li>
+                        ))}
+                      </ol>
+                    ) : null}
                   </li>
                 ))}
               </ol>

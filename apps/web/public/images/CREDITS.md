@@ -34,6 +34,10 @@ The homepage shows each outside credit in its footer, linked to the source.
   Made by the project, so the MIT licence covers them.
   The tests' basemap has no tiles, so no OpenStreetMap or CARTO data appears in them.
   The desktop shot is cropped above the map's credit line, which would name a basemap the picture does not show.
+- `guide`: a folder of the technical guide's pictures, which `docs/technical-guide/build.py` writes from `docs/technical-guide/figures`.
+  `app-card.webp`, `app-charts.webp`, `app-list.webp`, `app-order.webp` and `app-verify.webp` are cut from screenshots of the same synthetic test data, not real schools, and show no OpenStreetMap or CARTO data.
+  `architecture.svg` is a drawing of the system.
+  Made by the project, so the MIT licence covers them.
 
 ## ADB material
 

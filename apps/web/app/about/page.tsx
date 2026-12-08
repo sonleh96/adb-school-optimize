@@ -28,7 +28,7 @@ export default function AboutPage() {
         <Section key={section.id} id={section.id} title={section.title} paragraphs={section.paragraphs}>
           {section.id === "access" ? (
             <ul className={styles.links}>
-              {[PUBLIC_PAGES.method, PUBLIC_PAGES.privacy].map((link) => (
+              {[PUBLIC_PAGES.method, PUBLIC_PAGES.guide, PUBLIC_PAGES.privacy].map((link) => (
                 <li key={link.href}>
                   <a href={link.href}>{link.label}</a>
                 </li>
