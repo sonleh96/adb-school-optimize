@@ -4,17 +4,33 @@
 
 The API's data is public by the owner's decision of 2026-12-08.
 Production is meant to run with `AUTH_REQUIRED` unset, and then every `/api/v1` route answers anyone, school names, locations and inputs included.
-The routes accept only GET and write nothing, and the database stays closed to everyone but the API (see `security-baseline.md`).
-The API has no rate limit of its own.
+Every route but one accepts only GET and writes nothing.
+The one is `POST /api/v1/submissions`, described below.
+The database stays closed to everyone but the API (see `security-baseline.md`).
+The API has no rate limit of its own for reads.
 
 With `AUTH_REQUIRED=true`, every `/api/v1` route needs an allowlisted Supabase token.
 The API then refuses to start without `SUPABASE_URL` and an allowlist.
 [The release runbook](release-runbook.md#turn-sign-in-off) has the steps for both directions.
 
+## What anyone may write
+
+`POST /api/v1/submissions` stores a school a reader sends to the research team, with the reader's name, email and organisation.
+It is public when the reads are, and needs an allowlisted token when they do.
+It answers 503 unless `SUBMISSIONS_ENABLED=true`.
+
+- **It adds one row and nothing else.** The table is `school_submissions`, apart from every table the study reads. No route reads, lists, changes or deletes a submission, and the answer holds only the id and the time.
+- **It is capped in the database.** One email address can send 20 an hour and everyone together 300 in 24 hours (`SUBMISSIONS_MAX_PER_EMAIL_PER_HOUR`, `SUBMISSIONS_MAX_PER_DAY`). Every insert takes one lock, so requests at once cannot pass a cap.
+- **Someone can use up the daily cap.** The email address is not checked, so a script that makes up addresses can fill the day's 300 and stop everyone else's submissions for up to a day. The web app then offers the reader their own email instead. The rows can be deleted, which frees the cap, and the switch turns the route off.
+- **The body is bounded and strict.** At most 8 KB is read, JSON only, and unknown fields and wrong types are refused. The table repeats the model's checks.
+- **Personal details stay out of logs and errors.** The route does not use the shared validation handler, which answers with the refused value. A refusal names the field, and a database error gives only its class.
+- **Another site cannot use it from a reader's browser.** CORS allows only GET and OPTIONS, and a body that is not `application/json` is refused. The web app posts to its own origin, and Next passes the request on.
+- **The sender is not identified.** Nothing checks that the name, email or organisation is true, and no IP address or browser name is stored. Treat a row as a claim to check.
+
 ## Threat model
 
 The browser, bearer token, origin headers, route parameters, and request IDs are untrusted.
-The assets to protect are the integrity of the stored screening runs and the database credentials.
+The assets to protect are the integrity of the stored screening runs, the database credentials, and the names and email addresses in `school_submissions`.
 With sign-in on, the runs and their exports are confidential too.
 
 The controls address the primary abuse cases:

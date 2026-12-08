@@ -16,8 +16,10 @@
  *  - `rise-sign-in` is the one cookie, set for every visitor with no expiry: proxy.ts, lib/signInOff.ts, and
  *    e2e/open-access.spec.ts, which reads the browser's cookies;
  *  - saved views, guide progress and a reader's own schools stay in the browser: lib/screening/views/store.ts,
- *    lib/screening/guide/machine.ts, lib/your-schools/store.ts, and what is typed but not saved, in lib/your-schools/drafts.ts; a school leaves only in a file the reader downloads or
- *    an email they send themselves (lib/your-schools/send.ts);
+ *    lib/screening/guide/machine.ts, lib/your-schools/store.ts, and what is typed but not saved, in lib/your-schools/drafts.ts; who is sending, for the tab alone, in lib/your-schools/sender.ts;
+ *  - a school leaves the browser only by the reader's own Send (lib/your-schools/submit.ts), download or email
+ *    (lib/your-schools/send.ts). What Send stores, and what it does not: infra/sql/012_school_submissions.sql and
+ *    services/api/app/submission_store.py. No route reads it back: services/api/app/routers/submissions.py;
  *  - no analytics, and the map's background from CARTO: package.json, next.config.mjs's content policy;
  *  - Vercel serves the pages and Cloud Run the API: docs/release-runbook.md;
  *  - the API logs the path, status and timing of a request, not who sent it: services/api/app/main.py.
@@ -224,7 +226,7 @@ export const PRIVACY = Object.freeze({
       title: "Who can see the school data",
       paragraphs: [
         "Everyone. The list, the charts of every school and the data behind them are open, with no sign-in.",
-        "The site does not ask for your name or your email address.",
+        "The site asks who you are only if you send the research team a school, as below. Nothing else on it asks for your name or your email address.",
       ],
     },
     {
@@ -232,10 +234,21 @@ export const PRIVACY = Object.freeze({
       title: "What stays in your browser",
       paragraphs: [
         `The site sets one cookie, named ${SIGN_IN_OFF_COOKIE}, for every visitor. It tells the pages that no sign-in is needed. It holds nothing about you, and browsers normally remove it when you close them.`,
-        "The tool keeps three things in your browser's own storage: the views you save, each with the name you give it and the list settings it opens; which guides you have seen and how far you got; and any school you add or complete, with the details you enter. It does not send them to the site. Anyone who uses the same browser on the same computer can see them.",
+        "The tool keeps three things in your browser's own storage: the views you save, each with the name you give it and the list settings it opens; which guides you have seen and how far you got; and any school you add or complete, with the details you enter. It sends a school to the research team only when you choose Send, and the rest never. Anyone who uses the same browser on the same computer can see them.",
         "While you fill in a school, the tool also keeps what you have typed until you save it, discard it or close the tab.",
-        "A school you add or complete reaches the research team only if you choose to send it. Your own email program opens with the details filled in, and you send the message yourself.",
+        "If you send a school, the tool asks for your name, email address and organisation. It remembers them until you close the tab or remove your schools, so that you can send another.",
         "Clearing your browser's data for this site removes all of these.",
+      ],
+    },
+    {
+      id: "submissions",
+      title: "If you send the research team a school",
+      paragraphs: [
+        "When you choose Send, the site stores the school's details, your name, your email address and your organisation, the time, and which version of the study's data you were looking at. It does not store your IP address or anything about your browser with them.",
+        "The research team uses them to check the details with you. The site does not check who you are. Sending a school does not change the list.",
+        "No page of the site shows what you sent, and only the research team can read it. It is kept while the team checks the details.",
+        "Removing a school from your browser does not delete what you already sent. To see it or have it deleted, write to one of the people below.",
+        "If sending does not work, the tool offers to open your own email with the same details. You read that message and send it yourself.",
       ],
     },
     {
@@ -261,6 +274,6 @@ export const PRIVACY = Object.freeze({
   removal: {
     id: "removal",
     title: "Asking for your details to be removed",
-    text: "To have your account and email address removed, or to ask what is kept about you, write to one of the people below.",
+    text: "To have your account, your email address or a school you sent removed, or to ask what is kept about you, write to one of the people below.",
   },
 });

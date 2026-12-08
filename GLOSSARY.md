@@ -113,9 +113,15 @@ It is a different scope from the point rank, so a complete school's point rank c
 A school a reader of the web app completes or adds in the panel on the map screen, "Add or complete a school".
 A completed school is a study school from the verification queue with its missing need fields filled in by the reader.
 An added school is one from outside the study.
-It exists only in that reader's browser, and no study result counts it.
+It exists only in that reader's browser until they send it, and no study result counts it.
 Its ranks follow the engine's rules against the study's schools and the reader's other schools.
 For an added school, reach R is unknown, and so is area context A when its district is not in the study; both are bounded as the environmental components are, which the engine itself never does.
+
+## School submission
+
+A copy of a reader's own school that the reader sent to the research team, with their name, email and organisation.
+It is a row of `school_submissions`, and its status (`new`, `checking`, `accepted`, `declined`) is the team's.
+No status changes the study: accepted details reach it only when someone loads a new input version.
 
 ## Common cohort
 

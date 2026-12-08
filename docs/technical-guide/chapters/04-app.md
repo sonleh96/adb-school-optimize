@@ -80,10 +80,19 @@ The study's scales have no step for a school with no power or no water source, s
 - **"Rank by school need alone"** uses only the 13 details. Schools with the same school need share a rank.
 
 These are your own figures, not study results, and no one has checked them.
-They stay in your browser and change nothing in the list, the map, the charts or the files.
+They stay in your browser unless you send them, and they change nothing in the list, the map, the charts or the files.
 A school you add is not drawn on the map, because it has no location.
 If you leave a form before it is finished, the panel keeps what you typed until you close the tab and offers to continue.
-"Download as a spreadsheet" saves your schools as a CSV file, and "Send to the research team" opens your own email with one school's details filled in.
+"Download as a spreadsheet" saves your schools as a CSV file.
+
+"Send to the research team" sends one school for the team to check.
+It asks for your name, email address and organisation, so that the team can check the details with you.
+Nothing leaves your browser until you choose "Send", and you do not need to send anything to see a rank.
+The result then says the day it was sent.
+The list does not change until someone has checked the details and loaded new data.
+If you change the school later, the result says that the changes have not been sent.
+If sending does not work, the panel keeps what you typed and offers "Try again" and "Send by email instead".
+Removing a school from your browser does not delete what you already sent; the privacy page says whom to ask.
 
 ## Change how the list is ordered
 
