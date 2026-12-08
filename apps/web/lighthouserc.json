@@ -6,7 +6,7 @@
       "url": [
         "http://127.0.0.1:3105/",
         "http://127.0.0.1:3105/screening",
-        "http://127.0.0.1:3105/sign-in",
+        "http://127.0.0.1:3106/sign-in",
         "http://127.0.0.1:3105/explore"
       ],
       "numberOfRuns": 3,
