@@ -11,6 +11,7 @@
  */
 import { describe, expect, it } from "vitest";
 
+import { SHEET } from "@/lib/screening/copy/sheet-words";
 import * as copy from "@/lib/screening/copy";
 import {
   countsByRuleFromResults,
@@ -56,6 +57,7 @@ async function bind(rule: copy.CopyRuleId) {
     P.scope(rule),
     P.IDEAS,
     P.LAYOUT,
+    SHEET,
     P.HELP,
     P.KEYS,
     later.HOW_IT_WORKS.map((x) => [x.title, x.sentences]),

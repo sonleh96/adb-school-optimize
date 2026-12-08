@@ -5,6 +5,7 @@
  * or the saved views for meetings (notes/final.md, "Export sheet"). Two pressed-state buttons in a named group, like
  * the sheet's own 10, 20 or 30, since the choice changes the whole sheet rather than a panel beside the buttons.
  */
+import { SHEET } from "@/lib/screening/copy/sheet-words";
 import type { BoundCopy } from "@/lib/screening/copy";
 
 import styles from "./views.module.css";
@@ -22,7 +23,7 @@ export function SheetTabs({
 }) {
   const { TERMS, LAYOUT } = copy;
   return (
-    <div className={styles.tabs} role="group" aria-label={LAYOUT.downloadKindAria}>
+    <div className={styles.tabs} role="group" aria-label={SHEET.downloadKindAria}>
       <button type="button" aria-pressed={!pack} onClick={() => onTab(false)}>
         {plain ? LAYOUT.orderedTab : TERMS.shortlist.label}
       </button>

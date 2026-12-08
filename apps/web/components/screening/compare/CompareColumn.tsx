@@ -3,6 +3,7 @@
 import { ArrowLeftRight, ChevronDown, ChevronLeft } from "lucide-react";
 import { useRef } from "react";
 
+import { SHEET } from "@/lib/screening/copy/sheet-words";
 import type { BoundCopy, CopyRuleId } from "@/lib/screening/copy";
 import type { Method } from "@/lib/screening/copy/method";
 import type { Compared } from "@/lib/screening/method/compare";
@@ -99,7 +100,7 @@ function Picker({
         >
           <p className={base.eyebrow}>{words.compare.pickPrimary}</p>
           <ul className={base.popList}>{rules.filter((r) => r.inPair).map(item)}</ul>
-          <p className={base.eyebrow}>{LAYOUT.otherRules}</p>
+          <p className={base.eyebrow}>{SHEET.otherRules}</p>
           <ul className={base.popList}>{rules.filter((r) => !r.inPair).map(item)}</ul>
         </Popover>
       ) : null}
@@ -264,7 +265,7 @@ export function CompareColumn(props: CompareColumnProps) {
             </div>
           ) : (
             <p className={base.state} role="status">
-              {copy.LAYOUT.loadingComparison}
+              {SHEET.loadingComparison}
             </p>
           )
         ) : (

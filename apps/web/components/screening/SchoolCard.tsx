@@ -165,12 +165,17 @@ export function SchoolCard(props: CardProps) {
   useEffect(() => {
     if (Actions) return;
     let live = true;
-    loadActions().then(
-      (component) => live && setActions(() => component),
-      (error: unknown) => console.error(error)
-    );
+    const load = () =>
+      void loadActions().then(
+        (component) => live && setActions(() => component),
+        (error: unknown) => console.error(error)
+      );
+    load();
+    // Tried again, with this card open, when a connection that dropped them comes back.
+    addEventListener("online", load);
     return () => {
       live = false;
+      removeEventListener("online", load);
     };
   }, [Actions]);
   const scrolls = useOverflows(scroll);
@@ -225,7 +230,7 @@ export function SchoolCard(props: CardProps) {
     />
   ) : (
     // Holds the buttons' room while they load, so the card does not shift when they arrive.
-    <div className={`${actionStyles.actions} ${actionStyles.pending}`} aria-hidden="true" />
+    <div className={`${actionStyles.actions} ${actionStyles.pending}`} data-queue={queued} aria-hidden />
   );
 
   return (

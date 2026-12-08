@@ -12,6 +12,7 @@
 import { X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import { SHEET } from "@/lib/screening/copy/sheet-words";
 import type { CopySchool } from "@/lib/screening/copy";
 import { PRIMARY_RULE } from "@/lib/screening/rule-pair";
 import { type CardModel, cardModel } from "@/lib/screening/guide/cards";
@@ -131,7 +132,7 @@ export default function HelpLayer({
     if (announced.current === state.help || (state.help && count === 0)) return;
     if (announced.current === null && !state.help) return;
     announced.current = state.help;
-    setSaid(state.help ? data.copy.HELP.liveOn(count) : data.copy.HELP.liveOff);
+    setSaid(state.help ? SHEET.liveOn(count) : SHEET.liveOff);
   }, [state.help, count, data.copy]);
 
   // A marked element explains itself instead of acting: by pointer, or Enter or Space on a focused mark.
@@ -403,7 +404,7 @@ function HelpCard({
             </div>
           ))}
           <div className={styles.rest}>
-            <span>{HELP.others}</span>
+            <span>{SHEET.others}</span>
             <b>{model.receipt.rest.toFixed(3)}</b>
           </div>
           <div className={styles.total}>
@@ -414,7 +415,7 @@ function HelpCard({
       ) : null}
       {model.examples.length ? (
         <div className={styles.examples}>
-          <span className={styles.rule}>{HELP.inData}</span>
+          <span className={styles.rule}>{SHEET.inData}</span>
           {model.examples.map((example, i) => {
             // A name shows once above the examples about that school.
             const before = model.examples.slice(0, i).findLast((e) => e.who)?.who;
@@ -451,7 +452,7 @@ function HelpCard({
         ) : null}
         {canShow ? (
           <button type="button" className={styles.link} onClick={() => onShow(exampleSchool!)}>
-            {HELP.showOnMap}
+            {SHEET.showOnMap}
           </button>
         ) : null}
         <span className={styles.spacer} />
@@ -460,7 +461,7 @@ function HelpCard({
           className={`${styles.link} ${styles.quietLink}`}
           onClick={() => store.dispatch({ type: "gloss", open: true, q: "", x: model.gloss })}
         >
-          {HELP.inGlossary}
+          {SHEET.inGlossary}
         </button>
       </div>
     </section>

@@ -10,7 +10,8 @@ import { describe, expect, it } from "vitest";
 
 import { csvRows } from "@/lib/screening/method/top-csv";
 import type { SchoolKey } from "@/lib/screening/types";
-import { type PlainRow, plainCsv } from "@/lib/screening/workspace/plain-list";
+import { plainCsv } from "@/lib/screening/workspace/csv";
+import type { PlainRow } from "@/lib/screening/workspace/plain-list";
 
 const COLUMNS = ["Rank", "School", "Province", "District", "Why"] as const;
 const row = (over: Partial<PlainRow>): PlainRow => ({

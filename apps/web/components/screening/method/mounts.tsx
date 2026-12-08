@@ -9,7 +9,16 @@
  * Every change goes through the workspace controller, so a guide, a pasted link and a click land on the same screen.
  */
 import { Download } from "lucide-react";
-import { type ReactNode, createRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ComponentProps,
+  type ReactNode,
+  createRef,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { type BoundCopy, type CopyRuleId, type CopySchool, RULE_IDS } from "@/lib/screening/copy";
 import { type RulePair, useScreeningCompare, useScreeningRules } from "@/lib/screening/hooks";
@@ -22,7 +31,7 @@ import type { PlainList } from "@/lib/screening/workspace/plain-list";
 import type { WorkspaceState } from "@/lib/screening/workspace/state";
 import type { WorkspaceStore } from "@/lib/screening/workspace/store";
 
-import type { MapBarClasses, MenuAct } from "../guide/GuidanceLayer";
+import type { GuidanceLayer, MenuAct } from "../guide/GuidanceLayer";
 import type { RuleChoice } from "../useScreeningData";
 import base from "../screening.module.css";
 import styles from "./actions.module.css";
@@ -44,9 +53,11 @@ const loadExport = once(() => import("../export/layer"));
 
 /**
  * A chunk's exports, once `wanted` has held or `load` has been called (the switch pointed at, for one). `failed` holds
- * after a load that did not arrive, until `load` tries again.
+ * after a load that did not arrive, until `load` or a connection that comes back tries again. One with nothing on screen
+ * to press for it is tried again by itself, `retries` times, after 2 seconds, then 4, 8 and so on.
  */
-export function useChunk<T>(load: () => Promise<T>, wanted: boolean) {
+export function useChunk<T>(load: () => Promise<T>, wanted: boolean, retries = 0) {
+  const retried = useRef(0);
   const [mod, setMod] = useState<T | null>(null);
   const [failed, setFailed] = useState(false);
   const start = useCallback(() => {
@@ -58,7 +69,16 @@ export function useChunk<T>(load: () => Promise<T>, wanted: boolean) {
   }, [load]);
   useEffect(() => {
     if (wanted && !mod && !failed) start();
-  }, [wanted, mod, failed, start]);
+    if (!failed) return;
+    // The connection that dropped it is back.
+    addEventListener("online", start);
+    const timer =
+      retried.current < retries ? window.setTimeout(start, 2000 * 2 ** retried.current++) : undefined;
+    return () => {
+      removeEventListener("online", start);
+      window.clearTimeout(timer);
+    };
+  }, [wanted, mod, failed, start, retries]);
   return { mod, failed, load: start };
 }
 
@@ -123,8 +143,8 @@ export interface Mounts {
   /** Compare mode's column, which replaces the rule, the tabs and the list. */
   compareColumn: ReactNode | null;
   legend: ReactNode | null;
-  /** Map layers, for the end of the guidance map bar. */
-  mapBar: ((classes: MapBarClasses) => ReactNode) | null;
+  /** The map bar with its Map layers. */
+  mapBar: ComponentProps<typeof GuidanceLayer>["mapBar"];
   /** The incomplete records' filter by what is missing, the rows the filters leave, and the count before the order. */
   queueFilter: ReactNode | null;
   queueRows: (<T extends ListedRow>(rows: readonly T[]) => readonly T[]) | null;

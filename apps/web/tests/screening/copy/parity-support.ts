@@ -58,16 +58,16 @@ export const FN_ARGS: Record<string, unknown[][]> = {
     [1, 1],
     [2, 2],
   ],
-  "LAYOUT.backToCirculated": [["Combined factors, with urgency"], ["x"]],
-  "LAYOUT.notComputedGroup": [["Need first, no urgency", 4]],
-  "LAYOUT.listTitle": [[20, "the combined-factors rule with urgency (S)"]],
-  "LAYOUT.fingerprints": [[15], [1]],
-  "LAYOUT.afterDownload": [["the top list"]],
-  "LAYOUT.viewOf": [[2, 4]],
+  "SHEET.backToCirculated": [["Combined factors, with urgency"], ["x"]],
+  "SHEET.notComputedGroup": [["Need first, no urgency", 4]],
+  "SHEET.listTitle": [[20, "the combined-factors rule with urgency (S)"]],
+  "SHEET.fingerprints": [[15], [1]],
+  "SHEET.afterDownload": [["the top list"]],
+  "SHEET.viewOf": [[2, 4]],
   "LAYOUT.placeRange": [["3rd", "12th"]],
   "LAYOUT.valueRange": [["0.487", "0.537"]],
   "LAYOUT.underRule": [["Rank in the list", "the combined-factors rule with urgency (S)"]],
-  "LAYOUT.topListFileName": [
+  "SHEET.topListFileName": [
     [20, "Combined factors, with urgency"],
     [10, 'Équipe / mix (S0): "a" b'],
   ],
@@ -80,12 +80,12 @@ export const FN_ARGS: Record<string, unknown[][]> = {
     [2, 1],
   ],
   "LAYOUT.addedBy": [["School need"], ["Air quality"]],
-  "LAYOUT.tooltipMissing": [["classroom count blank, power source blank"]],
-  "LAYOUT.tipNotComputed": [["Need first"]],
-  "LAYOUT.savedToast": [[3]],
-  "LAYOUT.removeView": [["Top of the list"], ["J"]],
-  "LAYOUT.viewsFull": [[50]],
-  "LAYOUT.viewPartMissing": [
+  "SHEET.tooltipMissing": [["classroom count blank, power source blank"]],
+  "SHEET.tipNotComputed": [["Need first"]],
+  "SHEET.savedToast": [[3]],
+  "SHEET.removeView": [["Top of the list"], ["J"]],
+  "SHEET.viewsFull": [[50]],
+  "SHEET.viewPartMissing": [
     [["rule", "school", "hover"]],
     [["prov"]],
     [["prov", "dist"]],
@@ -95,19 +95,19 @@ export const FN_ARGS: Record<string, unknown[][]> = {
   ],
   "LAYOUT.linkPartMissing": [[["prov"]], [["dist"]], [["prov", "dist"]]],
   "LAYOUT.partAdds": [["Remoteness"], ["Classrooms not of permanent materials"]],
-  "LAYOUT.listFileName": [
+  "SHEET.listFileName": [
     ["Combined factors, without urgency", "2026-11-03", null],
     ["Combined factors, without urgency", "2026-11-03", "Upper Valley"],
     ['Équipe / mix (S0): "a" b', "2026-01-09", "Écôle Hill"],
   ],
-  "LAYOUT.listLede": [
+  "SHEET.listLede": [
     [0, true],
     [1, false],
     [1, true],
     [2, false],
     [1284, true],
   ],
-  "LAYOUT.listMore": [[1], [114]],
+  "SHEET.listMore": [[1], [114]],
   "LAYOUT.listMade": [
     ["the main method", "Combined factors, without urgency", "3 November 2026", "paper-2026-10-12"],
   ],
@@ -115,7 +115,7 @@ export const FN_ARGS: Record<string, unknown[][]> = {
   "LAYOUT.queueMade": [
     ["the main method", "Combined factors, without urgency", "3 November 2026", "paper-2026-10-12"],
   ],
-  "LAYOUT.researchNote": [[20], [10]],
+  "SHEET.researchNote": [[20], [10]],
   "LAYOUT.findShowing": [
     [9, 47, "list", { province: "Highlands", district: null, name: null }],
     [1, 47, "list", { province: "Highlands", district: "Upper Valley", name: null }],
@@ -528,7 +528,7 @@ export const FN_ARGS: Record<string, unknown[][]> = {
     [5, 5],
   ],
   "GUIDE.seedViews.queue.onScreen": [["Not in the list yet"]],
-  "HELP.liveOn": [[25], [1]],
+  "SHEET.liveOn": [[25], [1]],
   "GUIDE.stepOf": [[1, 3]],
   "GUIDE.stepCounter": [[2, 5, 1, 3]],
   "GUIDE.pointToCard": [[3], [0], [12], [1]],

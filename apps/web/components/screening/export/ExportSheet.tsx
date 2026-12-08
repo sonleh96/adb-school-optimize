@@ -4,6 +4,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
+import { SHEET } from "@/lib/screening/copy/sheet-words";
 import { type BoundCopy, type CopyRuleId, type CopySchool, isName } from "@/lib/screening/copy";
 import { nameQuery } from "@/lib/screening/filters";
 import { sourceValue } from "./source";
@@ -12,7 +13,8 @@ import { fetchTopList, recordText, saveFile, useTopList } from "@/lib/screening/
 import { recordValue } from "@/lib/screening/method/top-csv";
 import type { TopRow } from "@/lib/screening/method/top-list";
 import type { RuleId } from "@/lib/screening/types";
-import { type PlainList, isoDay, listHead, plainCsv } from "@/lib/screening/workspace/plain-list";
+import { isoDay, plainCsv } from "@/lib/screening/workspace/csv";
+import { type PlainList, listHead } from "@/lib/screening/workspace/plain-list";
 import type { TopLength } from "@/lib/screening/workspace/state";
 
 import { RuleSymbol } from "../RuleArea";
@@ -109,7 +111,7 @@ export function ExportSheet(props: ExportSheetProps) {
         [
           [TERMS.rule.label, copy.ruleLabel(rule)],
           [TERMS.rule_roles.label, copy.ruleRoleLine(rule)],
-          [LAYOUT.shares, copy.ruleExplanation(rule)],
+          [SHEET.shares, copy.ruleExplanation(rule)],
           [bare(TERMS.urgency.label), copy.urgencyNote(rule)],
           [TERMS.rank.label, copy.groupsSentence(rule)],
           [bare(TERMS.queue.label), STRINGS.queueIntro],
@@ -126,8 +128,8 @@ export function ExportSheet(props: ExportSheetProps) {
       [LAYOUT.rankHead, LAYOUT.schoolHead, LAYOUT.byProvince, LAYOUT.district, LAYOUT.whyKey],
       rows
     );
-    saveFile(text, LAYOUT.listFileName(copy.ruleLabel(rule), isoDay(now), props.list.where), "text/csv");
-    onNotify(LAYOUT.afterDownloadPlain);
+    saveFile(text, SHEET.listFileName(copy.ruleLabel(rule), isoDay(now), props.list.where), "text/csv");
+    onNotify(SHEET.afterDownloadPlain);
   };
 
   // The research file on its own: read when asked for, and its read cancelled if the sheet closes first.
@@ -143,7 +145,7 @@ export function ExportSheet(props: ExportSheetProps) {
       const got = await fetchTopList(rule as RuleId, n, place, props.version, controller.signal);
       saveFile(got.text, got.name ?? `${rule}.csv`, got.type);
       setResearch("idle");
-      onNotify(LAYOUT.afterDownloadList);
+      onNotify(SHEET.afterDownloadList);
     } catch {
       if (!controller.signal.aborted) setResearch("failed");
     }
@@ -152,15 +154,15 @@ export function ExportSheet(props: ExportSheetProps) {
   const download = () => {
     if (!file) return;
     saveFile(file.text, file.name ?? `${rule}.csv`, file.type);
-    onNotify(LAYOUT.afterDownloadList);
+    onNotify(SHEET.afterDownloadList);
   };
   const copyRecord = async () => {
     if (!plain && !file) return;
     try {
       await navigator.clipboard.writeText(plain ? plainRecord() : recordText(file!.file));
-      onNotify(LAYOUT.recordCopied);
+      onNotify(SHEET.recordCopied);
     } catch {
-      onNotify(LAYOUT.copyNotDone);
+      onNotify(SHEET.copyNotDone);
     }
   };
 
@@ -335,7 +337,7 @@ export function ExportSheet(props: ExportSheetProps) {
         <dd>{copy.ruleRoleLine(rule)}</dd>
         {plain ? (
           <>
-            <dt>{LAYOUT.shares}</dt>
+            <dt>{SHEET.shares}</dt>
             <dd>{copy.ruleExplanation(rule)}</dd>
           </>
         ) : (
@@ -365,10 +367,10 @@ export function ExportSheet(props: ExportSheetProps) {
 
   const researchSection = (
     <section className={styles.sec} data-region="research">
-      <p className={base.eyebrow}>{LAYOUT.forResearchers}</p>
+      <p className={base.eyebrow}>{SHEET.forResearchers}</p>
       <p className={styles.note}>
-        {LAYOUT.researchNote(n)}
-        {searched ? ` ${LAYOUT.researchNotByName}` : ""}
+        {SHEET.researchNote(n)}
+        {searched ? ` ${SHEET.researchNotByName}` : ""}
       </p>
       <div className={styles.researchRow}>
         <button
@@ -377,11 +379,11 @@ export function ExportSheet(props: ExportSheetProps) {
           disabled={research === "loading"}
           onClick={() => void downloadResearch()}
         >
-          {research === "loading" ? LAYOUT.loadingResearch : LAYOUT.researchFile}
+          {research === "loading" ? SHEET.loadingResearch : SHEET.researchFile}
         </button>
         {research === "failed" ? (
           <span role="alert" className={styles.researchFailed}>
-            {LAYOUT.researchFailed}{" "}
+            {SHEET.researchFailed}{" "}
             <button type="button" className={base.linkButton} onClick={() => void downloadResearch()}>
               {LAYOUT.retry}
             </button>
@@ -400,7 +402,7 @@ export function ExportSheet(props: ExportSheetProps) {
           {rows.length > 0 ? listTable : null}
           {rows.length > PREVIEW ? (
             <p className={styles.note} data-region="export-more">
-              {LAYOUT.listMore(rows.length - PREVIEW)}
+              {SHEET.listMore(rows.length - PREVIEW)}
             </p>
           ) : null}
         </section>
@@ -412,7 +414,7 @@ export function ExportSheet(props: ExportSheetProps) {
   else if (read.isPending)
     body = (
       <p className={base.state} role="status">
-        {LAYOUT.loadingTopList}
+        {SHEET.loadingTopList}
       </p>
     );
   else if (read.isError || !list)
@@ -462,10 +464,10 @@ export function ExportSheet(props: ExportSheetProps) {
           </dl>
           {props.filters.loc !== null ? (
             <p className={styles.note} data-region="export-filter-note">
-              {LAYOUT.fileNotByRemoteness}
+              {SHEET.fileNotByRemoteness}
             </p>
           ) : null}
-          {searched ? <p className={styles.note}>{LAYOUT.researchNotByName}</p> : null}
+          {searched ? <p className={styles.note}>{SHEET.researchNotByName}</p> : null}
           {pointTable}
         </section>
         <section className={styles.sec}>
@@ -530,7 +532,7 @@ export function ExportSheet(props: ExportSheetProps) {
               {props.pack
                 ? pack.lede
                 : plain
-                  ? `${LAYOUT.listLede(rows.length, props.list.status !== null)}${rows.length > 0 ? ` ${LAYOUT.listFirstLine}` : ""}`
+                  ? `${SHEET.listLede(rows.length, props.list.status !== null)}${rows.length > 0 ? ` ${SHEET.listFirstLine}` : ""}`
                   : `${method.sheet.lede(n, copy.ruleName(rule), hasRanges)}${
                       props.comparedWith ? method.sheet.ledeCompare(copy.ruleName(props.comparedWith)) : ""
                     }`}
@@ -553,7 +555,7 @@ export function ExportSheet(props: ExportSheetProps) {
                   disabled={!plain && !file}
                   onClick={() => void copyRecord()}
                 >
-                  {LAYOUT.copyRecord}
+                  {SHEET.copyRecord}
                 </button>
                 {plain ? null : <span className={styles.hint}>{TERMS.manifest.line}</span>}
                 <span className={styles.spacer} />
@@ -568,7 +570,7 @@ export function ExportSheet(props: ExportSheetProps) {
                       disabled={rows.length === 0}
                       onClick={() => window.print()}
                     >
-                      {LAYOUT.printList}
+                      {SHEET.printList}
                     </button>
                     <button
                       type="button"
@@ -576,12 +578,12 @@ export function ExportSheet(props: ExportSheetProps) {
                       disabled={rows.length === 0}
                       onClick={downloadList}
                     >
-                      {LAYOUT.downloadList}
+                      {SHEET.downloadList}
                     </button>
                   </span>
                 ) : (
                   <button type="button" className={styles.primary} disabled={!file} onClick={download}>
-                    {LAYOUT.researchFile}
+                    {SHEET.researchFile}
                   </button>
                 )}
               </>

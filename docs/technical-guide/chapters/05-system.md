@@ -2,8 +2,9 @@
 
 The tool has five parts: a web app, an API, a scoring package, a set of loader commands and a database.
 One design choice explains most of the rest.
-Scores are computed once, when an operator loads a set of inputs, and the web app only ever reads the stored results.
+Scores are computed once, when an operator loads a set of inputs, and the web app shows the stored results.
 Two readers who open the same list therefore see the same ranks, and nothing a reader does can change them.
+A reader can send the research team a school, which goes to a table that no score reads.
 
 ![How the parts connect. The numbers follow a reader's request and the letters follow a load; the text explains both. The dashed sign-in service is optional and off.](figures/architecture.pdf){#fig:architecture width=100% alt="Two bands. The upper band, reading, joins the browser to the web app (1), the web app to the API (2), and the database to the API (3). Dashed lines join an optional sign-in service, which is off, to the web app and the API. The lower band, loading, leads from the source tables to the loader commands (A), between the loader commands and the scoring package (B), and from the loader commands to the database (C)."}
 
@@ -13,11 +14,11 @@ Two readers who open the same list therefore see the same ranks, and nothing a r
 
 | Part | Where | Responsible for |
 |:-----------------|:---------------------------|:--------------------------------------------------|
-| Web app | `apps/web` | The public pages, the list, the map, the charts and the words that explain a rank. It ranks nothing itself. |
-| API | `services/api` | Returning stored results, comparisons and files. |
+| Web app | `apps/web` | The public pages, the list, the map, the charts and the words that explain a rank. It ranks nothing itself, apart from a school the reader enters, which it places among the stored results. |
+| API | `services/api` | Returning stored results, comparisons and files, and storing a school a reader sends. |
 | Scoring package | `packages/school_scoring` | The method: the input contract, the components, the seven rules, the rank ranges and the comparison statistics. It knows nothing about the web or the database. |
 | Loader commands | `services/api/app/ingestion` | Reading the source tables, running the scoring package and storing the inputs and results. People run these by hand. |
-| Database | `infra/sql` | PostgreSQL with PostGIS. It holds the schools, their permanent IDs, each input version and every stored result. |
+| Database | `infra/sql` | PostgreSQL with PostGIS. It holds the schools, their permanent IDs, each input version, every stored result and what readers have sent. |
 
 Table: The five parts and their folders in the [repository](https://github.com/sonleh96/adb-school-optimize). {#tbl:system-parts}
 
@@ -94,10 +95,11 @@ Loading data or changing the default takes the database password and cannot be d
 
 ## Security in plain terms
 
-- **The API offers only reads.** None of its routes writes data. A browser will not let a page on another site read its answers unless that site's address is configured.
+- **The API has one way to write.** A reader can send a school to the research team, which adds a row to a table of its own. No route reads, changes or deletes those rows, the number taken in an hour and a day is limited, and one setting, `SUBMISSIONS_ENABLED`, turns it off. Every other route only reads. A browser will not let a page on another site read the API's answers unless that site's address is configured.
+- **Personal details sit in one table.** It holds the name, email address and organisation of each person who sent a school. Only people with access to the database can read it. Nobody checks that a sender is who they say.
 - **The database has one way in.** Supabase can expose tables directly to browsers. Here every table has row-level security on, and the public roles have no rights to any of them.
 - **Secrets stay on servers.** The browser never receives the database password or the Supabase administrator key.
-- **Logs hold little.** The API writes one line per request with the route, the result and the time taken. It does not record who asked.
+- **Logs hold little.** The API writes one line per request with the route, the result and the time taken. It does not record who asked or what they sent.
 - **Pages load little from elsewhere.** A content security policy limits pages to the app itself, the API and the background map. There is no analytics or advertising script.
 
 After every release, check that the list opens without a sign-in, as the release runbook describes.

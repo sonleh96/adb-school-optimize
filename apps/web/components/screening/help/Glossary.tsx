@@ -8,6 +8,7 @@
 import { ChevronRight, Search, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 
+import { SHEET } from "@/lib/screening/copy/sheet-words";
 import { PRIMARY_RULE } from "@/lib/screening/rule-pair";
 import { markFor } from "@/lib/screening/guide/marks";
 
@@ -191,7 +192,7 @@ export default function Glossary({ root, data }: { root: HTMLElement | null; dat
                         <p className={styles.entryHelp}>{item.help}</p>
                         {where ? (
                           <button type="button" className={styles.link} onClick={() => showWhere(item.key)}>
-                            {HELP.showWhere}
+                            {SHEET.showWhere}
                           </button>
                         ) : null}
                       </>

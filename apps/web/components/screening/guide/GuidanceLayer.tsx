@@ -17,7 +17,7 @@ import { type BoundCopy, LAYOUT } from "@/lib/screening/copy";
 import { isStepping, seenCount } from "@/lib/screening/guide/machine";
 import { catalogOf, planOf, rolesOf } from "@/lib/screening/guide/roles";
 
-import { useWorkspaceState } from "../WorkspaceProvider";
+import { useWorkspaceState, useWorkspaceStore } from "../WorkspaceProvider";
 import { reducedMotion } from "./dom";
 import { useActed, useGuidanceFrame, useKeyboardRef, useLayerStore, useLayers } from "./GuidanceProvider";
 import { LazyLayer } from "./GuidanceBoundary";
@@ -47,12 +47,12 @@ export interface MapBarClasses {
 export function GuidanceLayer({
   root,
   data,
-  mapBarItems = null,
+  mapBar = null,
 }: {
   root: HTMLElement | null;
   data: GuideData;
-  /** Buttons for the end of the map bar: the method details' Map layers while they are on. */
-  mapBarItems?: ((classes: MapBarClasses) => ReactNode) | null;
+  /** The map bar, which the method details bring while they are on. */
+  mapBar?: ((place: { root: HTMLElement | null; data: GuideData }) => ReactNode) | null;
 }) {
   const store = useLayerStore();
   const { state } = useLayers();
@@ -117,9 +117,10 @@ export function GuidanceLayer({
   // nothing covers it. A guide's steps keep the map band, where they point at the map and the list below.
   // On a narrow screen Start here is a short card at the head of the list region, whichever of List and Map shows. A
   // school's card takes the list region's place, so with a card open Start here takes the band, where it can still be
-  // reached (as All guides does from a guide that opened a card).
-  const school = useWorkspaceState().school;
-  const inflow = data.mode === "narrow" && state.rail.kind === "start" && school === null;
+  // reached (as All guides does from a guide that opened a card). The panel that completes a school has a form to fill
+  // in, which a short window has no room for beside the band, so there the guides fold away until it closes.
+  const { school, fill } = useWorkspaceState();
+  const inflow = data.mode === "narrow" && state.rail.kind === "start" && !school;
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => {
     setSlot(inflow ? (root?.querySelector<HTMLElement>('[data-slot="start-slot"]') ?? null) : null);
@@ -144,12 +145,12 @@ export function GuidanceLayer({
   return (
     <>
       {/* The map bar holds only the method details' Map layers: every kind of help is under Help. */}
-      {data.mode === "narrow" ? null : mapBarItems ? (
-        <MapBar root={root} data={data} items={mapBarItems} />
+      {data.mode === "narrow" ? null : mapBar ? (
+        mapBar({ root, data })
       ) : (
         <ClearOfActions root={root} rail={frame.rail ?? 0} />
       )}
-      {railOpen && (!inflow || slot)
+      {railOpen && !(fill && data.mode === "narrow") && (!inflow || slot)
         ? placed(
             <div
               className={styles.rail}
@@ -258,125 +259,11 @@ function ClearOfActions({ root, rail }: { root: HTMLElement | null; rail: number
 /** `node` where it belongs: in `slot` when one is given, else where the layer renders it. */
 const placed = (node: ReactNode, slot: HTMLElement | null) => (slot ? createPortal(node, slot) : node);
 
-/* ------------------------------------------------------------------ the map bar */
-
-/** The map bar's spacing, in px: the window edge, below the actions, and below the bar (where the zoom buttons go). */
-const GAP = 16;
-const BELOW_ACTIONS = 14;
-const AFTER_BAR = 8;
+/** The spacing of what the actions push down, in px: below the actions, and after what sits under them. */
+export const BELOW_ACTIONS = 14;
+export const AFTER_BAR = 8;
 /** Where the hint sits with no actions to sit under. */
-const HINT_TOP = 64;
-
-function MapBar({
-  root,
-  data,
-  items,
-}: {
-  root: HTMLElement | null;
-  data: GuideData;
-  items: ((classes: MapBarClasses) => ReactNode) | null;
-}) {
-  const { state } = useLayers();
-  const { LAYOUT } = data.copy;
-  const bar = useRef<HTMLDivElement>(null);
-
-  // When the bar would touch the actions it steps down below them (two rows of them when the rail leaves the map
-  // narrow); when it would then touch the card, its buttons keep only their icons. Their names stay in aria-label
-  // and title. The hint under the actions steps below the bar when the bar would touch it. Where the bar and the hint
-  // sit goes on the root (`--bar-top`, `--hint-top`), so the zoom buttons follow the bar.
-  const full = useRef(0);
-  const school = useWorkspaceState().school;
-  const more = items !== null;
-  useLayoutEffect(() => {
-    const element = bar.current;
-    if (!element || !root) return;
-    // What the bar holds may have changed, so its full width is measured again before the check.
-    element.removeAttribute("data-bar-tight");
-    element.removeAttribute("data-bar-icons");
-    const check = () => {
-      if (!element.hasAttribute("data-bar-tight")) full.current = element.offsetWidth;
-      const box = root.getBoundingClientRect();
-      const top = box.top;
-      const left = element.getBoundingClientRect().left;
-      const right = left + full.current + 8;
-      // Even a row down, the bar with its names would pass the window's edge (a wide column beside the rail): every
-      // button keeps only its icon, as in the compact layout.
-      const icons = right > box.right - GAP;
-      const actions = root.querySelector('[data-region="actions"]')?.getBoundingClientRect();
-      const shown = !!actions && actions.width > 0;
-      // A row down, the bar meets the card, or the hint that holds the card's place.
-      const below = ['[data-region="inspector"]', '[data-region="slot-hint"]']
-        .map((selector) => root.querySelector(selector)?.getBoundingClientRect())
-        .filter((box): box is DOMRect => !!box && box.width > 0);
-      const stack = shown && right > actions.left;
-      const squeeze = stack && below.some((box) => right > box.left);
-      for (const node of [element, root]) {
-        node.toggleAttribute("data-bar-stack", stack);
-        node.toggleAttribute("data-bar-tight", squeeze || icons || data.mode === "compact");
-      }
-      element.toggleAttribute("data-bar-icons", icons);
-      // One row of actions ends 50 px down, so the stepped-down bar and the hint sit at 64 px, as specified; a second
-      // row of actions moves both down with it.
-      const underActions = shown ? Math.round(actions.bottom - top) + BELOW_ACTIONS : HINT_TOP;
-      const barTop = stack ? underActions : GAP;
-      const barBottom = barTop + element.offsetHeight;
-      const hint = root.querySelector('[data-region="slot-hint"]')?.getBoundingClientRect();
-      const hintMeetsBar =
-        !!hint &&
-        hint.width > 0 &&
-        right > hint.left &&
-        left < hint.right &&
-        barTop < underActions + hint.height &&
-        barBottom > underActions;
-      root.style.setProperty("--bar-top", `${barTop}px`);
-      root.style.setProperty("--actions-under", `${underActions}px`);
-      root.style.setProperty("--hint-top", `${hintMeetsBar ? barBottom + AFTER_BAR : underActions}px`);
-    };
-    check();
-    // The card and the slot hint come and go with the selection; check again once they have.
-    let frame = requestAnimationFrame(check);
-    const observer = new ResizeObserver(() => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(check);
-    });
-    observer.observe(root);
-    // The bar widens on its own ("Explaining this screen" in help mode), the actions wrap to a second row, and the
-    // hint rewraps, all without the root changing size.
-    observer.observe(element);
-    for (const selector of ['[data-region="actions"]', '[data-region="slot-hint"]']) {
-      const part = root.querySelector(selector);
-      if (part) observer.observe(part);
-    }
-    return () => {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-    };
-  }, [root, data.mode, data.ready, state.rail.kind, state.gloss.open, school, more]);
-  // The bar marks the root while it shows; without it (no method details, or the narrow layout) its marks go.
-  useEffect(() => {
-    root?.setAttribute("data-mapbar", "");
-    return () => {
-      root?.removeAttribute("data-mapbar");
-      root?.removeAttribute("data-bar-stack");
-      root?.removeAttribute("data-bar-tight");
-      root?.style.removeProperty("--bar-top");
-      root?.style.removeProperty("--hint-top");
-      root?.style.removeProperty("--actions-under");
-    };
-  }, [root]);
-
-  return (
-    <div
-      ref={bar}
-      className={styles.mapbar}
-      role="toolbar"
-      aria-label={LAYOUT.mapbarAria}
-      data-region="mapbar"
-    >
-      {items?.({ button: `${styles.barButton} ${styles.squeezable}`, label: styles.barLabel })}
-    </div>
-  );
-}
+export const HINT_TOP = 64;
 
 /** "2 of 5 seen" beside Guides; its words come with the guide copy, loaded once the page has painted. */
 function SeenBadge({ copy, n, of }: { copy: BoundCopy; n: number; of: number }) {
@@ -537,7 +424,26 @@ function PopMenu({
  * which a first visit opens on its own; Explain this screen, the glossary and How this works follow, then the link to
  * the explore page's charts of every school. "?" and "g" still open help mode and the glossary from the keyboard.
  */
-export function HelpMenu({ copy, ready }: { copy: BoundCopy; ready: boolean }) {
+/**
+ * Whether the guides are on screen, and the button that shows or hides them. On a narrow screen the panel that completes a
+ * school folds them away, so there the button closes the panel, which keeps what was typed, and shows them.
+ */
+export function useGuidesToggle(narrow: boolean): { shown: boolean; toggle: () => void } {
+  const store = useLayerStore();
+  const workspace = useWorkspaceStore();
+  const open = useLayers().state.rail.kind !== "off";
+  const folded = useWorkspaceState().fill !== null && narrow;
+  return {
+    shown: open && !folded,
+    toggle() {
+      if (folded) workspace.setState({ fill: null });
+      if (!folded || !open) store.dispatch({ type: "toggleGuides" });
+    },
+  };
+}
+
+export function HelpMenu({ copy, ready, narrow }: { copy: BoundCopy; ready: boolean; narrow: boolean }) {
+  const guides = useGuidesToggle(narrow);
   const store = useLayerStore();
   const { state, memory, catalog } = useLayers();
   const { LAYOUT, HELP } = copy;
@@ -567,8 +473,8 @@ export function HelpMenu({ copy, ready }: { copy: BoundCopy; ready: boolean }) {
             type="button"
             data-region="guides"
             disabled={!ready}
-            aria-pressed={state.rail.kind !== "off"}
-            onClick={act(() => store.dispatch({ type: "toggleGuides" }))}
+            aria-pressed={guides.shown}
+            onClick={act(guides.toggle)}
           >
             <ListChecks size={14} aria-hidden />
             {LAYOUT.guides}

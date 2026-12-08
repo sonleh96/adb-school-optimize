@@ -2,7 +2,7 @@
 
 `FastAPI` backend hosted on Cloud Run.
 It serves the stored screening runs, their comparisons and their CSV and XLSX exports, and checks every request's token.
-It reads the database and recomputes nothing: the runs are made by `packages/school_scoring` when inputs are loaded.
+It recomputes nothing: the runs are made by `packages/school_scoring` when inputs are loaded.
 
 ## Current Scaffold
 
@@ -24,6 +24,35 @@ It reads the database and recomputes nothing: the runs are made by `packages/sch
 6. Load a screening input version, as below.
 7. Load the school crosswalk, kept outside the repository: `python -m app.ingestion.load_school_crosswalk <path>` ([docs/school-crosswalk.md](../../docs/school-crosswalk.md)).
 8. Start the API with `uvicorn app.main:app --reload`.
+
+## School submissions
+
+`POST /api/v1/submissions` stores a school a reader of the web app sends to the research team (`infra/sql/012_school_submissions.sql`).
+It is the only route that writes, and no route reads the rows back.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `SUBMISSIONS_ENABLED` | `false` | Off, the route answers 503 `submissions_off`. |
+| `SUBMISSIONS_MAX_PER_EMAIL_PER_HOUR` | `20` | What one email address can send in an hour. |
+| `SUBMISSIONS_MAX_PER_DAY` | `300` | What everyone together can send in 24 hours. |
+
+The body is JSON of at most 8 KB: `id` (a UUID the client makes), `kind`, `input_version`, the 13 `details` and the `contributor`.
+A `study` school adds `school_id`, and the API takes its name and place from the stored record.
+A `new` school adds `school_name`, `province` and `district`.
+`app/models/submissions.py` has every limit, and unknown fields are refused.
+
+| Answer | When |
+| --- | --- |
+| 201 with `id` and `received_at` | Stored, or the same `id` and content were stored before. |
+| 409 `submission_id_reused` | The `id` was used for other content. |
+| 409 `school_in_list`, `school_not_in_study`, `input_version_gone` | The study's data no longer fits what was sent. |
+| 413, 415, 422 `submission_invalid` | Too large, not JSON, or refused. A refusal names fields, never values. |
+| 429 `submission_limit_reached` | A cap is reached. |
+| 503 `submissions_off` | The switch is off. |
+| 503 `submissions_busy` | Too many at once: two are worked on and 20 wait, up to 5 seconds. |
+| 503 `no_list`, `dependency_error` | The study has no list, or the row could not be stored. |
+
+[The API security boundary](../../docs/api-security.md#what-anyone-may-write) says what the route guards against and what it does not.
 
 ## Screening inputs and results
 

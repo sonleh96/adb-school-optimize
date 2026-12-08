@@ -9,6 +9,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { SHEET } from "@/lib/screening/copy/sheet-words";
 import * as copy from "@/lib/screening/copy";
 import { LAYOUT, TERMS } from "@/lib/screening/copy";
 import { GUIDE } from "@/lib/screening/copy/later";
@@ -31,7 +32,7 @@ describe("an empty, stale or failed load", () => {
 
 describe("copy link", () => {
   it("says it worked, or what to do instead", () => {
-    for (const t of [LAYOUT.linkNotCopied, LAYOUT.copyNotDone]) expect(textProblems(t), t).toEqual([]);
+    for (const t of [LAYOUT.linkNotCopied, SHEET.copyNotDone]) expect(textProblems(t), t).toEqual([]);
   });
 });
 
@@ -90,9 +91,9 @@ describe("the words that join values", () => {
     expect(LAYOUT.underRule("Rank in the list", "the combined-factors rule with urgency (S)")).toBe(
       "Rank in the list under the combined-factors rule with urgency (S)"
     );
-    expect(LAYOUT.savedToast(3)).toBe("Saved as view 3");
-    expect(LAYOUT.removeView("J")).toBe("Remove the saved view J");
-    expect(LAYOUT.tooltipMissing("power source blank")).toBe("Missing: power source blank");
+    expect(SHEET.savedToast(3)).toBe("Saved as view 3");
+    expect(SHEET.removeView("J")).toBe("Remove the saved view J");
+    expect(SHEET.tooltipMissing("power source blank")).toBe("Missing: power source blank");
   });
 });
 
@@ -130,12 +131,7 @@ describe("the order of the incomplete records", () => {
 
 describe("the workspace's words for the map, a stale list and an ended session", () => {
   it("come from the copy system, in sentences that pass the writing guards, and need no interim file", () => {
-    for (const t of [
-      LAYOUT.mapKeyboard,
-      LAYOUT.basemapUnavailable,
-      LAYOUT.refreshFailed,
-      LAYOUT.sessionEnded,
-    ])
+    for (const t of [SHEET.mapKeyboard, SHEET.basemapUnavailable, LAYOUT.refreshFailed, LAYOUT.sessionEnded])
       expect(textProblems(t), t).toEqual([]);
     expect(textProblems(LAYOUT.signIn, { sentence: false })).toEqual([]);
     expect(textProblems(LAYOUT.signOut, { sentence: false })).toEqual([]);
@@ -152,7 +148,7 @@ describe("a saved view that names what the data no longer has", () => {
 
   it("says one clean sentence for any set, in plain words with no key, id or rule letter", () => {
     for (const keys of SETS) {
-      const text = LAYOUT.viewPartMissing(keys);
+      const text = SHEET.viewPartMissing(keys);
       expect(textProblems(text), keys.join()).toEqual([]);
       expect(text, keys.join()).toMatch(
         /^Part of this view could not be reopened: .+, so the screen shows .+ instead\.$/
@@ -162,29 +158,29 @@ describe("a saved view that names what the data no longer has", () => {
   });
 
   it("names the school once whether it was selected or only pointed at, and agrees is with are", () => {
-    expect(LAYOUT.viewPartMissing(["school", "hover"])).toBe(
+    expect(SHEET.viewPartMissing(["school", "hover"])).toBe(
       "Part of this view could not be reopened: the school is no longer in the data, so the screen shows no school selected instead."
     );
-    expect(LAYOUT.viewPartMissing(["rule", "school"])).toContain(
+    expect(SHEET.viewPartMissing(["rule", "school"])).toContain(
       "the rule and the school are no longer in the data"
     );
   });
 
   it("refuses a key it has no words for rather than showing it", () => {
-    expect(() => LAYOUT.viewPartMissing(["place"])).toThrow("No words for a saved view's place");
+    expect(() => SHEET.viewPartMissing(["place"])).toThrow("No words for a saved view's place");
   });
 
   it("tells a person with a full list what to do", () => {
-    expect(LAYOUT.viewsFull(50)).toBe(
+    expect(SHEET.viewsFull(50)).toBe(
       "The list holds 50 saved views, the most you can keep. Remove a view first to save another."
     );
-    expect(textProblems(LAYOUT.viewsFull(50))).toEqual([]);
+    expect(textProblems(SHEET.viewsFull(50))).toEqual([]);
   });
 });
 
 describe("a saved view's stored range placement", () => {
   it("is said to still apply when it is not the default, in the same one sentence", () => {
-    const text = LAYOUT.viewPartMissing(["rule", "school"], "upper");
+    const text = SHEET.viewPartMissing(["rule", "school"], "upper");
     expect(text).toBe(
       "Part of this view could not be reopened: the rule and the school are no longer in the data, so the screen shows the paper's main rule and no school selected instead, and the order it saved for the schools that show a range still applies."
     );
@@ -194,8 +190,8 @@ describe("a saved view's stored range placement", () => {
 
   it("says nothing of it for the default placement or none", () => {
     for (const placement of [undefined, null, "lower"])
-      expect(LAYOUT.viewPartMissing(["school"], placement)).toBe(LAYOUT.viewPartMissing(["school"]));
-    expect(LAYOUT.viewPartMissing(["school"])).not.toMatch(/still applies/);
+      expect(SHEET.viewPartMissing(["school"], placement)).toBe(SHEET.viewPartMissing(["school"]));
+    expect(SHEET.viewPartMissing(["school"])).not.toMatch(/still applies/);
   });
 });
 

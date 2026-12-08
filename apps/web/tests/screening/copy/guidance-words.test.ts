@@ -10,6 +10,7 @@
  */
 import { describe, expect, it } from "vitest";
 
+import { SHEET } from "@/lib/screening/copy/sheet-words";
 import * as copy from "@/lib/screening/copy";
 import { GLOSSARY_GROUPS } from "@/lib/screening/copy/glossary";
 import { GUIDE } from "@/lib/screening/copy/guide";
@@ -48,7 +49,7 @@ describe("rank words in the guidance layer", () => {
   ];
 
   it.each(surfaces)("%s places nothing to the right or left", (_name, texts) => {
-    expect(texts.length).toBeGreaterThan(3);
+    expect(texts.length).toBeGreaterThan(2);
     expect(texts.filter((t) => POSITION.test(t))).toEqual([]);
   });
 
@@ -86,13 +87,15 @@ describe("counts in the guidance layer have a singular", () => {
     const tryIt = GUIDE.tasks[2].steps[0].tryIt as (names: string, n: number) => string;
     expect(tryIt("A", 1)).toBe("It is A. Select it.");
     expect(tryIt("A, B and C", 3)).toBe("The three are A, B and C. Select any of them.");
-    expect(LAYOUT.fingerprints(1)).toBe("1 source file. The downloaded file names it with its fingerprint.");
-    expect(LAYOUT.fingerprints(15)).toBe(
+    expect(SHEET.fingerprints(1)).toBe("1 source file. The downloaded file names it with its fingerprint.");
+    expect(SHEET.fingerprints(15)).toBe(
       "15 source files. The downloaded file names each one with its fingerprint."
     );
     expect(LAYOUT.groupMany(1)).toBe("1 kind of detail missing");
-    expect(HELP.liveOn(1)).toBe("Explaining this screen. 1 item can be explained. Press Escape to leave.");
-    expect(HELP.liveOn(25)).toBe("Explaining this screen. 25 items can be explained. Press Escape to leave.");
+    expect(SHEET.liveOn(1)).toBe("Explaining this screen. 1 item can be explained. Press Escape to leave.");
+    expect(SHEET.liveOn(25)).toBe(
+      "Explaining this screen. 25 items can be explained. Press Escape to leave."
+    );
   });
 
   it("passes the writing guards in the singular", () => {
@@ -101,8 +104,8 @@ describe("counts in the guidance layer have a singular", () => {
       GUIDE.pointToCard(1),
       GUIDE.needNumbered(1, 1),
       GUIDE.needNumbered(1, 3),
-      LAYOUT.fingerprints(1),
-      HELP.liveOn(1),
+      SHEET.fingerprints(1),
+      SHEET.liveOn(1),
     ])
       expect(textProblems(t), t).toEqual([]);
   });

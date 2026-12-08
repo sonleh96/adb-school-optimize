@@ -105,6 +105,164 @@ The web of that release works with the old API too, so merging it before the API
   Nothing is lost for good, and they open again once the new API is back.
   Leave `010` and the loaded crosswalk in place.
 
+### School submissions (migration 012)
+
+The release that adds `infra/sql/012_school_submissions.sql` lets a reader send the research team a school from the map screen.
+Either side can go first.
+A merge into `main` releases the web at once, and until the API takes submissions the panel's Send gets a 404, 405 or 503, says it was not sent and offers the reader their own email.
+An API with the route and no table, or with the switch off, answers 503, and its reads are unaffected.
+
+1. Apply `012` in step 3.
+   Check first that `select to_regclass('public.school_submissions')` is null: the file does not change the checks of a table that exists.
+2. Check that the Data API roles have no access.
+   This must return no rows (`maintain` needs Postgres 17, as production has):
+
+   ```sql
+   select r.role, p.privilege
+   from unnest(array['anon', 'authenticated']) as r(role),
+        unnest(array['select', 'insert', 'update', 'delete', 'truncate', 'references', 'trigger', 'maintain']) as p(privilege)
+   where has_table_privilege(r.role, 'public.school_submissions', p.privilege);
+   ```
+
+   And this must return `true` and `0`:
+
+   ```sql
+   select relrowsecurity, (select count(*) from pg_policies where tablename = 'school_submissions')
+   from pg_class where oid = 'public.school_submissions'::regclass;
+   ```
+
+3. Deploy the API and move traffic to it (steps 4 to 9), with the switch still off.
+   `POST /api/v1/submissions` answers 503 with the code `submissions_off`.
+4. Turn the switch on.
+   Traffic is pinned to a revision, so this takes a new revision of the same image and a move of traffic to it:
+
+   ```bash
+   gcloud run deploy rise-png-api --project adb-sr --region asia-southeast1 \
+     --image <serving image digest> --no-traffic --tag subs-<yyyymmdd> \
+     --update-env-vars SUBMISSIONS_ENABLED=true
+   gcloud run services update-traffic rise-png-api --project adb-sr --region asia-southeast1 \
+     --to-tags subs-<yyyymmdd>=100
+   ```
+
+   Check the tag's sign-in setting before moving traffic, as step 6 says.
+   The variable stays in the service's template, so later deploys keep it.
+5. Once the web release is live too, send one test school from the map screen with an invented name at `example.org`.
+   The panel says it was sent.
+   Delete the row: `delete from school_submissions where contributor_email = '<the address you used>'`, and check that it removed one.
+
+#### Stop submissions, or roll back
+
+Moving traffic is not enough.
+A tag gives its revision a public address that bypasses the traffic split, so a tagged revision with the switch on goes on taking submissions there, as `rel-20261117` went on serving data on 2026-12-01.
+
+1. Move the traffic.
+   To stop submissions, repeat step 4 above with `SUBMISSIONS_ENABLED=false` and a new tag, `subsoff-<yyyymmdd>`.
+   It needs no new code, and readers get the email instead.
+   To roll back, move traffic to the previous revision, as [Rollback](#rollback) says.
+2. List every tag with its revision and address, and write the addresses down:
+
+   ```bash
+   gcloud run services describe rise-png-api --project adb-sr --region asia-southeast1 \
+     --format='yaml(status.traffic)'
+   ```
+
+3. Print the variables of each tagged revision, and of the one that takes the traffic:
+
+   ```bash
+   gcloud run revisions describe <revision> --project adb-sr --region asia-southeast1 \
+     --format='yaml(spec.containers[0].env)'
+   ```
+
+   To stop submissions, none that stays may have `SUBMISSIONS_ENABLED` set to `true`, `1`, `yes` or `on`, which all turn it on.
+   After a rollback the same holds, unless the revision you went back to is meant to take them.
+4. Remove every tag on a revision with the switch on:
+
+   ```bash
+   gcloud run services update-traffic rise-png-api --project adb-sr --region asia-southeast1 \
+     --remove-tags <tag>,<tag>
+   ```
+
+5. Check each address from step 2, and the service's own.
+   The empty body is never stored:
+
+   ```bash
+   curl -s -w '\n%{http_code}\n' -X POST -H 'Content-Type: application/json' -d '{}' \
+     <address>/api/v1/submissions
+   ```
+
+   A removed tag answers 404, a revision with the switch off answers 503 `submissions_off`, and one without the route answers 404 or 405.
+   A 422 means that address still takes submissions.
+   With sign-in on, a 401 comes before the switch is read, so rely on step 3.
+6. After a rollback, the service's template still has the switch on, and the next deploy would turn it on again.
+   Add `--update-env-vars SUBMISSIONS_ENABLED=false` to that deploy unless submissions should come back with it.
+
+Leave `012` in place: the older API does not touch the table, and dropping it would lose what readers sent.
+
+#### Review what readers sent
+
+Open `school_submissions` in the Supabase table editor and filter `status` by `new`.
+Each row has the school, the 13 details, the data version the sender saw and who sent it.
+Nobody has checked that the sender is who they say, so confirm the details with them or with the school first.
+
+| `status` | Meaning |
+| --- | --- |
+| `new` | Nobody has looked at it. |
+| `checking` | Someone is checking the details. |
+| `accepted` | The details were confirmed. |
+| `declined` | They will not be used. |
+
+Read the rows in the editor, or import an export with every column set to text.
+A sender can type anything into a text box, and a spreadsheet that opens the editor's CSV directly would run a cell that starts with `=`, `+`, `-` or `@`.
+
+Write what you found in `review_note` and the time in `reviewed_at`.
+Accepting a row changes nothing in the app by itself, and neither does any other status.
+Confirmed details reach the list only when someone adds them to the study's files, loads a new input version and makes it the default.
+Change only those columns and `status`.
+When Postgres refuses a value, such as a `status` that is not in the table above, it writes the whole row to its log, with the sender's name and email, and the project's log pages show it.
+
+No retention period is set yet, and the privacy page says so.
+When one is decided, change `SUBMISSIONS_KEPT` in `apps/web/lib/home/pages.ts` and this paragraph.
+
+#### Delete what a person sent
+
+A person who asks for their submission to be deleted is asking for the row to be deleted, not declined.
+Open `psql "$DATABASE_URL"` and type this, so that the address is not in the shell's history.
+An address matches whatever its capitals.
+
+```sql
+begin;
+select count(*) from school_submissions where lower(contributor_email) = lower('<address>');
+select id, received_at, school_name from school_submissions where lower(contributor_email) = lower('<address>');
+delete from school_submissions where lower(contributor_email) = lower('<address>');
+```
+
+`DELETE` must report the number the first query gave.
+Type `commit;` if it does and the schools are the ones they asked about, and `rollback;` if not.
+Anyone can type someone else's address, so a row under it may not be theirs; tell them what was found before you delete it.
+
+Then look for the copies:
+
+- every `pg_dump` file taken since the first row: delete it, or write down when it will be;
+- exports from the table editor, and spreadsheets made from them;
+- messages in the team's mailboxes, where a reader whose Send did not work wrote instead;
+- Supabase's own backups, which cannot be edited. They go when the project's backup period ends, which its Backups page shows.
+
+Keep the deleted ids, without the address, beside the backups.
+A restore brings those rows back, and someone has to delete them again.
+
+#### After a restore
+
+The table holds names and email addresses, and so does every `pg_dump` taken after it exists.
+Keep those files as private as the table.
+The dumps hold no privileges (`--no-privileges`), so every restored table, the study's included, can come back with grants to the Data API roles.
+Row level security still hides the rows from them, but it should not be the only guard.
+
+1. Apply `012` again, which takes their access to `school_submissions` away and changes no row.
+2. Take it away from every other table: `revoke all privileges on all tables in schema public from anon, authenticated;`.
+   Expect warnings for `spatial_ref_sys`, `geometry_columns` and `geography_columns`, which belong to PostGIS, hold no school's data and keep their grants.
+3. Repeat the check in step 2 of the release.
+4. Delete the rows that people had asked to have deleted.
+
 ### Load a Mosaic input version
 
 A Mosaic version takes the six inputs Mosaic supplies from its `school` dataset, and every other column from the raw school table and EXP-15, as decision 3 of [Mosaic as the source of the scoring inputs](mosaic-input.md) says.
@@ -327,6 +485,7 @@ Frontend rollback target is the previously recorded healthy Vercel deployment.
 API rollback target is the previously recorded healthy Cloud Run revision and image digest.
 
 1. Restore 100 percent API traffic to the previous healthy Cloud Run revision: `gcloud run services update-traffic rise-png-api --project adb-sr --region asia-southeast1 --to-revisions <revision>=100`.
+   If any tagged revision takes school submissions, follow [Stop submissions, or roll back](#stop-submissions-or-roll-back) too: its tag keeps it open.
 2. Roll the web back to the previous healthy Vercel deployment: `vercel rollback <deployment id>`.
    After a rollback, a push to `main` no longer moves the production domain; `vercel promote <deployment id>` of the fixed deployment turns that back on.
 3. Keep sign-in the same on the API and the web.
@@ -334,7 +493,7 @@ API rollback target is the previously recorded healthy Cloud Run revision and im
    Check the revision first with `gcloud run revisions describe <revision> --project adb-sr --region asia-southeast1`.
    If it has `AUTH_REQUIRED=true`, do this in place of step 1: deploy its image with `--no-traffic --tag rollback-<yyyymmdd> --remove-env-vars AUTH_REQUIRED,AUTH_ALLOWED_EMAIL_DOMAINS`, check that the tag's `/api/v1/screening/rules` returns 200 without a token, then move traffic with `--to-tags rollback-<yyyymmdd>=100`.
 4. Do not reverse a migration during an application rollback: the previous release runs on the new schema.
-   Restore the backup only for a data-integrity problem.
+   Restore the backup only for a data-integrity problem, and then follow [After a restore](#after-a-restore).
 5. Recheck `GET /` on the API, the screening data, the workspace and exports.
 6. Record the incident window, request IDs, affected release identifiers, and follow-up owner.
 

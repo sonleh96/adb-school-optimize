@@ -25,14 +25,15 @@ import { PRIMARY_RULE, SENSITIVITY_RULE } from "@/lib/screening/rule-pair";
 import { type MapSchool, bandsOf, markCounts, toMapSchools } from "@/lib/screening/marks";
 import type { SchoolKey } from "@/lib/screening/types";
 import { layoutOf, mapPadding } from "@/lib/screening/workspace/layout";
-import { type PlainList, listHead, plainRows, queueHead } from "@/lib/screening/workspace/plain-list";
+import { type PlainList, plainRows } from "@/lib/screening/workspace/plain-list";
 import type { ListView, QueueGrouping } from "@/lib/screening/workspace/state";
 
 import { FindPanel, type FindPatch, FindStatus, FindToggle } from "./Find";
-import { PrintView } from "./PrintView";
+import { FillSlot } from "./fill/slot";
+import { Printout } from "./Printout";
 import { scrollPanelTo } from "./guide/dom";
-import { ActionsMenu, GuidanceLayer, HelpMenu } from "./guide/GuidanceLayer";
-import { GuidanceProvider, RailBoot, useGuidanceFrame, useLayerStore } from "./guide/GuidanceProvider";
+import { ActionsMenu, GuidanceLayer, HelpMenu, useGuidesToggle } from "./guide/GuidanceLayer";
+import { GuidanceProvider, RailBoot, useGuidanceFrame } from "./guide/GuidanceProvider";
 import type { GuideData } from "./guide/types";
 import { type KeyScope, Legend } from "./Legend";
 import type { TipContent } from "./MapTooltip";
@@ -224,27 +225,31 @@ function useKeyboardLast(root: React.RefObject<HTMLElement | null>): boolean {
   return keyboard;
 }
 
-// The row of home, the charts page and the guides comes in its own chunk, asked for as the workspace mounts: the
-// first load has no room for it.
+// The row of home, the charts page and the guides, and the ways in to the panel that completes or adds a school, come in
+// a chunk of their own, asked for as the workspace mounts: the first load has no room for them.
 const loadNav = once(() => import("./WorkspaceNav"));
 
+type NavChunk = Awaited<ReturnType<typeof loadNav>> | null;
+
 function LazyWorkspaceNav({
+  chunk,
   copy,
   ready,
-  guidesShown,
+  narrow,
 }: {
+  chunk: NavChunk;
   copy: BoundCopy;
   ready: boolean;
-  guidesShown: boolean;
+  narrow: boolean;
 }) {
-  const store = useLayerStore();
-  const Nav = useChunk(loadNav, true).mod?.WorkspaceNav;
+  const guides = useGuidesToggle(narrow);
+  const Nav = chunk?.WorkspaceNav;
   return Nav ? (
     <Nav
       copy={copy}
       ready={ready}
-      guidesShown={guidesShown}
-      onToggleGuides={() => store.dispatch({ type: "toggleGuides" })}
+      guidesShown={guides.shown}
+      onToggleGuides={guides.toggle}
       className={styles.workspaceNav}
     />
   ) : (
@@ -466,10 +471,15 @@ function Workspace() {
     : null;
   useEffect(() => {
     if (selectedPart && selectedPart !== store.snapshot().view) store.setState({ view: selectedPart });
+    if (selectedPart === "ranked") store.setState({ fill: null });
   }, [store, selectedPart, selectedKey]);
 
   const viewport = useViewport();
-  const cardOpen = selectedSchool !== null;
+  // The panel that completes or adds a school takes the card's slot. A school in order has nothing to complete, so a
+  // link that asks for it opens the school's card.
+  const chunk = useChunk(loadNav, true, 5).mod;
+  const filling = state.fill !== null && selectedPart !== "ranked";
+  const cardOpen = filling || selectedSchool !== null;
   const guidance = useGuidanceFrame(viewport.width);
   const layout = layoutOf({
     width: viewport.width,
@@ -528,7 +538,17 @@ function Workspace() {
     setFrame((n) => n + 1);
   }, [shape]);
 
-  const select = useCallback((key: SchoolKey | null) => store.setState({ school: key }), [store]);
+  // With the panel open, choosing a record to verify, on the map or in the list, opens the panel on it; choosing a school
+  // in order opens its card. What was typed for another school is kept (lib/your-schools/drafts.ts).
+  const select = useCallback(
+    (key: SchoolKey | null) =>
+      store.setState({
+        school: key,
+        fill:
+          store.snapshot().fill && incomplete.some((row) => row.school.school_key === key) ? "open" : null,
+      }),
+    [store, incomplete]
+  );
 
   // Closing the card or pressing Escape hands focus back to the school's row, so a keyboard user is not dropped.
   const clearSelection = useCallback(() => {
@@ -642,65 +662,13 @@ function Workspace() {
     : found
       ? incomplete.filter((row) => admits(row, filters))
       : incomplete;
-  // The printout: the list on screen, whole and filtered, under the lines that say what it is: the schools in order,
-  // then the records to verify, as the screen shows them. It waits until the list has painted, so it never delays the
-  // first school.
+  // The printout waits until the list has painted, so it never delays the first school. Its script is in the first
+  // load: the browser's own Print cannot wait for a chunk, and the print styles hide everything else.
   const printReady = useAfterPaint(ready);
   const queueStatus =
     found && shown ? copy.LAYOUT.findShowing(queued.length, incomplete.length, "queue", findWords) : null;
   // The sheet's Print the list prints the list the sheet shows: the schools in order.
   const printQueue = state.panel !== "export" && incomplete.length > 0;
-  const print = useMemo(() => {
-    if (!shown || !printReady) return [];
-    const P = shown.copy;
-    const now = new Date();
-    const ordered = {
-      kind: "list" as const,
-      title: `${P.LAYOUT.productName}: ${P.LAYOUT.productSub}`,
-      lines: listHead(P, shown.rule, plainList, now),
-      columns: [
-        P.LAYOUT.rankHead,
-        P.LAYOUT.schoolHead,
-        P.LAYOUT.byProvince,
-        P.LAYOUT.district,
-        P.LAYOUT.whyKey,
-      ],
-      rows: plainList.rows.map((r) => ({
-        key: r.key,
-        cells: [r.rank, r.school, r.province, r.district, r.why],
-      })),
-    };
-    if (!printQueue) return [ordered];
-    const queue = {
-      kind: "queue" as const,
-      title: `${P.LAYOUT.productName}: ${P.LAYOUT.incompleteTab}`,
-      lines: queueHead(
-        P,
-        shown.rule,
-        { version: plainList.version, release: plainList.release, status: queueStatus },
-        now
-      ),
-      columns: [P.LAYOUT.schoolHead, P.LAYOUT.byProvince, P.LAYOUT.district, P.LAYOUT.whatMissing],
-      rows: queued.flatMap((row) => {
-        const school = schools.get(row.school.school_key);
-        if (!school) return [];
-        const place = (value: string | null) => (value?.trim() ? P.cleanName(value) : "");
-        return [
-          {
-            key: row.school.school_key,
-            cells: [
-              P.distinctName(school),
-              place(school.province),
-              place(school.district),
-              P.missingLabels(school).join("; "),
-            ],
-          },
-        ];
-      }),
-    };
-    return [ordered, queue];
-  }, [shown, printReady, printQueue, plainList, queueStatus, queued, schools]);
-
   // The card and the arrow keys step through the list on screen, in its order: the schools in order, then the records
   // to verify as they are grouped.
   const onScreen = [
@@ -813,7 +781,14 @@ function Workspace() {
   // Home, the charts page and the guides: in the narrow layout's top bar where it has room for them, so a short
   // screen keeps its first school in view, and at the head of the list everywhere else.
   const navInBar = layout.mode === "narrow" && viewport.width >= 700;
-  const nav = <LazyWorkspaceNav copy={copy} ready={ready} guidesShown={guidance.railOpen} />;
+  const nav = <LazyWorkspaceNav chunk={chunk} copy={copy} ready={ready} narrow={layout.mode === "narrow"} />;
+
+  // "Add or complete a school": on the map, under its key, and beside List and Map in the narrow layout.
+  const fillButton = chunk ? (
+    <chunk.FillButton ready={ready} open={filling} />
+  ) : (
+    <span className={styles.fillPending} />
+  );
 
   const mapFoot = (
     <div ref={foot} className={styles.foot} data-stale={stale || undefined}>
@@ -835,6 +810,8 @@ function Workspace() {
           onToggle={() => setKeyOpen((value) => !value)}
         />
       ) : null}
+      {/* Between the key, which hangs above this line, and the caveat: part of the foot, so the map keeps its marks clear. */}
+      {mode === "narrow" ? null : fillButton}
       <p className={styles.caveat} data-region="caveat">
         {method.on ? copy.STRINGS.caveat : copy.STRINGS.caveatPlain}
       </p>
@@ -857,7 +834,11 @@ function Workspace() {
       data-pane={state.pane}
       // The guide rail holds the narrow layout's band: a step, or Start here while a card covers the list region.
       data-rail-band={
-        guidance.stepping ? "step" : guidance.railOpen && state.school !== null ? "start" : undefined
+        guidance.stepping && !state.fill
+          ? "step"
+          : guidance.railOpen && state.school && !state.fill
+            ? "start"
+            : undefined
       }
       data-instant={keyboard || undefined}
       data-gloss={guidance.glossary || undefined}
@@ -871,7 +852,10 @@ function Workspace() {
         } as React.CSSProperties
       }
       onKeyDown={(event) => {
-        if (event.key === "Escape" && state.school !== null) clearSelection();
+        if (event.key !== "Escape") return;
+        if (state.fill)
+          store.setState({ fill: state.fill !== "send" ? null : state.school ? "open" : "new" });
+        else if (state.school !== null) clearSelection();
       }}
     >
       {/* The keyboard's first stop: past the map, its zoom buttons, its credits and the guides, to the first school. */}
@@ -918,7 +902,7 @@ function Workspace() {
           nav={navInBar ? nav : null}
           actions={
             <>
-              <HelpMenu copy={copy} ready={ready} />
+              <HelpMenu copy={copy} ready={ready} narrow />
               <ActionsMenu copy={copy}>
                 {(act) => (
                   <>
@@ -957,10 +941,11 @@ function Workspace() {
             {copy.LAYOUT.paneMap}
           </button>
         </div>
+        {mode === "narrow" ? <div className={styles.fillBar}>{fillButton}</div> : null}
         {/* Help first among the actions, at the top right of the map: always on screen, whatever the list does. The
             narrow layout keeps its own in the top bar. */}
         <div className={styles.actions} data-region="actions">
-          <HelpMenu copy={copy} ready={ready} />
+          <HelpMenu copy={copy} ready={ready} narrow={false} />
           {method.methodSwitch}
           {copyLink(false)}
           {method.exportButton}
@@ -1163,7 +1148,7 @@ function Workspace() {
                           <>
                             {/* The paper's two groups, counted from the list on screen. */}
                             <p className={styles.queueGroups} data-region="queue-groups">
-                              {shown.copy.STRINGS.queueGroups}
+                              {shown.copy.STRINGS.queueGroups} {chunk ? <chunk.FillLink /> : null}
                             </p>
                             <div data-region="queue-missing">
                               {method.queueFilter}
@@ -1226,7 +1211,9 @@ function Workspace() {
 
         {footFirst ? null : mapFoot}
 
-        {selectedSchool && shown ? (
+        {filling ? (
+          <FillSlot copy={copy} docked={layout.docked} narrow={mode === "narrow"} onNotify={notify} />
+        ) : selectedSchool && shown ? (
           <SchoolCard
             key={shown.rule}
             copy={shown.copy}
@@ -1252,15 +1239,20 @@ function Workspace() {
           />
         ) : null}
       </div>
-      <GuidanceLayer root={rootElement} data={guideData} mapBarItems={method.mapBar} />
+      <GuidanceLayer root={rootElement} data={guideData} mapBar={method.mapBar} />
       {method.exportSheet}
       <div ref={setLayer} className={styles.layer} />
       <p className={styles.toast} role="status" aria-live="polite" data-on={toast ? "" : undefined}>
         {toast?.message}
       </p>
-      {print.map((part) => (
-        <PrintView key={part.kind} {...part} />
-      ))}
+      {printReady && shown ? (
+        <Printout
+          shown={shown}
+          list={plainList}
+          queue={printQueue ? { rows: queued, status: queueStatus } : null}
+          schools={schools}
+        />
+      ) : null}
     </div>
   );
 }
