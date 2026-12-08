@@ -236,6 +236,10 @@ export function groupsSentence(c: CountBag | undefined, reads?: Reads): string {
   return `${done}, and ${more}, so ${formatCount(ranked)} ${plural(ranked, "school", "schools")} can be put in order.`;
 }
 
+// Why urgency stays a check after its origin could not be traced: the documented replacement is weak too. The flood
+// model looked at is WRI Aqueduct Floods; the technical guide's section on the primary score says what is weak in it.
+export const FLOOD_DATA_REASON = "The flood data that could replace it has a low reliability rating.";
+
 // The urgency definition; with counts it says how many schools have 0.
 export function urgencyDefinition(c: CountBag | undefined): string {
   const head =

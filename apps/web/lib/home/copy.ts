@@ -10,6 +10,7 @@
  * sentence here reads true without them.
  */
 // Relative imports, as the workspace's copy uses, so the browser tests can read the same words.
+import { FLOOD_DATA_REASON } from "../screening/copy/counts";
 import { formatCount, plural } from "../screening/copy/format";
 import { LAYOUT } from "../screening/copy/words";
 
@@ -133,7 +134,7 @@ export const HOME = Object.freeze({
       },
       {
         title: "The main list leaves out the urgency rating.",
-        body: `The rating came with the original school data, but how it was made has not been traced. Under "${LAYOUT.orderControl}", the tool can compare the list with the earlier method, which counts it.`,
+        body: `The rating came with the original school data, but how it was made has not been traced. ${FLOOD_DATA_REASON} Under "${LAYOUT.orderControl}", the tool can compare the list with the earlier method, which counts it.`,
       },
       {
         title: "The weights were tested.",

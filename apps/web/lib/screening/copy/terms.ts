@@ -8,6 +8,7 @@ import {
 } from "./definitions";
 import { capitalise, formatCount, plural } from "./format";
 import {
+  FLOOD_DATA_REASON,
   allRecords,
   completePhrase,
   countSuffix,
@@ -227,7 +228,7 @@ export function buildTerms(
       technical: "Urgency, U",
       label: "Urgency rating (source unknown)",
       line: urgencyDefinition(c),
-      help: "A value of 0 does not mean nothing was found. The paper's main rule, the combined-factors rule without urgency (S0), leaves it out because its source is not documented; that says nothing about whether schools face real hazards. The combined-factors rule with urgency (S) gives it a 5% share and the conventional benchmark (B) 15%, as sensitivity checks. The largest-factor rule with urgency (T) can let it outweigh everything else for a school, because it boosts whichever input is largest.",
+      help: `A value of 0 does not mean nothing was found. The paper's main rule, the combined-factors rule without urgency (S0), leaves it out because its source is not documented. ${FLOOD_DATA_REASON} Leaving it out says nothing about whether schools face real hazards. The combined-factors rule with urgency (S) gives it a 5% share and the conventional benchmark (B) 15%, as sensitivity checks. The largest-factor rule with urgency (T) can let it outweigh everything else for a school, because it boosts whichever input is largest.`,
       where: "Breakdown row under rules that use it, rule explanations, urgency note",
     },
     reach: {
