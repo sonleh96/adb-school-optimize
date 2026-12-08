@@ -2,8 +2,12 @@
  * School need worked out in the browser, for a record a reader completes or adds on the map screen.
  *
  * The scoring engine is the reference (`packages/school_scoring/school_scoring/screening/components.py`): the same
- * scales, the same clipped shares and the same order of sums, so the figures equal a real run's to the last bit.
- * tests/your-schools/parity.test.ts holds them to figures the engine itself wrote.
+ * scales, the same clipped shares and the same order of sums, so from the same numbers it gives the same figures.
+ *
+ * The numbers it starts from can be shorter. The live API sends a stored score or part with at most 15 significant digits,
+ * and the engine ranks on all of them. So a score worked out here can differ from a real run's in its last digit, and
+ * two scores closer than that are ordered by the digits the API sent, and by school name when those are equal.
+ * tests/your-schools/parity.test.ts holds these sums to figures the engine itself wrote.
  */
 import type { InputsResponse } from "@/lib/screening/types";
 

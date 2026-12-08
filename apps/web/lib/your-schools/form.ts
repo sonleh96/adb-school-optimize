@@ -97,13 +97,13 @@ function nameProblem(
   study: Study,
   own: readonly OwnSchool[]
 ): Problem | null {
-  if (isBlank(name)) return "name-missing";
+  if (isBlank(whole(name))) return "name-missing";
   if (tooLong(name)) return "long";
   // The engine keys a school by its name and breaks ties by it, so two schools of one run never share one.
-  const taken = studySchoolNamed(study, name);
+  const taken = studySchoolNamed(study, whole(name));
   if (taken) return study.queue.has(taken) ? "name-in-queue" : "name-in-study";
   return own.some(
-    (other) => other.kind === "new" && other.id !== school.saved?.id && sameText(other.name, name)
+    (other) => other.kind === "new" && other.id !== school.saved?.id && sameText(other.name, whole(name))
   )
     ? "name-yours"
     : null;
@@ -126,10 +126,10 @@ export function checkDraft(
   };
   if (school.kind === "new") {
     add("name", nameProblem(draft.name, school, study, own));
-    if (isBlank(draft.province)) add("province", "province-missing");
+    if (isBlank(whole(draft.province))) add("province", "province-missing");
     else if (tooLong(draft.province)) add("province", "long");
     // The districts to choose from come with the province, so a missing province is the one thing to fix first.
-    else if (isBlank(draft.district)) add("district", "district-missing");
+    else if (isBlank(whole(draft.district))) add("district", "district-missing");
     if (tooLong(draft.district)) add("district", "long");
   }
   for (const field of COUNT_FIELDS) add(field, countProblem(field, draft[field]));
