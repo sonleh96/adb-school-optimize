@@ -42,6 +42,13 @@ School names are currently the ingestion conflict key, so rename and collision r
 
 The repository does not currently record authoritative owner, extraction date, reference period, license, or transformation lineage for these supporting sources.
 
+## What readers send
+
+`school_submissions` (`infra/sql/012_school_submissions.sql`) holds what readers of the web app send to the research team: a study school's missing details or a school from outside the study, with the sender's name, email and organisation.
+It is the only table with personal details, apart from the accounts Supabase keeps for sign-in.
+Nothing in it is checked when it arrives, and no loader, run or export reads it.
+The source is the person named in the row, and the collection date is `received_at`.
+
 ## Quality controls
 
 The school loader stops before writing when a school's coordinates fall outside every district polygon.
@@ -63,5 +70,6 @@ The fingerprints identify exact run inputs but do not replace source ownership, 
 - Obtain a durable school identifier from an authoritative registry.
 - Record every source-to-curated transformation with code version and row-level exception logs.
 - Review and disposition all quality exceptions before an input version is released.
+- Decide how long `school_submissions` rows are kept after they are reviewed. No period is set.
 - Define retention, access, correction, and approval procedures with ADB and education-sector stakeholders.
 

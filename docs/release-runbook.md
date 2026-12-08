@@ -105,6 +105,81 @@ The web of that release works with the old API too, so merging it before the API
   Nothing is lost for good, and they open again once the new API is back.
   Leave `010` and the loaded crosswalk in place.
 
+### School submissions (migration 012)
+
+The release that adds `infra/sql/012_school_submissions.sql` lets a reader send the research team a school from the map screen.
+Either side can go first.
+A merge into `main` releases the web at once, and until the API takes submissions the panel's Send gets a 404, 405 or 503, says it was not sent and offers the reader their own email.
+An API with the route and no table, or with the switch off, answers 503, and its reads are unaffected.
+
+1. Apply `012` in step 3.
+2. Check that the Data API roles have no access.
+   This must return no rows:
+
+   ```sql
+   select r.role, p.privilege
+   from unnest(array['anon', 'authenticated']) as r(role),
+        unnest(array['select', 'insert', 'update', 'delete', 'truncate', 'references', 'trigger']) as p(privilege)
+   where has_table_privilege(r.role, 'public.school_submissions', p.privilege);
+   ```
+
+   And this must return `true` and `0`:
+
+   ```sql
+   select relrowsecurity, (select count(*) from pg_policies where tablename = 'school_submissions')
+   from pg_class where oid = 'public.school_submissions'::regclass;
+   ```
+
+3. Deploy the API and move traffic to it (steps 4 to 9), with the switch still off.
+   `POST /api/v1/submissions` answers 503 with the code `submissions_off`.
+4. Turn the switch on.
+   Traffic is pinned to a revision, so this takes a new revision of the same image and a move of traffic to it:
+
+   ```bash
+   gcloud run deploy rise-png-api --project adb-sr --region asia-southeast1 \
+     --image <serving image digest> --no-traffic --tag subs-<yyyymmdd> \
+     --update-env-vars SUBMISSIONS_ENABLED=true
+   gcloud run services update-traffic rise-png-api --project adb-sr --region asia-southeast1 \
+     --to-tags subs-<yyyymmdd>=100
+   ```
+
+   Check the tag's sign-in setting before moving traffic, as step 6 says.
+   The variable stays in the service's template, so later deploys keep it.
+5. Once the web release is live too, send one test school from the map screen with an invented name at `example.org`.
+   The panel says it was sent.
+   Delete the row: `delete from school_submissions where contributor_email = '<the address you used>'`, and check that it removed one.
+
+To stop submissions, repeat step 4 with `SUBMISSIONS_ENABLED=false`.
+It needs no new code, and readers get the email instead.
+
+To roll back, move traffic to the previous revision.
+Leave `012` in place: the older API does not touch the table, and dropping it would lose what readers sent.
+
+The table holds names and email addresses, and so does every `pg_dump` taken after it exists.
+Keep those files as private as the table.
+
+#### Review what readers sent
+
+Open `school_submissions` in the Supabase table editor and filter `status` by `new`.
+Each row has the school, the 13 details, the data version the sender saw and who sent it.
+Nobody has checked that the sender is who they say, so confirm the details with them or with the school first.
+
+| `status` | Meaning |
+| --- | --- |
+| `new` | Nobody has looked at it. |
+| `checking` | Someone is checking the details. |
+| `accepted` | The details were confirmed. |
+| `declined` | They will not be used. |
+
+Read the rows in the editor, or import an export with every column set to text.
+A sender can type anything into a text box, and a spreadsheet that opens the editor's CSV directly would run a cell that starts with `=`, `+`, `-` or `@`.
+
+Write what you found in `review_note` and the time in `reviewed_at`.
+No status changes the list.
+Accepted details reach it only when someone adds them to the study's files and loads a new input version.
+A person who asks for their submission to be deleted is asking for the row to be deleted, not declined.
+No retention period is set yet.
+
 ### Load a Mosaic input version
 
 A Mosaic version takes the six inputs Mosaic supplies from its `school` dataset, and every other column from the raw school table and EXP-15, as decision 3 of [Mosaic as the source of the scoring inputs](mosaic-input.md) says.

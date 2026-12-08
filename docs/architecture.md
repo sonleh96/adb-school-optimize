@@ -23,7 +23,8 @@ flowchart LR
   The map uses deck.gl on MapLibre.
   Browser calls go to the same origin under `/api/v1/` and Next forwards them to the API.
 - `services/api` serves the stored runs under `/api/v1/screening`: rules, input versions, ranked results, school detail, rule comparison and CSV and XLSX exports.
-  It reads the database and recomputes nothing.
+  It recomputes nothing.
+  `POST /api/v1/submissions` is its one write: a school a reader sends to the research team.
 - `packages/school_scoring` holds the screening engine.
   It runs inside the loader commands, not in a request.
 - Supabase Postgres/PostGIS stores the inputs, the runs and the results.
@@ -63,6 +64,9 @@ docs/
 
 `screening_persistence_*`
 - the stored top-20 persistence numbers of the recorded experiments, one set for each of `additive_u` and `additive_no_u`, attached to a version when it is created
+
+`school_submissions`
+- what readers sent the research team, with who sent it; only the API adds rows, and no route or loader reads them
 
 The tables have row level security on and no privileges for `anon` or `authenticated`.
 `services/api/README.md` describes the loaders, the routes and the rules the responses follow.
