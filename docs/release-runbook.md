@@ -330,9 +330,9 @@ API rollback target is the previously recorded healthy Cloud Run revision and im
 2. Roll the web back to the previous healthy Vercel deployment: `vercel rollback <deployment id>`.
    After a rollback, a push to `main` no longer moves the production domain; `vercel promote <deployment id>` of the fixed deployment turns that back on.
 3. Keep sign-in the same on the API and the web.
-   Each Cloud Run revision keeps its own variables, and the revisions from 1 December 2026 up to the switch on 8 December have `AUTH_REQUIRED=true`.
-   Behind the open web they refuse every read.
-   To go back to one of them, deploy its image again with `--remove-env-vars AUTH_REQUIRED,AUTH_ALLOWED_EMAIL_DOMAINS` instead of step 1.
+   Each Cloud Run revision keeps its own variables, and one with `AUTH_REQUIRED=true` refuses every read behind the open web.
+   Check the revision first with `gcloud run revisions describe <revision> --project adb-sr --region asia-southeast1`.
+   If it has `AUTH_REQUIRED=true`, do this in place of step 1: deploy its image with `--no-traffic --tag rollback-<yyyymmdd> --remove-env-vars AUTH_REQUIRED,AUTH_ALLOWED_EMAIL_DOMAINS`, check that the tag's `/api/v1/screening/rules` returns 200 without a token, then move traffic with `--to-tags rollback-<yyyymmdd>=100`.
 4. Do not reverse a migration during an application rollback: the previous release runs on the new schema.
    Restore the backup only for a data-integrity problem.
 5. Recheck `GET /` on the API, the screening data, the workspace and exports.
