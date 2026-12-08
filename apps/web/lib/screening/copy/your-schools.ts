@@ -112,6 +112,8 @@ const problemText = (
       return "Enter the school's name.";
     case "long":
       return `${LABELS[field]}: this is too long. Shorten it.`;
+    case "characters":
+      return `${LABELS[field]}: type this again. It holds a character that does not show.`;
     case "name-in-study":
       return "A school with this name is already in the study's list. If yours is a different school, add its town or district to the name.";
     case "name-in-queue":
@@ -154,7 +156,16 @@ const senderProblem = (field: SenderField, problem: SenderProblem): string => {
   }
 };
 
-const STILL_SENT = ` What you sent stays with the research team. To have it deleted, write to ${RECORD_CHECK_TO}.`;
+/** Whether the research team has the school: they said so, no answer came back, or it was never sent. */
+export type Reached = "yes" | "maybe" | "no";
+const stillSent = (reached: Reached): string =>
+  reached === "no"
+    ? ""
+    : ` ${
+        reached === "yes"
+          ? "What you sent stays with the research team."
+          : "What you tried to send may have reached the research team, and then it stays with them."
+      } To have it deleted, write to ${RECORD_CHECK_TO}.`;
 
 /** The API's names for what it can refuse, as the boxes name them. */
 const SENT_LABELS: Readonly<Record<string, string>> = {
@@ -166,9 +177,9 @@ const SENT_LABELS: Readonly<Record<string, string>> = {
 const notSentText = (not: NotSent): string => {
   switch (not.why) {
     case "offline":
-      return "This browser could not reach the site. Check your connection, then try again.";
-    case "timeout":
-      return "The site did not answer in time, so it may or may not have arrived. You can try again: it is stored only once.";
+      return "This browser has no connection. Check it, then try again.";
+    case "unsure":
+      return "The school may or may not have arrived. Check your connection and try again: it will not be sent twice.";
     case "full":
       return "The site takes a limited number of schools at a time and has no room now. Try again later, or send it by email.";
     case "down":
@@ -353,8 +364,8 @@ export const YOUR_SCHOOLS = Object.freeze({
     download: "Download as a spreadsheet",
     removeAll: "Remove all",
     /** After a removal: what was already sent is not the browser's to delete. */
-    removed: (name: string, sent: boolean) => `Removed ${name}.${sent ? STILL_SENT : ""}`,
-    removedAll: (n: number, sent: boolean) => `Removed your ${schools(n)}.${sent ? STILL_SENT : ""}`,
+    removed: (name: string, reached: Reached) => `Removed ${name}.${stillSent(reached)}`,
+    removedAll: (n: number, reached: Reached) => `Removed your ${schools(n)}.${stillSent(reached)}`,
     sentOn: (day: string) =>
       `Sent to the research team on ${day}. The list does not change until someone has checked the details.`,
     changed: (day: string) =>
@@ -386,7 +397,7 @@ export const YOUR_SCHOOLS = Object.freeze({
     sending: "Sending",
     again: "Try again",
     byEmail: "Send by email instead",
-    notSent: "Not sent",
+    notSent: (not: NotSent) => (not.why === "unsure" ? "No answer from the site" : "Not sent"),
     /** What happened and what to do. Everything typed is still there, whatever the reason. */
     why: notSentText,
     copyFirst: "These details are too long for an email link. Copy them, open the email and paste them in.",

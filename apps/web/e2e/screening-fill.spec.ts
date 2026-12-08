@@ -704,7 +704,7 @@ test("keeps, edits, removes and puts back the reader's schools", async ({ page }
   await ownRows(page).filter({ hasText: "Sample School 22" }).getByRole("button").click();
   await panel(page).getByRole("button", { name: RESULT.remove, exact: true }).click();
   await expect(ownRows(page)).toHaveCount(1);
-  await expect(panel(page).getByRole("status")).toHaveText(RESULT.removed("Sample School 22", false));
+  await expect(panel(page).getByRole("status")).toHaveText(RESULT.removed("Sample School 22", "no"));
   await expect(page.getByRole("button", { name: RESULT.undo })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(ownRows(page)).toHaveCount(2);
@@ -965,15 +965,61 @@ test("offline, no answer in time, and a changed sender after either", async ({ p
   await pressSend(page, SENDER.again);
   await expect(page.getByRole("button", { name: SENDER.sending })).toBeVisible();
   await page.clock.fastForward(31_000);
-  await expect(notSent(page)).toContainText(SENDER.why({ why: "timeout" }));
-  // It may have arrived. The same again is the same submission; with another name on it, it is another.
+  await expect(notSent(page)).toContainText(SENDER.why({ why: "unsure" }));
+  // It may have arrived. With another name on it, it is another submission.
   await answerWith(page, null);
   await senderBox(page, "name").fill("Anna B. Example");
   await pressSend(page, SENDER.again);
   await expect(sentNote(page)).toBeVisible();
-  const ids = bodies.map((b) => b.id);
-  expect(ids[1]).toBe(ids[0]);
-  expect(ids[2]).not.toBe(ids[0]);
+  // Offline, nothing left the browser.
+  expect(bodies).toHaveLength(2);
+  expect(bodies[1].id).not.toBe(bodies[0].id);
+  problems.length = 0;
+});
+
+test("an answer lost on the way says it may have arrived, and whatever the reader does next stores it once", async ({
+  page,
+  problems,
+}) => {
+  const bodies = watchSends(page);
+  await toSender(page);
+  // It arrives, and the answer does not.
+  await page.route(
+    "**/api/v1/submissions",
+    async (route) => {
+      await route.fetch();
+      await route.abort("connectionreset");
+    },
+    { times: 1 }
+  );
+  await pressSend(page);
+  await expect(notSent(page)).toContainText(SENDER.notSent({ why: "unsure" }));
+  await expect(notSent(page)).toContainText(SENDER.why({ why: "unsure" }));
+  // The browser keeps nothing of the sender once the boxes are empty.
+  const holds = () =>
+    page.evaluate(() =>
+      [sessionStorage, localStorage].flatMap((s) =>
+        Object.keys(s).filter((key) => /anna|Example Education/i.test(s.getItem(key)!))
+      )
+    );
+  expect(await holds()).toEqual(["rise-your-schools-sender-v1"]);
+  for (const field of ["name", "email", "organisation"] as const) await senderBox(page, field).fill("");
+  expect(await holds()).toEqual([]);
+
+  // Removing it says it may have arrived; the way back, then the form saved as it was, is still the same submission.
+  await toStart(page);
+  await panel(page).getByRole("button", { name: RESULT.remove, exact: true }).click();
+  await expect(panel(page).getByRole("status")).toHaveText(RESULT.removed("Sample School 21", "maybe"));
+  await page.getByRole("button", { name: RESULT.undo }).click();
+  await ownRows(page).getByRole("button").first().click();
+  await panel(page).getByRole("button", { name: RESULT.edit }).click();
+  await submit(page);
+  await sendButton(page).click();
+  await typeSender(page);
+  await pressSend(page);
+  await expect(sentNote(page)).toBeVisible();
+  expect(bodies).toHaveLength(2);
+  expect(bodies[1]).toEqual(bodies[0]);
   problems.length = 0;
 });
 
@@ -1041,7 +1087,7 @@ test("a school changed after it was sent says so, and sends as a new one; removi
   expect(bodies[1].details).toMatchObject({ teachers: 14 });
 
   await panel(page).getByRole("button", { name: RESULT.remove, exact: true }).click();
-  await expect(panel(page).getByRole("status")).toHaveText(RESULT.removed("Sample School 21", true));
+  await expect(panel(page).getByRole("status")).toHaveText(RESULT.removed("Sample School 21", "yes"));
   await expect(panel(page).getByRole("status")).toContainText(RECORD_CHECK_TO);
   expect(bodies).toHaveLength(2);
 });

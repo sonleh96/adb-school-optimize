@@ -36,10 +36,10 @@ export function submissionOf(school: OwnSchool, version: string, sender: Sender)
 
 /** Why it was not sent, in the kinds the panel words differently. */
 export type NotSent =
-  /** No connection, so it never left. */
+  /** The browser had no connection, so it never left. */
   | { readonly why: "offline" }
-  /** No answer in time: it may have arrived. */
-  | { readonly why: "timeout" }
+  /** No answer came back, or none the API wrote: it may have arrived. */
+  | { readonly why: "unsure" }
   /** The API takes no more for now. */
   | { readonly why: "full" }
   /** Sending is off, the API is older than this page, or it is not working. */
@@ -76,15 +76,23 @@ async function refusalOf(response: Response): Promise<NotSent> {
     case 429:
       return { why: "full" };
     default:
-      return { why: "down" };
+      // The API says what is wrong in its own words. A 5xx without them is from something between it and the browser,
+      // which may have lost the API's answer.
+      return { why: response.status >= 500 && !code ? "unsure" : "down" };
   }
 }
 
 async function post(body: object): Promise<Outcome> {
+  if (!navigator.onLine) return { why: "offline" };
+  let token: string | null | undefined;
+  try {
+    token = await getApiAccessToken();
+  } catch (error) {
+    return { why: error instanceof ApiRequestError ? "session" : "down" };
+  }
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), TIMEOUT_MS);
   try {
-    const token = await getApiAccessToken();
     const response = await fetch("/api/v1/submissions", {
       method: "POST",
       headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
@@ -93,12 +101,12 @@ async function post(body: object): Promise<Outcome> {
       signal: stop.signal,
     });
     if (response.status !== 201) return await refusalOf(response);
-    const { received_at: at } = (await response.json()) as { received_at: string };
-    return { sentAt: Number.isNaN(Date.parse(at)) ? new Date().toISOString() : at };
-  } catch (error) {
-    if (stop.signal.aborted) return { why: "timeout" };
-    if (error instanceof ApiRequestError) return { why: "session" };
-    return { why: error instanceof TypeError ? "offline" : "down" };
+    // It is stored, even if the rest of the answer is lost.
+    const at = ((await response.json().catch(() => null)) as { received_at?: string } | null)?.received_at;
+    return { sentAt: at && !Number.isNaN(Date.parse(at)) ? at : new Date().toISOString() };
+  } catch {
+    // A connection that failed on the way out looks the same to the page as one that failed on the way back.
+    return { why: "unsure" };
   } finally {
     clearTimeout(timer);
   }
@@ -115,8 +123,12 @@ function uuid(): string {
 
 /* -------------------------------------------- what is on its way, by school */
 
-/** The id each unsent attempt used and exactly what it sent. Session storage, like the sender it holds. */
-type Attempts = Record<string, { id: string; sent: string }>;
+/**
+ * The last attempt at each school that is not known to be stored: its id, a digest of what it sent, and whether that may
+ * have arrived. The digest tells the same thing sent again from another, and holds none of what was typed, so nothing of
+ * the sender stays here once their boxes are empty. It outlives the school, so one removed and put back keeps its id.
+ */
+type Attempts = Record<string, { id: string; digest: string; unsure: boolean }>;
 let attempts: Attempts | null = null;
 
 function readAttempts(): Attempts {
@@ -140,6 +152,19 @@ function writeAttempts(next: Attempts) {
 const withoutAttempt = (id: string) =>
   Object.fromEntries(Object.entries(readAttempts()).filter(([school]) => school !== id));
 
+/** 64 bits, mixed with the attempt's own random id. `crypto.subtle` is missing on a plain http address. */
+function digestOf(id: string, text: string): string {
+  let [a, b] = [0xdeadbeef, 0x41c6ce57];
+  for (const unit of `${id}${text}`) {
+    const point = unit.codePointAt(0)!;
+    a = Math.imul(a ^ point, 2654435761);
+    b = Math.imul(b ^ point, 1597334677);
+    a ^= b >>> 15;
+    b ^= a >>> 13;
+  }
+  return [a, b].map((half) => (half >>> 0).toString(16).padStart(8, "0")).join("");
+}
+
 export type Sending = "sending" | NotSent;
 let states: ReadonlyMap<string, Sending> = new Map();
 const listeners = new Set<() => void>();
@@ -158,9 +183,10 @@ export const sendings = {
     listeners.add(listener);
     return () => listeners.delete(listener);
   },
-  /** Forgets a school the reader removed, or one they changed, whose last answer was about something else. */
+  /** Whether the research team may have the school though no answer said so. */
+  mayHaveArrived: (id: string) => readAttempts()[id]?.unsure === true,
+  /** Forgets the last answer about a school the reader removed, or changed, so that it was about something else. */
   forget(id: string) {
-    writeAttempts(withoutAttempt(id));
     if (states.has(id) && states.get(id) !== "sending") setState(id, null);
   },
 };
@@ -174,11 +200,15 @@ export async function sendSchool(school: OwnSchool, version: string, sender: Sen
   const body = submissionOf(school, version, sender);
   const sent = JSON.stringify(body);
   const before = readAttempts()[school.id];
-  const id = before?.sent === sent ? before.id : uuid();
-  writeAttempts({ ...readAttempts(), [school.id]: { id, sent } });
+  const id = before && before.digest === digestOf(before.id, sent) ? before.id : uuid();
+  const keep = (unsure: boolean) =>
+    writeAttempts({ ...readAttempts(), [school.id]: { id, digest: digestOf(id, sent), unsure } });
+  // Until there is an answer it may have arrived, and a page closed now never gets one.
+  keep(true);
   setState(school.id, "sending");
   const outcome = await post({ id, ...body });
   if ("why" in outcome) {
+    keep(outcome.why === "unsure" || before?.unsure === true);
     setState(school.id, outcome);
     return null;
   }

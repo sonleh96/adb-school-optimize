@@ -145,7 +145,7 @@ export function SenderStep({
       <div role="alert">
         {notSent ? (
           <div className={css.summary} data-region="not-sent" data-why={notSent.why}>
-            <p>{SENDER.notSent}</p>
+            <p>{SENDER.notSent(notSent)}</p>
             <span>{SENDER.why(notSent)}</span>
           </div>
         ) : null}

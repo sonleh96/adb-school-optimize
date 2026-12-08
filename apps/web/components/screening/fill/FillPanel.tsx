@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 
 import type { BoundCopy } from "@/lib/screening/copy";
 import { formatDay } from "@/lib/screening/copy/format";
-import { YOUR_SCHOOLS } from "@/lib/screening/copy/your-schools";
+import { type Reached, YOUR_SCHOOLS } from "@/lib/screening/copy/your-schools";
 import { useScreeningInputs, useScreeningResults, useScreeningRules } from "@/lib/screening/hooks";
 import { saveFile } from "@/lib/screening/method/export";
 import { PRIMARY_RULE } from "@/lib/screening/rule-pair";
@@ -15,7 +15,7 @@ import { type Draft, FORM_FIELDS, type FormSchool, draftFor } from "@/lib/your-s
 import { type OwnSchool, type Study, readStudy, standingsOf } from "@/lib/your-schools/ranks";
 import { ownSchoolLink, ownSchoolsCsv } from "@/lib/your-schools/send";
 import { checkSender, senderStore } from "@/lib/your-schools/sender";
-import { ownSchoolsStore } from "@/lib/your-schools/store";
+import { ownSchoolsStore, sameEntry } from "@/lib/your-schools/store";
 import { sendSchool, sendings } from "@/lib/your-schools/submit";
 
 import { useActed } from "../guide/GuidanceProvider";
@@ -121,13 +121,17 @@ function StudyPanel({ copy, docked, narrow, onNotify, study }: PanelProps & { st
   const openCard = (id: string) => store.setState({ school: id as SchoolKey, fill: null });
   const save = (school: OwnSchool, draft: string) => {
     const got = standingsOf(study, [...own.filter((s) => s.id !== school.id), school]).get(school.id);
+    const before = own.find((s) => s.id === school.id);
     ownStore.save(school);
-    sendings.forget(school.id);
+    if (!before || !sameEntry(before, school)) sendings.forget(school.id);
     drafts.drop(draft);
     if (school.kind === "new") drafts.showAdded(school.id);
     setNotice(typeof got === "object" ? { text: RESULT.said(school.name, got.rank), undo: [] } : null);
   };
-  const remove = (gone: readonly OwnSchool[], text: string) => {
+  const remove = (gone: readonly OwnSchool[], words: (sent: Reached) => string) => {
+    const text = words(
+      gone.some((s) => s.sent) ? "yes" : gone.some((s) => sendings.mayHaveArrived(s.id)) ? "maybe" : "no"
+    );
     ownStore.remove(gone.map((s) => s.id));
     gone.forEach((s) => {
       drafts.drop(s.id);
@@ -218,7 +222,7 @@ function StudyPanel({ copy, docked, narrow, onNotify, study }: PanelProps & { st
             sending={fill === "send"}
             onSending={setSending}
             onSave={(school) => save(school, onId)}
-            onRemove={(school) => remove([school], RESULT.removed(school.name, !!school.sent))}
+            onRemove={(school) => remove([school], (sent) => RESULT.removed(school.name, sent))}
             onSent={(at) => setNotice({ text: RESULT.sentOn(formatDay(new Date(at))), undo: [] })}
             onOpenCard={openCard}
             onOpenOwn={(school) => (school.kind === "study" ? openStudy(school.id) : openAdded(school.id))}
@@ -241,16 +245,8 @@ function StudyPanel({ copy, docked, narrow, onNotify, study }: PanelProps & { st
             onOpenAdded={openAdded}
             onOpenCard={openCard}
             onDiscard={drafts.drop}
-            onRemove={(school) => remove([school], RESULT.removed(school.name, !!school.sent))}
-            onRemoveAll={() =>
-              remove(
-                own,
-                RESULT.removedAll(
-                  own.length,
-                  own.some((s) => s.sent)
-                )
-              )
-            }
+            onRemove={(school) => remove([school], (sent) => RESULT.removed(school.name, sent))}
+            onRemoveAll={() => remove(own, (sent) => RESULT.removedAll(own.length, sent))}
             onDownload={download}
           />
         )}
