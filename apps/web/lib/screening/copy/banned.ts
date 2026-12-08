@@ -10,8 +10,8 @@ export const BANNED = Object.freeze([
     why: "The urgency rating is described as hazard-related, but how it was made has not been traced. Only say what leaving it out does not say, about real hazards.",
   },
   {
-    pattern: /\bflood(?!ed vegetation)/i,
-    why: "Land cover is a share of water and flooded vegetation, not a flood measure.",
+    pattern: /\bflood(?!ed vegetation| data that could replace it\b)/i,
+    why: "Land cover is a share of water and flooded vegetation, not a flood measure. Flood data is named only to say why it does not replace the urgency rating.",
   },
   { pattern: /\b(un)?safe\b/i, why: "The screen does not establish site safety." },
   { pattern: /\bdanger/i, why: "Same reason as safety." },
