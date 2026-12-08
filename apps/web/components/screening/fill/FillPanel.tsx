@@ -21,10 +21,10 @@ import { sendSchool, sendings } from "@/lib/your-schools/submit";
 import { useActed } from "../guide/GuidanceProvider";
 import base from "../screening.module.css";
 import { useWorkspaceState, useWorkspaceStore } from "../WorkspaceProvider";
-import { FillFrame } from "./mount";
 import { ResultView } from "./ResultView";
 import { SchoolForm } from "./SchoolForm";
 import { SenderStep } from "./SenderStep";
+import { FillFrame } from "./slot";
 import { StartView } from "./StartView";
 import css from "./fill.module.css";
 
@@ -67,6 +67,7 @@ function useStudy() {
 interface PanelProps {
   copy: BoundCopy;
   docked: boolean;
+  narrow: boolean;
   onNotify: (message: string) => void;
 }
 
@@ -80,7 +81,7 @@ export function FillPanel(props: PanelProps) {
   const { study, failed, retry } = useStudy();
   if (study) return <StudyPanel {...props} study={study} />;
   return (
-    <FillFrame copy={copy} docked={docked}>
+    <FillFrame copy={copy} docked={docked} label={YOUR_SCHOOLS.title}>
       {failed ? (
         <div className={base.fullState} role="alert">
           <p>{copy.LAYOUT.loadFailed}</p>
@@ -97,9 +98,9 @@ export function FillPanel(props: PanelProps) {
   );
 }
 
-function StudyPanel({ copy, docked, onNotify, study }: PanelProps & { study: Study }) {
+function StudyPanel({ copy, docked, narrow, onNotify, study }: PanelProps & { study: Study }) {
   const store = useWorkspaceStore();
-  const { fill, school: chosen } = useWorkspaceState();
+  const { fill, school: chosen, pane } = useWorkspaceState();
   const ownStore = ownSchoolsStore();
   const { schools: own, kept } = useSyncExternalStore(ownStore.subscribe, ownStore.snapshot);
   const drafts = draftsStore();
@@ -156,12 +157,27 @@ function StudyPanel({ copy, docked, onNotify, study }: PanelProps & { study: Stu
     : !chosen && fill !== "open"
       ? { kind: "new", saved: saved?.kind === "new" ? saved : null }
       : null;
-  const onId = on ? (on.kind === "study" ? on.record.id : (on.saved?.id ?? NEW_DRAFT)) : null;
+  // An added school another tab has removed keeps its place here while this tab holds something typed for it: the form
+  // goes on, and saving it adds the school again. With nothing typed there is nothing left to show.
+  const orphan = on?.kind === "new" && !on.saved && added !== null;
+  const typedFor = orphan && unfinished.some((item) => item.id === added);
+  const onId = on
+    ? on.kind === "study"
+      ? on.record.id
+      : (on.saved?.id ?? (typedFor ? added : NEW_DRAFT))
+    : null;
+  useEffect(() => {
+    if (orphan && !typedFor) {
+      drafts.showAdded(null);
+      store.setState({ school: null, fill: "open" });
+    }
+  }, [orphan, typedFor, drafts, store]);
 
   return (
     <FillFrame
       copy={copy}
       docked={docked}
+      label={YOUR_SCHOOLS.title}
       back={
         fill === "send"
           ? { label: SENDER.back, onClick: () => setSending(false) }
@@ -219,6 +235,7 @@ function StudyPanel({ copy, docked, onNotify, study }: PanelProps & { study: Stu
             own={own}
             standings={standings}
             unfinished={unfinished}
+            where={!docked ? "list" : narrow && pane === "list" ? "here" : "map"}
             undoing={!!notice?.undo.length}
             onOpenStudy={openStudy}
             onOpenAdded={openAdded}

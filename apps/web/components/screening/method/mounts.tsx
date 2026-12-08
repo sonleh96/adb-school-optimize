@@ -53,7 +53,7 @@ const loadExport = once(() => import("../export/layer"));
 
 /**
  * A chunk's exports, once `wanted` has held or `load` has been called (the switch pointed at, for one). `failed` holds
- * after a load that did not arrive, until `load` tries again.
+ * after a load that did not arrive, until `load` or a connection that comes back tries again.
  */
 export function useChunk<T>(load: () => Promise<T>, wanted: boolean) {
   const [mod, setMod] = useState<T | null>(null);
@@ -67,6 +67,10 @@ export function useChunk<T>(load: () => Promise<T>, wanted: boolean) {
   }, [load]);
   useEffect(() => {
     if (wanted && !mod && !failed) start();
+    if (!failed) return;
+    // The connection that dropped it is back.
+    addEventListener("online", start);
+    return () => removeEventListener("online", start);
   }, [wanted, mod, failed, start]);
   return { mod, failed, load: start };
 }

@@ -116,10 +116,11 @@ export function GuidanceLayer({
   // On a phone the start list sits at the top of the list region and scrolls with it, so it covers nothing and
   // nothing covers it. A guide's steps keep the map band, where they point at the map and the list below.
   // On a narrow screen Start here is a short card at the head of the list region, whichever of List and Map shows. A
-  // school's card, or the panel that completes one, takes the list region's place, so with either open Start here takes
-  // the band, where it can still be reached (as All guides does from a guide that opened a card).
+  // school's card takes the list region's place, so with a card open Start here takes the band, where it can still be
+  // reached (as All guides does from a guide that opened a card). The panel that completes a school has a form to fill
+  // in, which a short window has no room for beside the band, so there the guides fold away until it closes.
   const { school, fill } = useWorkspaceState();
-  const inflow = data.mode === "narrow" && state.rail.kind === "start" && !school && !fill;
+  const inflow = data.mode === "narrow" && state.rail.kind === "start" && !school;
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => {
     setSlot(inflow ? (root?.querySelector<HTMLElement>('[data-slot="start-slot"]') ?? null) : null);
@@ -149,7 +150,7 @@ export function GuidanceLayer({
       ) : (
         <ClearOfActions root={root} rail={frame.rail ?? 0} />
       )}
-      {railOpen && (!inflow || slot)
+      {railOpen && !(fill && data.mode === "narrow") && (!inflow || slot)
         ? placed(
             <div
               className={styles.rail}

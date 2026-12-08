@@ -29,6 +29,8 @@ import { type PlainList, plainRows } from "@/lib/screening/workspace/plain-list"
 import type { ListView, QueueGrouping } from "@/lib/screening/workspace/state";
 
 import { FindPanel, type FindPatch, FindStatus, FindToggle } from "./Find";
+import { FillSlot } from "./fill/slot";
+import { Printout } from "./Printout";
 import { scrollPanelTo } from "./guide/dom";
 import { ActionsMenu, GuidanceLayer, HelpMenu } from "./guide/GuidanceLayer";
 import { GuidanceProvider, RailBoot, useGuidanceFrame, useLayerStore } from "./guide/GuidanceProvider";
@@ -226,7 +228,6 @@ function useKeyboardLast(root: React.RefObject<HTMLElement | null>): boolean {
 // The row of home, the charts page and the guides, and the ways in to the panel that completes or adds a school, come in
 // a chunk of their own, asked for as the workspace mounts: the first load has no room for them.
 const loadNav = once(() => import("./WorkspaceNav"));
-const loadPrint = once(() => import("./Printout"));
 
 type NavChunk = Awaited<ReturnType<typeof loadNav>> | null;
 
@@ -543,7 +544,8 @@ function Workspace() {
     (key: SchoolKey | null) =>
       store.setState({
         school: key,
-        fill: store.snapshot().fill && incomplete.some((row) => row.school.school_key === key) && "open",
+        fill:
+          store.snapshot().fill && incomplete.some((row) => row.school.school_key === key) ? "open" : null,
       }),
     [store, incomplete]
   );
@@ -660,8 +662,9 @@ function Workspace() {
     : found
       ? incomplete.filter((row) => admits(row, filters))
       : incomplete;
-  // The printout waits until the list has painted, so it never delays the first school.
-  const Print = useChunk(loadPrint, useAfterPaint(ready)).mod?.Printout;
+  // The printout waits until the list has painted, so it never delays the first school. Its script is in the first
+  // load: the browser's own Print cannot wait for a chunk, and the print styles hide everything else.
+  const printReady = useAfterPaint(ready);
   const queueStatus =
     found && shown ? copy.LAYOUT.findShowing(queued.length, incomplete.length, "queue", findWords) : null;
   // The sheet's Print the list prints the list the sheet shows: the schools in order.
@@ -831,7 +834,11 @@ function Workspace() {
       data-pane={state.pane}
       // The guide rail holds the narrow layout's band: a step, or Start here while a card covers the list region.
       data-rail-band={
-        guidance.stepping ? "step" : guidance.railOpen && (state.school || state.fill) ? "start" : undefined
+        guidance.stepping && !state.fill
+          ? "step"
+          : guidance.railOpen && state.school && !state.fill
+            ? "start"
+            : undefined
       }
       data-instant={keyboard || undefined}
       data-gloss={guidance.glossary || undefined}
@@ -1205,9 +1212,7 @@ function Workspace() {
         {footFirst ? null : mapFoot}
 
         {filling ? (
-          chunk ? (
-            <chunk.FillSlot copy={copy} docked={layout.docked} onNotify={notify} />
-          ) : null
+          <FillSlot copy={copy} docked={layout.docked} narrow={mode === "narrow"} onNotify={notify} />
         ) : selectedSchool && shown ? (
           <SchoolCard
             key={shown.rule}
@@ -1240,8 +1245,8 @@ function Workspace() {
       <p className={styles.toast} role="status" aria-live="polite" data-on={toast ? "" : undefined}>
         {toast?.message}
       </p>
-      {Print && shown ? (
-        <Print
+      {printReady && shown ? (
+        <Printout
           shown={shown}
           list={plainList}
           queue={printQueue ? { rows: queued, status: queueStatus } : null}
