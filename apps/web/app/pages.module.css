@@ -1,5 +1,5 @@
 /*
- * The public pages beside the homepage: the method, about and privacy. They sit inside the homepage's `.page`, so
+ * The public pages beside the homepage: the method, the guide, about and privacy. They sit inside the homepage's `.page`, so
  * they read its tokens (colours, corners, type) and keep its masthead and footer; this file sets only the reading
  * column. It adds no colour: text is the homepage's inks on its paper, white and tint, whose contrast
  * tests/screening/tokens.test.ts checks.
@@ -39,6 +39,13 @@
   font-size: 16px;
   line-height: 1.55;
 }
+.action {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  align-items: center;
+  margin-top: 26px;
+}
 
 /* The contents beside the reading column on a wide screen, above it on a narrower one. */
 .layout {
@@ -65,6 +72,9 @@
     position: sticky;
     top: 24px;
     margin-top: 40px;
+    /* A long page's contents scroll on their own, so the last entry is reachable from anywhere on the page. */
+    max-height: calc(100dvh - 48px);
+    overflow-y: auto;
   }
 }
 .contents ol {
@@ -82,6 +92,23 @@
   text-decoration: underline;
   text-decoration-color: var(--hair);
   text-underline-offset: 4px;
+}
+/* The sections inside each section, beside the text only: above it on a narrow screen they would push it far down. */
+.contents ol ol {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .contents ol ol {
+    display: grid;
+    margin: 0 0 8px;
+    padding-left: 12px;
+    border-left: 1px solid var(--hair);
+  }
+  .contents ol ol a {
+    padding-block: 3px;
+    font-size: 14px;
+    color: var(--ink-2);
+  }
 }
 @media (hover: hover) and (pointer: fine) {
   .contents a:hover {

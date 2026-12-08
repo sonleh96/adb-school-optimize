@@ -77,7 +77,11 @@ export default function MethodPage() {
         </ol>
       </Section>
 
-      <Section id={full.id} title={full.title} paragraphs={[full.lead]} />
+      <Section id={full.id} title={full.title} paragraphs={[full.lead]}>
+        <p className={styles.text}>
+          {full.guide} <a href={PUBLIC_PAGES.guide.href}>{PUBLIC_PAGES.guide.label}</a>
+        </p>
+      </Section>
 
       {full.sections.map((section) => (
         <Section key={section.id} id={section.id} title={section.title}>
