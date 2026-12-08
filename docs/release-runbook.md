@@ -214,8 +214,8 @@ Read the rows in the editor, or import an export with every column set to text.
 A sender can type anything into a text box, and a spreadsheet that opens the editor's CSV directly would run a cell that starts with `=`, `+`, `-` or `@`.
 
 Write what you found in `review_note` and the time in `reviewed_at`.
-No status changes the list.
-Accepted details reach it only when someone adds them to the study's files and loads a new input version.
+Accepting a row changes nothing in the app by itself, and neither does any other status.
+Confirmed details reach the list only when someone adds them to the study's files, loads a new input version and makes it the default.
 Change only those columns and `status`.
 When Postgres refuses a value, such as a `status` that is not in the table above, it writes the whole row to its log, with the sender's name and email, and the project's log pages show it.
 
