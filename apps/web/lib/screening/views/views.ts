@@ -89,8 +89,8 @@ export function cleanName(raw: string): string {
 }
 
 /**
- * The URL state a view keeps: every workspace key, less what only passes. The pointer's school, an open sheet and an
- * open popover are not part of a screen to come back to. The rule is written even when it is the default, so the
+ * The URL state a view keeps: every workspace key, less what only passes. The pointer's school, an open sheet or
+ * popover and the panel that completes a school are not part of a screen to come back to. The rule is written even when it is the default, so the
  * view keeps its rule if the default changes; a view kept without one opens on the default of the day.
  */
 export function viewQuery(state: WorkspaceState, known: Pick<Known, "defaultRule">): string {
@@ -98,6 +98,7 @@ export function viewQuery(state: WorkspaceState, known: Pick<Known, "defaultRule
     ...state,
     rule: shownRule(state, known),
     hover: null,
+    fill: null,
     panel: null,
     pack: false,
     pop: null,

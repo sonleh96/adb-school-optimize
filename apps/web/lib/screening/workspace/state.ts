@@ -5,6 +5,8 @@
  * is when cleared, and how it is written back. `applyPatch` is the only way the state changes, so the rules that hold
  * across keys live in one place (`normalise`):
  *  - an invalid value is ignored and the key keeps its value; `null` clears it to its default;
+ *  - choosing or clearing a school closes the panel that completes one, unless the caller says it stays, so a guide, a
+ *    saved view or the method details open the school's card as they always did;
  *  - the rule being compared with is never the rule being shown;
  *  - a value the loaded data does not know (a rule the API has no run for, a school not in the list) is invalid once
  *    the data is known, and accepted until then, so a pasted link survives the page's first render. A rule the
@@ -24,6 +26,12 @@ export type Mode = "screen" | "compare";
 export type Pop = "layers" | "filter" | "pickA" | "pickB" | "rules";
 /** What the narrow layout shows under its top bar: the list alone, or the map band over the list. */
 export type Pane = "list" | "map";
+/**
+ * The panel that completes or adds a school, in the card's slot: `open` on the school chosen, a record to verify, or on
+ * the choice of one when none is; `new` on a school from outside the study. The address names no more than that: what a
+ * reader types stays out of it.
+ */
+export type Fill = "open" | "new";
 /** The map layers the method details can hide. */
 export type MapLayer = "ranked" | "numerals" | "range" | "queue" | "provinces" | "districts";
 const MAP_LAYERS: readonly MapLayer[] = ["ranked", "numerals", "range", "queue", "provinces", "districts"];
@@ -49,6 +57,7 @@ export interface WorkspaceState {
   readonly school: SchoolKey | null;
   /** A school shown as if the pointer were on it. The guides use it to point at a school without opening it. */
   readonly hover: SchoolKey | null;
+  readonly fill: Fill | null;
   readonly view: ListView;
   readonly qgroup: QueueGrouping;
   /** Where range schools sit: at the lower end of their scores (the research team's main order) or the upper end. */
@@ -106,6 +115,7 @@ export const DEFAULT_STATE: WorkspaceState = Object.freeze({
   compare: null,
   school: null,
   hover: null,
+  fill: null,
   view: "ranked",
   qgroup: "province",
   place: "lower",
@@ -279,6 +289,7 @@ export const KEYS: { readonly [K in StateKey]: KeyDef<WorkspaceState[K]> } = {
   pack: flag,
   n: lengthKey<TopLength>(20, 10, 20, 30),
   school: schoolKey,
+  fill: { parse: oneOf<Fill>("open", "new"), write: (value) => value },
   hover: schoolKey,
   // A popover is a passing state: a link never opens one.
   pop: { parse: oneOf<Pop>("layers", "filter", "pickA", "pickB", "rules"), write: () => null },
@@ -347,7 +358,7 @@ function withRuleNames(patch: Patch): Patch {
 
 /** The state after `patch`. Keys not named keep their value; an invalid value is ignored; `null` clears. */
 export function applyPatch(state: WorkspaceState, input: Patch, known: Known): WorkspaceState {
-  const patch = withRuleNames(input);
+  const patch = withRuleNames("school" in input ? { fill: null, ...input } : input);
   let next: WorkspaceState = state;
   for (const key of STATE_KEYS) {
     if (!(key in patch)) continue;

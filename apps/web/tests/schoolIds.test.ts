@@ -76,7 +76,7 @@ describe("a link from before permanent IDs", () => {
       pushState: () => {
         throw new Error("nothing is opened here");
       },
-      back: () => {
+      go: () => {
         throw new Error("nothing is closed here");
       },
     };
