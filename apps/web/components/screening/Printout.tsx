@@ -11,8 +11,8 @@ import type { ShownList } from "./useScreeningData";
 
 /**
  * The printout: the list on screen, whole and filtered, under the lines that say what it is: the schools in order, then
- * the records to verify, as the screen shows them. It comes in its own chunk once the list has painted, so it never
- * delays the first school.
+ * the records to verify, as the screen shows them. It is in the first load, so that the
+ * browser's own Print, which waits for nothing, always has the whole list.
  */
 export function Printout({
   shown,

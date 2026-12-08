@@ -12,6 +12,7 @@
  */
 import { describe, expect, it } from "vitest";
 
+import { SHEET } from "@/lib/screening/copy/sheet-words";
 import * as copy from "@/lib/screening/copy";
 import { LAYOUT, copyFor, textOf } from "@/lib/screening/copy";
 import { METHOD, buildMethod } from "@/lib/screening/copy/method";
@@ -53,30 +54,30 @@ describe("the locality chip", () => {
 
 describe("the words for a comparison and the top-list file that are loading, and for the school column", () => {
   it("say which thing is loading, each its own, in clean text", () => {
-    const loading = [LAYOUT.loading, LAYOUT.loadingComparison, LAYOUT.loadingTopList];
+    const loading = [LAYOUT.loading, SHEET.loadingComparison, SHEET.loadingTopList];
     expect(new Set(loading).size).toBe(loading.length);
-    for (const t of [LAYOUT.loadingComparison, LAYOUT.loadingTopList, LAYOUT.schoolHead])
+    for (const t of [SHEET.loadingComparison, SHEET.loadingTopList, LAYOUT.schoolHead])
       expect(textProblems(t, { sentence: false }), t).toEqual([]);
   });
 });
 
 describe("the words the export sheet, the compare map and chart, and the missing-detail chips read", () => {
   it("say that the file is not cut by remoteness, in one plain sentence", () => {
-    expect(textProblems(LAYOUT.fileNotByRemoteness), LAYOUT.fileNotByRemoteness).toEqual([]);
+    expect(textProblems(SHEET.fileNotByRemoteness), SHEET.fileNotByRemoteness).toEqual([]);
   });
 
   it("name the plain download from the rule's plain label and the length, with no rule letters", () => {
-    expect(LAYOUT.topListFileName(20, "Combined factors, with urgency")).toBe(
+    expect(SHEET.topListFileName(20, "Combined factors, with urgency")).toBe(
       "rise-png-top-20-combined-factors-with-urgency.csv"
     );
-    expect(LAYOUT.topListFileName(10, "Need first, no urgency")).toBe(
+    expect(SHEET.topListFileName(10, "Need first, no urgency")).toBe(
       "rise-png-top-10-need-first-no-urgency.csv"
     );
     // Accents go, a letter in brackets (a rule's letter) goes, and nothing a file name cannot hold stays.
-    expect(LAYOUT.topListFileName(30, 'Équipe / mix (S0): "a" b')).toBe("rise-png-top-30-equipe-mix-a-b.csv");
+    expect(SHEET.topListFileName(30, 'Équipe / mix (S0): "a" b')).toBe("rise-png-top-30-equipe-mix-a-b.csv");
     for (const rule of copy.RULE_IDS)
       for (const n of [10, 20, 30])
-        expect(LAYOUT.topListFileName(n, copy.ruleLabel(rule)), `${rule} ${n}`).toMatch(
+        expect(SHEET.topListFileName(n, copy.ruleLabel(rule)), `${rule} ${n}`).toMatch(
           /^rise-png-top-\d+(?:-[a-z]{2,})+\.csv$/
         );
   });

@@ -18,6 +18,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { SHEET } from "@/lib/screening/copy/sheet-words";
 import * as copy from "@/lib/screening/copy";
 import { bindCopy, copyFor } from "@/lib/screening/copy";
 import * as later from "@/lib/screening/copy/later";
@@ -202,7 +203,7 @@ describe("every fixed string follows the writing rules", () => {
       "researchFailed",
       "afterDownloadPlain",
     ]);
-    for (const [k, v] of Object.entries(copy.LAYOUT)) {
+    for (const [k, v] of Object.entries({ ...copy.LAYOUT, ...SHEET })) {
       // A file name is a name, not a sentence; its own test checks it.
       if (k === "topListFileName" || k === "listFileName") continue;
       const text = typeof v === "function" ? (v as (...a: unknown[]) => string)(...LAYOUT_ARGS[k]) : v;
