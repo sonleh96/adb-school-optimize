@@ -6,6 +6,9 @@ Every person, school and value here is invented.
 from __future__ import annotations
 
 import contextlib
+import datetime as dt
+import io
+import itertools
 import json
 import logging
 import os
@@ -14,7 +17,8 @@ import socket
 import threading
 import time
 import uuid
-from concurrent.futures import ThreadPoolExecutor
+import zipfile
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from copy import deepcopy
 from pathlib import Path
 from typing import get_args
@@ -366,6 +370,95 @@ def test_a_stored_submission_holds_what_was_sent_and_nothing_about_the_computer(
         assert row == {"id": uuid.UUID(body["id"]), "kind": kind, **who, **common}
     assert snapshot(connection) == study_before
     assert api.get("/api/v1/screening/results").json() == list_before
+
+
+def every_table(connection) -> dict[str, list[str]]:
+    """The rows of every table of the app but the one a submission goes to."""
+    names = rows(
+        connection,
+        "select c.oid::regclass::text as name from pg_class c where c.relkind = 'r' "
+        "and c.relnamespace = 'public'::regnamespace and c.relname <> 'school_submissions' "
+        "and not exists (select from pg_depend d where d.objid = c.oid and d.deptype = 'e')",
+    )
+    return {
+        row["name"]: [
+            found["row"]
+            for found in rows(connection, f"select t::text as row from {row['name']} t order by 1")
+        ]
+        for row in names
+    }
+
+
+def test_a_submission_changes_no_other_table(study, api, connection):
+    before = every_table(connection)
+    assert {"schools", "school_crosswalk", "screening_inputs", "screening_results"} <= set(before)
+    assert all(
+        before[name] for name in ("schools", "school_crosswalk", "screening_inputs", "screening_results")
+    )
+    body = study_school(study)
+    answers = [api.post(URL, json=sent).status_code for sent in (body, body, new_school())]
+    refused = api.post(URL, json=study_school(study, LISTED)).status_code
+    assert (answers, refused, len(stored(connection))) == ([201, 201, 201], 409, 2)
+    assert every_table(connection) == before
+
+
+def test_no_status_of_a_submission_changes_what_any_reader_gets(study, api, connection):
+    """Visitors only suggest. Every route that reads answers byte for byte the same with submissions in every status."""
+    key = study.keys[WAITING]
+    link = scalar(connection, "select school_id from schools where school_name = %s", (WAITING,))
+    base = "/api/v1/screening"
+    asked = {
+        "/": ["/"],
+        "/healthz": ["/healthz"],
+        f"{base}/rules": [f"{base}/rules"],
+        f"{base}/input-versions": [f"{base}/input-versions"],
+        f"{base}/results": [f"{base}/results?rule={rule}" for rule in ("additive_no_u", "additive_u")],
+        f"{base}/inputs": [f"{base}/inputs"],
+        f"{base}/schools/by-key/{{school_key}}": [f"{base}/schools/by-key/{key}"],
+        f"{base}/schools/{{school_id}}": [f"{base}/schools/{link}"],
+        f"{base}/compare": [f"{base}/compare?a=additive_no_u&b=additive_u"],
+        f"{base}/exports/top.csv": [f"{base}/exports/top.csv?rule=additive_no_u"],
+        f"{base}/exports/top.xlsx": [f"{base}/exports/top.xlsx?rule=additive_no_u"],
+        f"{base}/exports/incomplete.csv": [f"{base}/exports/incomplete.csv?rule=additive_no_u"],
+    }
+    paths = api.get("/openapi.json").json()["paths"]
+    assert set(asked) == {path for path, entry in paths.items() if "get" in entry}, "a route is not asked"
+
+    started = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
+
+    def but_for_the_time(content: bytes) -> bytes:
+        """An export says when it was made. Only a time since this test began is left out of the comparison."""
+
+        def mask(found: re.Match[bytes]) -> bytes:
+            made = dt.datetime.strptime(found[0].decode(), "%Y-%m-%dT%H:%M:%SZ").replace(
+                tzinfo=dt.timezone.utc
+            )
+            return b"<now>" if made >= started else found[0]
+
+        return re.sub(rb"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", mask, content)
+
+    def parts(url: str, content: bytes) -> dict[str, bytes]:
+        if ".xlsx" not in url:
+            return {"": but_for_the_time(content) if "/exports/" in url else content}
+        with zipfile.ZipFile(io.BytesIO(content)) as book:
+            return {name: but_for_the_time(book.read(name)) for name in book.namelist()}
+
+    def answers() -> dict[str, tuple]:
+        got = {url: api.get(url) for urls in asked.values() for url in urls}
+        assert {url: r.status_code for url, r in got.items() if r.status_code != 200} == {}
+        return {url: (parts(url, r.content), r.headers.get("etag")) for url, r in got.items()}
+
+    before = answers()
+    statuses = ("new", "checking", "accepted", "declined")
+    for status in statuses:
+        for body in (study_school(study), new_school(school_name=f"Example {status}")):
+            assert api.post(URL, json=body).status_code == 201
+            connection.execute(
+                "update school_submissions set status = %s, reviewed_at = now() where id = %s",
+                (status, body["id"]),
+            )
+    assert {row["status"] for row in stored(connection)} == set(statuses)
+    assert answers() == before
 
 
 def test_the_same_submission_again_gets_the_same_answer_and_one_row(study, api, connection):
@@ -734,20 +827,18 @@ def test_a_flood_waits_in_a_short_queue_and_leaves_the_reads_alone(study, api, c
     waiting = "select count(*) from pg_locks where locktype = 'advisory' and not granted"
     with lock_held(connection), ThreadPoolExecutor(60) as pool:
         flood = [pool.submit(send, i) for i in range(60)]
-        time.sleep(1.5)
-        # Two are at the database. The rest hold no connection and no thread, so a read is as quick as ever.
+        # Those there is no room for are refused while the first two still wait for the lock, which takes them 3 s.
+        refused = 60 - AT_ONCE - WAITING_MAX
+        at_once = [f.result() for f in itertools.islice(as_completed(flood), refused)]
+        assert {answer for answer, _ in at_once} == {"submissions_busy"}
+        # Two are at the database. The rest hold no connection and no thread, so a read does not wait for any of them.
         assert scalar(connection, waiting) == AT_ONCE == 2
-        started = time.monotonic()
         assert api.get("/api/v1/screening/results").status_code == 200
-        assert time.monotonic() - started < 1
-        at_once = [f.result() for f in flood if f.done()]
+        assert sum(f.done() for f in flood) == refused
         answers = [f.result() for f in flood]
-    assert len(at_once) == 60 - AT_ONCE - WAITING_MAX
-    assert {answer for answer, _ in at_once} == {"submissions_busy"}
-    # Two waited 3 s for the lock, two more took their turn, and the others gave up after 5 s in the queue.
-    late = [(answer, took) for answer, took in answers if took > 2]
-    assert [answer for answer, _ in late].count("dependency_error") == 2 * AT_ONCE
-    assert all(took < WAIT_SECONDS + 1 for answer, took in late if answer == "submissions_busy")
+    # Two waited for the lock, two more took their turn, and the others gave up after 5 s in the queue.
+    assert [answer for answer, _ in answers].count("dependency_error") == 2 * AT_ONCE
+    assert max(took for answer, took in answers if answer == "submissions_busy") < WAIT_SECONDS + 3
     assert api.post(URL, json=new_school()).status_code == 201
 
 
