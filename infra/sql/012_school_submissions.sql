@@ -67,23 +67,31 @@ create table if not exists school_submissions (
         and char_length(contributor_email) <= 254
         and char_length(contributor_organisation) <= 120
     ),
+    -- Each text has a character that shows. The set is the API's UNSEEN (app/models/submissions.py): spaces, what Unicode
+    -- says to ignore when drawing, and the blank braille cell. Written out, because what \s means depends on the locale.
+    -- The texts are joined by line breaks, which none may hold, so a blank one is nothing but the set between two breaks.
     constraint submission_text_not_blank check (
-        school_name !~ '^\s*$'
-        and province !~ '^\s*$'
-        and district !~ '^\s*$'
-        and input_version !~ '^\s*$'
-        and contributor_name !~ '^\s*$'
-        and contributor_organisation !~ '^\s*$'
+        concat(
+            E'\n',
+            concat_ws(
+                E'\n',
+                school_name, province, district, input_version, contributor_name, contributor_organisation
+            ),
+            E'\n'
+        ) !~ '\n[\u0001-\u0020\u007f-\u00a0\u00ad\u034f\u061c\u115f-\u1160\u1680\u17b4-\u17b5\u180b-\u180f\u2000-\u200f\u2028-\u202f\u205f-\u206f\u2800\u3000\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufffb\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0000-\U000e0fff]*\n'
     ),
-    -- Control characters and the two line separators Unicode keeps apart from them.
+    -- The API's REFUSED: control characters, the two line separators Unicode keeps apart from them, and the characters
+    -- that change the direction of the text around them.
     constraint submission_text_on_one_line check (
         concat(
             school_name, province, district, input_version,
             contributor_name, contributor_email, contributor_organisation
-        ) !~ '[\u0001-\u001f\u007f-\u009f\u2028\u2029]'
+        ) !~ '[\u0001-\u001f\u007f-\u009f\u061c\u200e-\u200f\u2028-\u202e\u2066-\u2069]'
     ),
     -- One @ with text on both sides, a dot after it and no spaces, as the form asks; nothing stricter.
-    constraint submission_email_shape check (contributor_email ~ '^[^\s@]+@[^\s@]*\.[^\s@]*$')
+    constraint submission_email_shape check (
+        contributor_email ~ '^[^\u0020\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000@]+@[^\u0020\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000@]*\.[^\u0020\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000@]*$'
+    )
 );
 
 comment on table school_submissions is 'What readers sent the research team about a school. Holds personal details: never export it to a public place.';

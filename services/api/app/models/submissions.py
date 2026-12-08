@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import datetime as dt
 import re
-import unicodedata
 import uuid
 from typing import Annotated, Literal
 
@@ -30,15 +29,34 @@ NAME_MAX = 100
 EMAIL_MAX = 254
 ORGANISATION_MAX = 120
 
-# Control characters, the line and paragraph separators, and half characters, which no database text can hold.
-REFUSED_CATEGORIES = frozenset({"Cc", "Zl", "Zp", "Cs"})
+# Code points in hexadecimal, written the same way in ``limits.ts``; a test holds the two and the table together.
+#
+# Refused anywhere in a text: control characters, the line and paragraph separators, half characters, and the 12
+# characters that change the direction of the text around them, which can make a name read as another.
+REFUSED = "0000-001F 007F-009F 061C 200E-200F 2028-202E 2066-2069 D800-DFFF"
+# Those that show nothing: spaces, the characters Unicode says to ignore when drawing, and the blank braille cell.
+# A text needs one character that is not among them. The joiners are, so a name may hold them, as some scripts need.
+UNSEEN = (
+    "0000-0020 007F-00A0 00AD 034F 061C 115F-1160 1680 17B4-17B5 180B-180F 2000-200F 2028-202F 205F-206F 2800 3000 "
+    "3164 FE00-FE0F FEFF FFA0 FFF0-FFFB 1BCA0-1BCA3 1D173-1D17A E0000-E0FFF"
+)
+
+
+def _characters(ranges: str, other: str = "") -> re.Pattern[str]:
+    """One character of ``ranges``; with ``other="^"``, one that is not."""
+    points = re.sub(r"[0-9A-F]+", lambda match: f"\\U{match[0]:0>8}", ranges)
+    return re.compile(f"[{other}{points.replace(' ', '')}]")
+
+
+REFUSED_CHARACTER = _characters(REFUSED)
+VISIBLE_CHARACTER = _characters(UNSEEN, "^")
 EMAIL = re.compile(r"[^\s@]+@[^\s@]*\.[^\s@]*")
 
 
 def _one_clean_line(value: str) -> str:
-    if any(unicodedata.category(ch) in REFUSED_CATEGORIES for ch in value):
+    if REFUSED_CHARACTER.search(value):
         raise PydanticCustomError("control_characters", "must be one line of ordinary characters")
-    if not value.strip():
+    if not VISIBLE_CHARACTER.search(value):
         raise PydanticCustomError("blank", "must not be blank")
     if value != value.strip():
         raise PydanticCustomError("untrimmed", "must not start or end with a space")

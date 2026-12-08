@@ -48,7 +48,9 @@ A `new` school adds `school_name`, `province` and `district`.
 | 409 `school_in_list`, `school_not_in_study`, `input_version_gone` | The study's data no longer fits what was sent. |
 | 413, 415, 422 `submission_invalid` | Too large, not JSON, or refused. A refusal names fields, never values. |
 | 429 `submission_limit_reached` | A cap is reached. |
-| 503 | Submissions are off, or the row could not be stored. |
+| 503 `submissions_off` | The switch is off. |
+| 503 `submissions_busy` | Too many at once: two are worked on and 20 wait, up to 5 seconds. |
+| 503 `no_list`, `dependency_error` | The study has no list, or the row could not be stored. |
 
 [The API security boundary](../../docs/api-security.md#what-anyone-may-write) says what the route guards against and what it does not.
 

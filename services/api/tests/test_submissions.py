@@ -5,10 +5,13 @@ Every person, school and value here is invented.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import os
 import re
+import socket
+import threading
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -16,11 +19,19 @@ from copy import deepcopy
 from pathlib import Path
 from typing import get_args
 
+import anyio
 import jwt
 import psycopg
 import pytest
+from app.main import app
 from app.models import submissions as model
 from app.settings import get_settings
+from app.submission_queue import AT_ONCE, WAIT_SECONDS, WAITING_MAX
+from app.submission_store import SUBMISSION_LOCK
+from conftest import SUPABASE_GRANTS
+from fastapi.testclient import TestClient
+from psycopg.conninfo import conninfo_to_dict, make_conninfo
+from pydantic import ValidationError
 from screening_api_helpers import load_synthetic
 from screening_db_helpers import SQL_DIR, VERSION, rows, scalar, snapshot
 
@@ -140,6 +151,9 @@ def insert(connection, **changes):
         {"contributor_email": "zelda@example"},
         {"contributor_email": "z@a@example.org"},
         {"contributor_email": "ze lda@example.org"},
+        {"contributor_name": "\u200b"},
+        {"district": "\u3164 \u2800"},
+        {"contributor_name": "Zelda \u202elliuQ"},
     ],
     ids=str,
 )
@@ -154,16 +168,26 @@ def test_the_table_refuses_what_the_form_refuses(connection, changes):
 
 
 def test_the_data_api_roles_hold_nothing_on_the_table(connection):
+    # 002 takes part of Supabase's default grants back from the role that runs the tests in CI. Here the table is made
+    # with all of them in force, so only this file's own revoke can have removed them.
+    connection.execute("drop table school_submissions")
+    connection.execute(SUPABASE_GRANTS)
+    connection.execute("create table probe (id integer)")
+    connection.execute(MIGRATION.read_text(encoding="utf-8"))
     assert scalar(
         connection, "select relrowsecurity from pg_class where oid = 'public.school_submissions'::regclass"
     )
     assert scalar(connection, "select count(*) from pg_policies where tablename = 'school_submissions'") == 0
     insert(connection)
+    # What an owner holds is every privilege this server knows; `maintain` came with Postgres 17.
+    owners = "select privilege_type as name from aclexplode(acldefault('r', current_user::regrole))"
+    privileges = [row["name"] for row in rows(connection, owners)]
+    assert len(privileges) == (8 if connection.info.server_version >= 170000 else 7)
     for role in ("anon", "authenticated"):
-        for privilege in ("select", "insert", "update", "delete", "truncate", "references", "trigger"):
-            assert not scalar(
-                connection, "select has_table_privilege(%s, 'school_submissions', %s)", (role, privilege)
-            )
+        for privilege in privileges:
+            held = "select has_table_privilege(%s, %s, %s)"
+            assert scalar(connection, held, (role, "probe", privilege)), "the grants are not in force"
+            assert not scalar(connection, held, (role, "school_submissions", privilege)), (role, privilege)
         connection.execute(f"set role {role}")
         try:
             for statement in ("select * from school_submissions", "delete from school_submissions"):
@@ -243,6 +267,49 @@ def test_the_form_the_api_and_the_table_share_their_limits_and_count_characters_
                 insert(connection, **{field: value})
     # The longest body the form can make is under the cap on a body.
     assert len(json.dumps(fits, ensure_ascii=False).encode()) < 8 * 1024
+
+
+def test_the_form_the_api_and_the_table_take_the_same_characters(connection):
+    source = (WEB / "lib" / "your-schools" / "limits.ts").read_text(encoding="utf-8")
+    for name in ("REFUSED", "UNSEEN"):
+        form = "".join(re.findall(r'"([^"]*)"', re.search(rf"^const {name} =(.*?);", source, re.M | re.S)[1]))
+        assert form == getattr(model, name), name
+
+    # Every assigned character but the rare ideographs past these, alone and inside a word, in the API and in the table.
+    points = [*range(1, 0xD800), *range(0xE000, 0x20000), *range(0xE0000, 0xE1000)]
+
+    def api_refuses(field: str, text: str) -> bool:
+        try:
+            model.ContributorIn.model_validate({**WHO, field: text})
+        except ValidationError:
+            return True
+        return False
+
+    checks = " and ".join(
+        re.sub(r"^CHECK ", "", row["def"])
+        for row in rows(
+            connection,
+            "select pg_get_constraintdef(oid) as def from pg_constraint "
+            "where conname in ('submission_text_not_blank', 'submission_text_on_one_line', 'submission_email_shape')",
+        )
+    )
+    assert checks.count("!~") == 2
+    for field, before, after in (("name", "", ""), ("name", "a", "b"), ("email", "a", "b@c.d")):
+        sample = {"name": "'a'", "email": "'a@b.c'", field: "%s::text || chr(i) || %s::text"}
+        table = rows(
+            connection,
+            f"select i from unnest(%s::int[]) i, lateral (select 'a' as school_name, 'a' as province, "
+            f"'a' as district, 'a' as input_version, 'a' as contributor_organisation, "
+            f"{sample['name']} as contributor_name, {sample['email']} as contributor_email) as r "
+            f"where not ({checks})",
+            (points, before, after),
+        )
+        # A space at either end is the one thing only the API minds, and alone it is blank to both.
+        api = {i for i in points if api_refuses(field, f"{before}{chr(i)}{after}")}
+        assert {row["i"] for row in table} == api, (field, before)
+        assert {0x202E, 0x2066, 0x0A} <= api
+        # The joiners some scripts need, and the marks that show nothing alone, stay inside a name.
+        assert before == "" or not {0x200C, 0x200D, 0xFE0F} & api
 
 
 def test_the_form_the_api_and_the_table_share_their_choices(connection):
@@ -346,6 +413,27 @@ def test_a_school_the_study_cannot_take_is_refused(study, api, connection, name,
     assert stored(connection) == []
 
 
+@pytest.mark.parametrize(
+    ("recorded", "kept"),
+    [
+        ("D" * 121, "D" * 120),
+        (" North\n Two\x07", "North Two"),
+        ("\u202eNorth", "North"),
+        ("\u200b", None),
+    ],
+    ids=["long", "two lines", "turned round", "unseen"],
+)
+def test_a_record_the_table_would_refuse_is_tidied_not_refused(study, api, connection, recorded, kept):
+    # A row the table refuses is written to the database's log in full, with who sent it.
+    connection.execute("alter table screening_inputs disable trigger user")
+    connection.execute(
+        "update screening_inputs set district = %s where source_school_name = %s", (recorded, WAITING)
+    )
+    response = api.post(URL, json=study_school(study))
+    assert response.status_code == 201, response.text
+    assert [row["district"] for row in stored(connection)] == [kept]
+
+
 def test_sql_and_formulas_are_stored_as_the_text_they_are(study, api, connection):
     nasty = "Robert'); drop table school_submissions;--"
     body = new_school(
@@ -395,6 +483,10 @@ REFUSED = [
     ("contributor.name", "Zelda\r\nBcc: x", "name"),
     ("contributor.organisation", "Office\u2029x", "organisation"),
     ("contributor.email", "zelda.quill.example.org", "email"),
+    ("contributor.email", "zelda.quill@example.org or zq", "email"),
+    ("contributor.name", "\u200b\u2060", "name"),
+    ("contributor.organisation", "\u3164", "organisation"),
+    ("school_name", "\u2066Example Hill\u2069", "school_name"),
     ("contributor.phone", "123", "contributor"),
     ("school_name", "", "school_name"),
     ("district", "x" * 121, "district"),
@@ -444,6 +536,35 @@ def test_a_body_that_is_too_large_or_not_json_is_refused_before_it_is_parsed(
     assert stored(connection) == []
 
 
+def test_a_client_that_hangs_up_is_not_logged_as_a_fault(study, caplog, capsys):
+    """Straight to the application, as the server calls it: part of a body, then the client is gone."""
+    messages = iter([{"type": "http.request", "body": b'{"id":', "more_body": True}])
+
+    async def receive():
+        return next(messages, {"type": "http.disconnect"})
+
+    async def send(_message):
+        pass
+
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "method": "POST",
+        "scheme": "http",
+        "path": URL,
+        "raw_path": URL.encode(),
+        "query_string": b"",
+        "root_path": "",
+        "headers": [(b"content-type", b"application/json"), (b"content-length", b"500")],
+        "client": ("127.0.0.1", 1),
+        "server": ("127.0.0.1", 80),
+    }
+    anyio.run(app, scope, receive, send)
+    assert not [r for r in caplog.records if r.levelno >= logging.ERROR or r.exc_info]
+    assert "Traceback" not in "".join(capsys.readouterr())
+
+
 def test_no_personal_detail_reaches_a_log_or_an_error(study, api, connection, caplog, capsys):
     caplog.set_level(logging.DEBUG)
     answers = []
@@ -473,6 +594,16 @@ def test_no_personal_detail_reaches_a_log_or_an_error(study, api, connection, ca
 # ---------------------------------------------------------------------------------------------
 # The caps, the switch and who may send.
 # ---------------------------------------------------------------------------------------------
+
+
+@contextlib.contextmanager
+def lock_held(connection):
+    """Another session has the lock every insert takes."""
+    connection.execute("select pg_advisory_lock(%s)", (SUBMISSION_LOCK,))
+    try:
+        yield
+    finally:
+        connection.execute("select pg_advisory_unlock(%s)", (SUBMISSION_LOCK,))
 
 
 def caps(monkeypatch, per_email: int, per_day: int) -> None:
@@ -510,6 +641,114 @@ def test_everyone_together_is_capped_by_the_day(study, api, connection, monkeypa
     assert api.post(URL, json=bodies[3]).status_code == 429
     connection.execute("update school_submissions set received_at = received_at - interval '61 minutes'")
     assert api.post(URL, json=bodies[3]).status_code == 201
+
+
+def test_over_the_cap_a_refusal_and_a_repeat_do_not_wait_for_the_lock(study, api, connection, monkeypatch):
+    caps(monkeypatch, 20, 1)
+    first = new_school()
+    answer = api.post(URL, json=first)
+    with lock_held(connection):
+        started = time.monotonic()
+        assert code(api.post(URL, json=new_school())) == "submission_limit_reached"
+        again = api.post(URL, json=first)
+        assert time.monotonic() - started < 2
+    assert (again.status_code, again.json()) == (201, answer.json())
+
+
+def test_a_stuck_lock_and_a_slow_statement_each_end_the_request(study, api, connection):
+    with lock_held(connection):
+        stuck = api.post(URL, json=new_school())
+    assert (stuck.status_code, stuck.json()["error"]["details"]) == (503, {"type": "LockNotAvailable"})
+    connection.execute(
+        "create function slow() returns trigger language plpgsql as "
+        "$$ begin perform pg_sleep(8); return new; end $$"
+    )
+    connection.execute(
+        "create trigger slow before insert on school_submissions for each row execute function slow()"
+    )
+    slow = api.post(URL, json=new_school())
+    assert (slow.status_code, slow.json()["error"]["details"]) == (503, {"type": "QueryCanceled"})
+    assert stored(connection) == []
+
+
+def test_an_instance_that_freezes_with_the_lock_gives_it_up(
+    switched_on, database_url, connection, monkeypatch
+):
+    """The app reaches the database through a relay that passes nothing on once the lock is asked for, as when an
+    instance is frozen between two statements."""
+    load_synthetic(connection)
+    server = conninfo_to_dict(database_url)
+    frozen = threading.Event()
+
+    def pump(source, target, freezes):
+        with contextlib.suppress(OSError):
+            while data := source.recv(65536):
+                if not (freezes and frozen.is_set()):
+                    target.sendall(data)
+                if freezes and b"pg_advisory_xact_lock" in data:
+                    frozen.set()
+        with contextlib.suppress(OSError):
+            target.shutdown(socket.SHUT_WR)
+
+    def relay():
+        with contextlib.suppress(OSError):
+            while True:
+                near, _ = listener.accept()
+                far = socket.create_connection((server["host"], int(server.get("port", 5432))))
+                threading.Thread(target=pump, args=(near, far, True), daemon=True).start()
+                threading.Thread(target=pump, args=(far, near, False), daemon=True).start()
+
+    with socket.create_server(("127.0.0.1", 0)) as listener:
+        threading.Thread(target=relay, daemon=True).start()
+        through = make_conninfo(
+            database_url, host="127.0.0.1", port=listener.getsockname()[1], sslmode="disable"
+        )
+        monkeypatch.setenv("DATABASE_URL", through)
+        monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
+        get_settings.cache_clear()
+        with TestClient(app) as api, ThreadPoolExecutor(1) as pool:
+            sent = pool.submit(api.post, URL, json=new_school())
+            assert frozen.wait(10)
+            time.sleep(0.5)
+            assert not scalar(connection, "select pg_try_advisory_lock(%s)", (SUBMISSION_LOCK,))
+            # What the next sender would wait for. Without a limit on an idle transaction this never comes.
+            connection.execute("set lock_timeout = '9s'")
+            try:
+                connection.execute("select pg_advisory_lock(%s)", (SUBMISSION_LOCK,))
+            finally:
+                # Lets go of a session the server did not end, so a wrong answer is a failure and not a hang.
+                connection.execute(
+                    "select pg_terminate_backend(pid) from pg_stat_activity "
+                    "where datname = current_database() and pid <> pg_backend_pid()"
+                )
+            assert sent.result(10).status_code == 503
+    assert stored(connection) == []
+
+
+def test_a_flood_waits_in_a_short_queue_and_leaves_the_reads_alone(study, api, connection):
+    def send(_):
+        started = time.monotonic()
+        response = api.post(URL, json=new_school())
+        return code(response), time.monotonic() - started
+
+    waiting = "select count(*) from pg_locks where locktype = 'advisory' and not granted"
+    with lock_held(connection), ThreadPoolExecutor(60) as pool:
+        flood = [pool.submit(send, i) for i in range(60)]
+        time.sleep(1.5)
+        # Two are at the database. The rest hold no connection and no thread, so a read is as quick as ever.
+        assert scalar(connection, waiting) == AT_ONCE == 2
+        started = time.monotonic()
+        assert api.get("/api/v1/screening/results").status_code == 200
+        assert time.monotonic() - started < 1
+        at_once = [f.result() for f in flood if f.done()]
+        answers = [f.result() for f in flood]
+    assert len(at_once) == 60 - AT_ONCE - WAITING_MAX
+    assert {answer for answer, _ in at_once} == {"submissions_busy"}
+    # Two waited 3 s for the lock, two more took their turn, and the others gave up after 5 s in the queue.
+    late = [(answer, took) for answer, took in answers if took > 2]
+    assert [answer for answer, _ in late].count("dependency_error") == 2 * AT_ONCE
+    assert all(took < WAIT_SECONDS + 1 for answer, took in late if answer == "submissions_busy")
+    assert api.post(URL, json=new_school()).status_code == 201
 
 
 @pytest.mark.parametrize("which", ["email", "day"])

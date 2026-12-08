@@ -8,8 +8,8 @@ Nothing reads, lists, changes or deletes a submission over HTTP.
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Request, Response
-from fastapi.concurrency import run_in_threadpool
 from pydantic import ValidationError
+from starlette.requests import ClientDisconnect
 
 from ..errors import ApiError
 from ..models.submissions import (
@@ -43,10 +43,14 @@ async def _bounded_body(request: Request) -> bytes:
     if declared.isdigit() and int(declared) > BODY_MAX:
         raise too_large
     body = bytearray()
-    async for chunk in request.stream():
-        body += chunk
-        if len(body) > BODY_MAX:
-            raise too_large
+    try:
+        async for chunk in request.stream():
+            body += chunk
+            if len(body) > BODY_MAX:
+                raise too_large
+    except ClientDisconnect:
+        # No one is left to read this. It keeps a hang-up from being logged as a fault of the API.
+        raise ApiError("The client went away.", status_code=400, code="client_gone") from None
     return bytes(body)
 
 
@@ -99,5 +103,5 @@ async def submit(
     if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
         raise ApiError("Send JSON.", status_code=415, code="not_json")
     submission = _parse(await _bounded_body(request))
-    received_at = await run_in_threadpool(store_submission, submission, settings)
+    received_at = await request.app.state.submission_queue.run(store_submission, submission, settings)
     return SubmissionOut(id=submission.id, received_at=received_at)
