@@ -369,7 +369,8 @@ function OneSchool({
       <SenderStep
         heading={heading}
         school={school.saved!.name}
-        state={sends.get(id) ?? null}
+        // A reload forgets the answer that never came, and the attempts it was about do not.
+        state={sends.get(id) ?? (sendings.awaitsAnswer(id) ? { why: "unsure" } : null)}
         onSend={async (sender) => {
           const at = await sendSchool(school.saved!, study.version, sender);
           if (at) onSent(at);
@@ -387,6 +388,7 @@ function OneSchool({
         study={study}
         own={own}
         standing={standings.get(school.saved.id)!}
+        maybeSent={sends.get(id) !== "sending" && sendings.mayHaveArrived(id)}
         sendButton={sendButton}
         onSend={() => onSending(true)}
         onEdit={() => fillIn()}
