@@ -113,6 +113,7 @@ A merge into `main` releases the web at once, and until the API takes submission
 An API with the route and no table, or with the switch off, answers 503, and its reads are unaffected.
 
 1. Apply `012` in step 3.
+   Check first that `select to_regclass('public.school_submissions')` is null: the file does not change the checks of a table that exists.
 2. Check that the Data API roles have no access.
    This must return no rows (`maintain` needs Postgres 17, as production has):
 
@@ -172,7 +173,7 @@ A tag gives its revision a public address that bypasses the traffic split, so a 
      --format='yaml(spec.containers[0].env)'
    ```
 
-   To stop submissions, none that stays may have `SUBMISSIONS_ENABLED` set to `true`.
+   To stop submissions, none that stays may have `SUBMISSIONS_ENABLED` set to `true`, `1`, `yes` or `on`, which all turn it on.
    After a rollback the same holds, unless the revision you went back to is meant to take them.
 4. Remove every tag on a revision with the switch on:
 
@@ -258,6 +259,7 @@ Row level security still hides the rows from them, but it should not be the only
 
 1. Apply `012` again, which takes their access to `school_submissions` away and changes no row.
 2. Take it away from every other table: `revoke all privileges on all tables in schema public from anon, authenticated;`.
+   Expect warnings for `spatial_ref_sys`, `geometry_columns` and `geography_columns`, which belong to PostGIS, hold no school's data and keep their grants.
 3. Repeat the check in step 2 of the release.
 4. Delete the rows that people had asked to have deleted.
 
