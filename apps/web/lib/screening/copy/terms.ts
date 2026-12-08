@@ -8,7 +8,6 @@ import {
 } from "./definitions";
 import { capitalise, formatCount, plural } from "./format";
 import {
-  FLOOD_DATA_REASON,
   allRecords,
   completePhrase,
   countSuffix,
@@ -66,6 +65,13 @@ function persistentHelp(c: CountBag, ruleId?: CopyRuleId, untested: readonly Per
  * recorded" means for its groups; without it the terms are worded for a rule that reads every input. Bound
  * per rule as `termsFor(ruleId)`; the bound `TERMS` is worded without group sizes (see `groupFree`).
  */
+/**
+ * Why urgency stays a check after its origin could not be traced: the documented replacement is weak too. The flood
+ * model looked at is WRI Aqueduct Floods; the technical guide's section on the primary score says what is weak in it.
+ * It lives here, not in `counts.ts`, so that it stays out of the workspace's first load.
+ */
+export const FLOOD_DATA_REASON = "The flood data that could replace it has a low reliability rating.";
+
 /**
  * The term map. `sources` names where a version's location inputs came from: each input it supplied gets the words
  * that name its primary sources in its help text. Without it, or for the study's files, the help text reads as it
@@ -228,7 +234,7 @@ export function buildTerms(
       technical: "Urgency, U",
       label: "Urgency rating (source unknown)",
       line: urgencyDefinition(c),
-      help: `A value of 0 does not mean nothing was found. The paper's main rule, the combined-factors rule without urgency (S0), leaves it out because its source is not documented. ${FLOOD_DATA_REASON} Leaving it out says nothing about whether schools face real hazards. The combined-factors rule with urgency (S) gives it a 5% share and the conventional benchmark (B) 15%, as sensitivity checks. The largest-factor rule with urgency (T) can let it outweigh everything else for a school, because it boosts whichever input is largest.`,
+      help: `A value of 0 does not mean nothing was found. The paper's main rule, the combined-factors rule without urgency (S0), leaves it out because its source is not documented. ${FLOOD_DATA_REASON} Neither reason says whether schools face real hazards. The combined-factors rule with urgency (S) gives it a 5% share and the conventional benchmark (B) 15%, as sensitivity checks. The largest-factor rule with urgency (T) can let it outweigh everything else for a school, because it boosts whichever input is largest.`,
       where: "Breakdown row under rules that use it, rule explanations, urgency note",
     },
     reach: {

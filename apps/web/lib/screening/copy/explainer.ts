@@ -9,7 +9,6 @@ import {
 } from "./definitions";
 import { formatCount, lowerFirst, ordinal, plural, displayName } from "./format";
 import {
-  FLOOD_DATA_REASON,
   allRecords,
   amongAllOrdered,
   groupsSentence,
@@ -22,6 +21,7 @@ import {
 } from "./counts";
 import { agreementSentence, findPair, pairPhrase } from "./compare";
 import { IDEAS } from "./ideas";
+import { FLOOD_DATA_REASON } from "./terms";
 import type { ComparisonData, CountBag, CountsByRule, CountsByRuleArg } from "./model";
 import { distinctName, hasBounds, perRule, resultFor, sharedSize } from "./rank";
 import { PRIMARY_RULE, ruleReads } from "./rules";
