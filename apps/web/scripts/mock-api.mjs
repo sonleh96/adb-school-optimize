@@ -27,6 +27,16 @@ const port = Number(process.env.CI_MOCK_API_PORT ?? 4100);
 //           so the browser keeps answers from before a release as it does in production.
 //   cookie  mock-screening-deleted=<version>   the release also deleted <version>: a read that names it is not found,
 //           and the rules no longer list it.
+//
+// A school sent to the research team (POST /api/v1/submissions) gets the API's own answer, saved in
+// e2e/fixtures/submissions.json, which services/api/tests/test_submissions.py holds to the real API. It is stored unless
+//   cookie  mock-submissions=<name>   one of that file's answers (limit, off, invalid, in_list, version_gone), a status
+//           an older API gives for a route it lacks (404, 405), or hang, which never answers.
+// As in the API, the same id and body again get the same answer, and the same id with another body is refused.
+const submissionAnswers = JSON.parse(
+  readFileSync(new URL("../e2e/fixtures/submissions.json", import.meta.url), "utf8")
+).answers;
+const submitted = new Map();
 const screeningDir = fileURLToPath(new URL("../e2e/fixtures/screening/", import.meta.url));
 const DEFAULT_DATASET = "default";
 const screeningDatasets = new Map([
@@ -146,6 +156,19 @@ function answerScreening(request, response, url) {
   return response.end(body.toString("utf8").replaceAll(own, renamed));
 }
 
+async function answerSubmission(request, response) {
+  let text = "";
+  for await (const chunk of request) text += chunk;
+  const wanted = choice(request, "mock-submissions") ?? "stored";
+  if (wanted === "hang") return;
+  if (/^\d+$/.test(wanted)) return json(response, { detail: "Not here" }, Number(wanted));
+  const { id } = JSON.parse(text);
+  const reused = wanted === "stored" && submitted.has(id) && submitted.get(id) !== text;
+  if (wanted === "stored" && !reused) submitted.set(id, text);
+  const { status, body } = submissionAnswers[reused ? "id_reused" : wanted];
+  return json(response, body.id ? { ...body, id } : body, status);
+}
+
 function json(response, value, status = 200) {
   response.writeHead(status, {
     "Content-Type": "application/json",
@@ -165,6 +188,8 @@ async function route(request, response) {
       layers: [{ id: "background", type: "background", paint: { "background-color": "#ece9e2" } }],
     });
   }
+  if (url.pathname === "/api/v1/submissions" && request.method === "POST")
+    return answerSubmission(request, response);
   if (url.pathname.startsWith("/api/v1/screening/")) return answerScreening(request, response, url);
   return json(response, { error: "Not found" }, 404);
 }

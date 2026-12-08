@@ -4,6 +4,7 @@
  */
 import ts from "typescript";
 
+import { SHEET } from "@/lib/screening/copy/sheet-words";
 import { RULE_IDS, ruleName } from "@/lib/screening/copy";
 import type { copyFor } from "@/lib/screening/copy";
 import { BANNED, type LaterCopy } from "@/lib/screening/copy/later";
@@ -186,7 +187,7 @@ export function addFixedCopy(corpus: Corpus, P: FixedCopy, tag: string): void {
     corpus.add(`${tag} FIRST_QUESTIONS.${q.key}.question`, q.question);
     corpus.add(`${tag} FIRST_QUESTIONS.${q.key}.answer`, q.answer);
   }
-  corpus.add(`${tag} LAYOUT.amongAll124`, P.LAYOUT.amongAll124, { sentence: false });
+  corpus.add(`${tag} SHEET.amongAll124`, SHEET.amongAll124, { sentence: false });
 }
 
 /* ---------------------------------------------------- the API's own saved responses */

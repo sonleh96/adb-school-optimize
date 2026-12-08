@@ -78,6 +78,7 @@ export const BASE: { readonly [K in Exclude<StateKey, "pane">]: Patch[K] } = Obj
   compare: null,
   view: "ranked",
   school: null,
+  fill: null,
   hover: null,
   qgroup: "province",
   place: "lower",

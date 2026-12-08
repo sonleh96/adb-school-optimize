@@ -3,6 +3,7 @@
 import { SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 
+import { SHEET } from "@/lib/screening/copy/sheet-words";
 import type { BoundCopy, CopyRuleId, ListedSchool } from "@/lib/screening/copy";
 import type { Method } from "@/lib/screening/copy/method";
 import { type Filters, nameQuery } from "@/lib/screening/filters";
@@ -103,7 +104,7 @@ export function MethodList({
       <div className={styles.cols} aria-hidden>
         <span className={styles.colPlace}>{TERMS.rank.label}</span>
         <span className={styles.right}>{needFirst ? TERMS.school_need.label : TERMS.score.label}</span>
-        <span>{LAYOUT.amongAll124}</span>
+        <span>{SHEET.amongAll124}</span>
       </div>
       <ol
         ref={list}

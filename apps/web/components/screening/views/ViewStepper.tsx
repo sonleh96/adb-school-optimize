@@ -9,6 +9,7 @@
 import { SquareDashed } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import { SHEET } from "@/lib/screening/copy/sheet-words";
 import type { LaterCopy } from "@/lib/screening/copy/later";
 import { canPresent } from "@/lib/screening/guide/layout";
 import { plainViewTitle, viewStep } from "@/lib/screening/views/step";
@@ -97,7 +98,7 @@ export function ViewStepper({
   const [said, setSaid] = useState("");
   const name = view ? plainViewTitle(later, view) : "";
   const n = views?.length ?? 0;
-  const counter = rail ? data.copy.LAYOUT.viewOf(position, n) : "";
+  const counter = rail ? SHEET.viewOf(position, n) : "";
   useEffect(() => {
     if (name) setSaid(`${counter}. ${name}`);
   }, [counter, name]);
@@ -124,7 +125,7 @@ export function ViewStepper({
       </p>
       <div className={styles.railHead}>
         <div className={styles.headRow}>
-          <span className={styles.guideName}>{LAYOUT.savedViews}</span>
+          <span className={styles.guideName}>{SHEET.savedViews}</span>
           <button
             type="button"
             className={`${styles.link} ${styles.headSkip}`}
@@ -175,7 +176,7 @@ export function ViewStepper({
             </div>
             {step.dropped.length > 0 ? (
               <p className={styles.drift} data-region="view-dropped">
-                {LAYOUT.viewPartMissing(
+                {SHEET.viewPartMissing(
                   step.dropped,
                   typeof step.patch.place === "string" ? step.patch.place : null
                 )}
@@ -240,7 +241,7 @@ export function ViewStepper({
                 aria-pressed={presenting}
                 onClick={() => layers.dispatch({ type: "present", on: !presenting })}
               >
-                {presenting ? LAYOUT.stopPresentationMode : LAYOUT.presentationMode}
+                {presenting ? SHEET.stopPresentationMode : SHEET.presentationMode}
               </button>
               {presenting ? <span className={styles.hint}>{KEYS.pageHint}</span> : null}
             </span>

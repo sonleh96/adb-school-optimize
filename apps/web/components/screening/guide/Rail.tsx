@@ -11,6 +11,7 @@
 import { ArrowRight, Check, ChevronDown, SquareDashed, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import { SHEET } from "@/lib/screening/copy/sheet-words";
 import { type CopySchool, pairwiseFromCompare } from "@/lib/screening/copy";
 import type { LaterCopy } from "@/lib/screening/copy/later";
 import {
@@ -516,7 +517,7 @@ function Stepper({
                     aria-pressed={presenting}
                     onClick={() => store.dispatch({ type: "present", on: !presenting })}
                   >
-                    {presenting ? data.copy.LAYOUT.stopPresentationMode : data.copy.LAYOUT.presentationMode}
+                    {presenting ? SHEET.stopPresentationMode : SHEET.presentationMode}
                   </button>
                   {presenting ? <span className={styles.hint}>{KEYS.pageHint}</span> : null}
                 </span>

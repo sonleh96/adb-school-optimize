@@ -9,6 +9,7 @@
 import { useQueries } from "@tanstack/react-query";
 import { Fragment, type ReactNode, useMemo } from "react";
 
+import { SHEET } from "@/lib/screening/copy/sheet-words";
 import {
   type BoundCopy,
   type CopyRuleId,
@@ -113,9 +114,9 @@ export function usePackSheet(input: PackSheetInput): PackSheet {
   const copyLinks = async () => {
     try {
       await navigator.clipboard.writeText(linksText(items));
-      onNotify(LAYOUT.linksCopied);
+      onNotify(SHEET.linksCopied);
     } catch {
-      onNotify(LAYOUT.copyNotDone);
+      onNotify(SHEET.copyNotDone);
     }
   };
   const download = () => {
@@ -125,7 +126,7 @@ export function usePackSheet(input: PackSheetInput): PackSheet {
       rules.map((rule, i) => ({ rule, record: records[i].data!.file.record }))
     );
     saveFile(text, packFileName(new Date()), "application/json");
-    onNotify(LAYOUT.afterDownloadPack);
+    onNotify(SHEET.afterDownloadPack);
   };
   const retry = () => {
     for (const record of records) if (record.isError) void record.refetch();
@@ -163,7 +164,7 @@ export function usePackSheet(input: PackSheetInput): PackSheet {
               </span>
               {lost(view).length > 0 ? (
                 <span className={styles.packLost} data-region="view-dropped">
-                  {LAYOUT.viewPartMissing(lost(view), states[i].place)}
+                  {SHEET.viewPartMissing(lost(view), states[i].place)}
                 </span>
               ) : null}
             </li>
@@ -220,7 +221,7 @@ export function usePackSheet(input: PackSheetInput): PackSheet {
                     <Sentence segments={shows} />
                     {lost(view).length > 0 ? (
                       <span className={styles.packLost} data-region="view-dropped">
-                        {LAYOUT.viewPartMissing(lost(view), states[i].place)}
+                        {SHEET.viewPartMissing(lost(view), states[i].place)}
                       </span>
                     ) : null}
                   </td>
@@ -294,7 +295,7 @@ export function usePackSheet(input: PackSheetInput): PackSheet {
       <p className={base.eyebrow}>{TERMS.manifest.label}</p>
       <p className={exportStyles.note}>{TERMS.manifest.line}</p>
       <dl className={exportStyles.dl}>
-        <dt>{LAYOUT.rulesInPack}</dt>
+        <dt>{SHEET.rulesInPack}</dt>
         <dd>
           {rules.map((rule) => (
             <span key={rule} className={styles.ruleLine}>
@@ -302,7 +303,7 @@ export function usePackSheet(input: PackSheetInput): PackSheet {
             </span>
           ))}
         </dd>
-        <dt>{LAYOUT.sharedRecord}</dt>
+        <dt>{SHEET.sharedRecord}</dt>
         <dd>{TERMS.manifest.help}</dd>
         {technical}
         {shared}
@@ -315,7 +316,7 @@ export function usePackSheet(input: PackSheetInput): PackSheet {
           </button>
         </div>
       ) : !loaded ? null : plain ? (
-        <p className={exportStyles.note}>{LAYOUT.fingerprints(fingerprints.length)}</p>
+        <p className={exportStyles.note}>{SHEET.fingerprints(fingerprints.length)}</p>
       ) : (
         <ul className={exportStyles.hashes}>
           {fingerprints.map((line) => (
@@ -337,7 +338,7 @@ export function usePackSheet(input: PackSheetInput): PackSheet {
         <p className={base.eyebrow}>{method ? method.sheet.viewsH : TERMS.briefing_stops.label}</p>
         {ready && views.length === 0 ? (
           <p className={exportStyles.note} data-region="no-views">
-            {LAYOUT.noViews}
+            {SHEET.noViews}
           </p>
         ) : method ? (
           methodTable
@@ -374,7 +375,7 @@ export function usePackSheet(input: PackSheetInput): PackSheet {
         disabled={items.length === 0}
         onClick={() => void copyLinks()}
       >
-        {LAYOUT.copyAllLinks}
+        {SHEET.copyAllLinks}
       </button>
       <span className={exportStyles.spacer} />
       <button
@@ -383,7 +384,7 @@ export function usePackSheet(input: PackSheetInput): PackSheet {
         disabled={!loaded || items.length === 0}
         onClick={download}
       >
-        {LAYOUT.downloadPack}
+        {SHEET.downloadPack}
       </button>
     </>
   );

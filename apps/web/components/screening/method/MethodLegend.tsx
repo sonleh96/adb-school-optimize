@@ -3,6 +3,7 @@
 import { ChevronUp } from "lucide-react";
 import { useId } from "react";
 
+import { SHEET } from "@/lib/screening/copy/sheet-words";
 import type { BoundCopy, CopyRuleId } from "@/lib/screening/copy";
 import type { Method } from "@/lib/screening/copy/method";
 import { RAMP_HEX } from "@/lib/screening/marks";
@@ -65,7 +66,7 @@ function Frame({
             aria-controls={open ? body : undefined}
             onClick={onToggle}
           >
-            {LAYOUT.keyLabel}
+            {SHEET.keyLabel}
             <ChevronUp size={12} aria-hidden data-open={open || undefined} />
           </button>
         ) : null}
@@ -80,7 +81,7 @@ function Frame({
 }
 
 function Keys({ copy, ranges, incomplete }: Pick<Common, "copy" | "ranges" | "incomplete">) {
-  const { TERMS, LAYOUT } = copy;
+  const { TERMS } = copy;
   const bare = (label: string) => label.replace(/\s*\(\d+\)$/, "");
   return (
     <>
@@ -91,7 +92,7 @@ function Keys({ copy, ranges, incomplete }: Pick<Common, "copy" | "ranges" | "in
             <span data-term="rank_range">
               {bare(TERMS.rank_range.label)} <em>{copy.formatCount(ranges)}</em>
             </span>
-            <span className={styles.legendHint}>{LAYOUT.legendRangeHint}</span>
+            <span className={styles.legendHint}>{SHEET.legendRangeHint}</span>
           </span>
         </span>
       ) : null}
@@ -101,7 +102,7 @@ function Keys({ copy, ranges, incomplete }: Pick<Common, "copy" | "ranges" | "in
           <span data-term="queue">
             {bare(TERMS.queue.label)} <em>{copy.formatCount(incomplete)}</em>
           </span>
-          <span className={styles.legendHint}>{LAYOUT.legendIncomplete}</span>
+          <span className={styles.legendHint}>{SHEET.legendIncomplete}</span>
         </span>
       </span>
     </>

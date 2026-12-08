@@ -58,6 +58,42 @@ Their order is by province, district and name, and it is not an order of priorit
 Each row lists what to check under "What to verify".
 Use "Group by" and choose "What to verify" to bring schools with the same gap together, which helps when one office can fill it for several schools.
 
+## Add or complete a school {#sec-app-yours}
+
+You can see the rank a school would have if its missing details were known.
+Choose "Add or complete a school", the dark blue button under the map's key, or beside "List" and "Map" on a phone.
+A panel opens where a school's card does, and the list and the map stay as they are.
+
+There are three ways to start.
+
+- On the card of a record to verify, choose "Fill in the missing details".
+- In the panel, choose one of the schools that are not in the list yet: press its empty ring on the map, its row in the list, or pick it by name and choose "Fill in its details".
+- For a school that is not in the study, choose "Add a school from outside the study" and give its name, province and district.
+
+Every school needs the same 13 details: the counts of classrooms, permanent classrooms, teachers, teacher houses and six facility types, then the power source, the water source and the remoteness category.
+For a school of the study the form opens with what the record holds, and leaves empty and marks what is missing or needs checking.
+The study's scales have no step for a school with no power or no water source, so such a school cannot have a rank here.
+
+"See the rank" gives two ranks, worked out against the schools in the list and any others you have entered.
+
+- **"Rank under the main method"** is one rank for a study school whose other parts are all known. It is the rank the scoring engine would give if the study's record held the same details. A school from outside the study shows a range, because the study has no walking reach, air quality, emissions or land cover for it. Its district context is the study's figure for the district, or is unknown too if the district is not listed. Each unknown part counts as anything from nothing to its full weight, and nothing is filled in.
+- **"Rank by school need alone"** uses only the 13 details. Schools with the same school need share a rank.
+
+These are your own figures, not study results, and no one has checked them.
+They stay in your browser unless you send them, and they change nothing in the list, the map, the charts or the files.
+A school you add is not drawn on the map, because it has no location.
+If you leave a form before it is finished, the panel keeps what you typed until you close the tab and offers to continue.
+"Download as a spreadsheet" saves your schools as a CSV file.
+
+"Send to the research team" sends one school for the team to check.
+It asks for your name, email address and organisation, so that the team can check the details with you.
+Nothing leaves your browser until you choose "Send", and you do not need to send anything to see a rank.
+The result then says the day it was sent.
+The list does not change until someone has checked the details and loaded new data.
+If you change the school later, the result says that the changes have not been sent.
+If sending does not work, the panel keeps what you typed and offers "Try again" and "Send by email instead".
+Removing a school from your browser does not delete what you already sent; the privacy page says whom to ask.
+
 ## Change how the list is ordered
 
 The app opens on the main method, and most readers should stay there.

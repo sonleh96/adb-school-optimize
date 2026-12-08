@@ -18,6 +18,7 @@
  */
 import type { Page } from "@playwright/test";
 
+import { SHEET } from "../lib/screening/copy/sheet-words";
 import { LAYOUT } from "../lib/screening/copy";
 import {
   MAIN_RULE,
@@ -305,7 +306,7 @@ test("without the basemap the page says so, the marks still draw and a selection
   await page.goto("/screening");
   await expect(page.getByRole("heading", { name: "RISE-PNG", level: 1 })).toBeVisible();
   await waitForMap(page);
-  await expect(page.getByTestId("basemap-notice")).toHaveText(LAYOUT.basemapUnavailable);
+  await expect(page.getByTestId("basemap-notice")).toHaveText(SHEET.basemapUnavailable);
   await expect(mapLocator(page)).toHaveAttribute("data-basemap", "failed");
   await expect(page.locator(`${ORDERED} button`)).toHaveCount(ORDERED_COUNT);
 

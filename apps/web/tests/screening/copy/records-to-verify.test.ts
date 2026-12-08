@@ -14,6 +14,7 @@
  */
 import { describe, expect, it } from "vitest";
 
+import { SHEET } from "@/lib/screening/copy/sheet-words";
 import * as copy from "@/lib/screening/copy";
 import { GUIDE } from "@/lib/screening/copy/later";
 import { parseWith } from "@/lib/screening/schema";
@@ -36,7 +37,7 @@ describe("the records to verify", () => {
     const { copy: P } = bound("", "additive_no_u");
     for (const text of [
       P.LAYOUT.incompleteTab,
-      P.LAYOUT.legendIncomplete,
+      SHEET.legendIncomplete,
       P.TERMS.queue.label,
       P.TERMS.queue.line,
       P.IDEAS.queue.title,

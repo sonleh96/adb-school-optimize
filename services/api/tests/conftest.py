@@ -45,8 +45,19 @@ do $$
 begin
     if not exists (select from pg_roles where rolname = 'anon') then create role anon nologin; end if;
     if not exists (select from pg_roles where rolname = 'authenticated') then create role authenticated nologin; end if;
+    if not exists (select from pg_roles where rolname = 'service_role') then
+        create role service_role nologin bypassrls;
+    end if;
 end
 $$
+"""
+# Supabase hands every new table, function and sequence of `public` to these roles. A migration has to take back what
+# they must not have, so the test databases start the same way.
+SUPABASE_GRANTS = """
+grant usage on schema public to anon, authenticated, service_role;
+alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
+alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
 """
 
 
@@ -74,6 +85,7 @@ def migrated_template():
         admin.execute(sql.SQL("create database {}").format(sql.Identifier(name)))
         try:
             with psycopg.connect(make_conninfo(url, dbname=name), autocommit=True) as connection:
+                connection.execute(SUPABASE_GRANTS)
                 apply_migrations(connection)
             yield name
         finally:
@@ -111,6 +123,7 @@ def _connection_before(migration: str, tag: str):
         admin.execute(sql.SQL("create database {}").format(sql.Identifier(name)))
         try:
             with psycopg.connect(make_conninfo(url, dbname=name), autocommit=True) as conn:
+                conn.execute(SUPABASE_GRANTS)
                 apply_migrations(conn, earlier)
                 yield conn
         finally:

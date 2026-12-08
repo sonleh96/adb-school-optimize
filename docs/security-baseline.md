@@ -24,8 +24,10 @@ The tracked deployment SQL is [infra/sql/002_security_lockdown.sql](../infra/sql
 
 ## API controls
 
-The API serves only GET requests, and the screening routes read stored runs.
-It has no endpoint that writes data.
+The screening routes serve only GET requests and read stored runs.
+
+One endpoint writes: `POST /api/v1/submissions` adds a row to `school_submissions`, which holds personal details.
+It is off unless `SUBMISSIONS_ENABLED=true`, and [the API security boundary](api-security.md#what-anyone-may-write) lists its limits.
 
 The data the API serves is public by the owner's decision of 2026-12-08, so production is meant to run without sign-in.
 
@@ -34,6 +36,9 @@ With `AUTH_REQUIRED=true`, every `/api/v1` route checks the Supabase JWT and the
 Opening the API changes none of the database controls above.
 
 ## Operational rules
+
+`school_submissions` holds names and email addresses.
+Give access to the Supabase project only to people who may read them, keep database backups as private as the table, and never copy a row into the repository, an issue or a chat.
 
 Supabase sign-ups follow the sign-in switch.
 With sign-in on they must be on, because a reader's first code request creates the account, and "Confirm email" must stay on with them ([Frontend authentication](authentication.md) says why).
@@ -53,6 +58,7 @@ The current owner-level FastAPI database connection is a known follow-up and mus
 - Confirm unauthenticated Data API reads and writes are denied.
 - Confirm the security advisor reports no RLS-disabled or security-definer-view errors.
 - Confirm FastAPI reads still work through its server-side connection.
+- Confirm `anon` and `authenticated` can neither read nor write `school_submissions`.
 - Confirm "Confirm email" is on in Supabase Auth whenever sign-ups are on.
 - Confirm no private Supabase credential is present in browser-visible environment variables.
 

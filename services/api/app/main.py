@@ -18,8 +18,10 @@ from pydantic import BaseModel
 from .db import close_pool, open_pool
 from .errors import register_exception_handlers
 from .routers.screening import router as screening_router
+from .routers.submissions import router as submissions_router
 from .security import require_authenticated_user
 from .settings import get_settings
+from .submission_queue import SubmissionQueue
 
 
 class HealthResponse(BaseModel):
@@ -43,8 +45,9 @@ def _log_to_stdout() -> None:
 
 
 @asynccontextmanager
-async def lifespan(_app: FastAPI):
+async def lifespan(app: FastAPI):
     _log_to_stdout()
+    app.state.submission_queue = SubmissionQueue()
     settings = get_settings()
     settings.validate_auth()
     if settings.database_url:
@@ -64,6 +67,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
     allow_credentials=True,
+    # No POST: the web app sends a submission to its own origin, which passes it on, so no other site can send one.
     allow_methods=["GET", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
     # A browser script can read only the response headers named here. The screening client needs them all.
@@ -89,6 +93,9 @@ async def request_context(request: Request, call_next):
     response.headers["X-Request-ID"] = request_id
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
+    if request.method == "POST":
+        # Whatever a write answers, a refusal included, is for the one who sent it.
+        response.headers["Cache-Control"] = "no-store"
     if request.headers.get("x-forwarded-proto") == "https":
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     logger.info(
@@ -111,6 +118,7 @@ register_exception_handlers(app)
 
 protected = [Depends(require_authenticated_user)]
 app.include_router(screening_router, dependencies=protected)
+app.include_router(submissions_router, dependencies=protected)
 
 
 @app.get("/", response_model=HealthResponse, tags=["health"])

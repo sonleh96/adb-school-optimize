@@ -18,6 +18,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { SHEET } from "@/lib/screening/copy/sheet-words";
 import * as copy from "@/lib/screening/copy";
 import { bindCopy, copyFor } from "@/lib/screening/copy";
 import * as later from "@/lib/screening/copy/later";
@@ -122,6 +123,7 @@ describe("every fixed string follows the writing rules", () => {
     const corpus = new Corpus();
     const LAYOUT_ARGS: Record<string, unknown[]> = {
       otherRulesCount: [5],
+      liveOn: [25],
       keyRamp: ["1st", "20th"],
       keyRampNote: [20, 4],
       ruleNow: ["additive_no_u"],
@@ -165,6 +167,8 @@ describe("every fixed string follows the writing rules", () => {
       researchNote: [20],
     };
     const LAYOUT_SENTENCES = new Set([
+      "liveOn",
+      "liveOff",
       "workspaceHint",
       "fingerprints",
       "afterDownload",
@@ -202,17 +206,17 @@ describe("every fixed string follows the writing rules", () => {
       "researchFailed",
       "afterDownloadPlain",
     ]);
-    for (const [k, v] of Object.entries(copy.LAYOUT)) {
+    for (const [k, v] of Object.entries({ ...copy.LAYOUT, ...SHEET })) {
       // A file name is a name, not a sentence; its own test checks it.
       if (k === "topListFileName" || k === "listFileName") continue;
       const text = typeof v === "function" ? (v as (...a: unknown[]) => string)(...LAYOUT_ARGS[k]) : v;
-      corpus.add(`LAYOUT.${k}`, text, { sentence: LAYOUT_SENTENCES.has(k) });
+      corpus.add(`LAYOUT.${k}`, text, { sentence: LAYOUT_SENTENCES.has(k), keys: k === "liveOn" });
     }
     for (const [k, v] of Object.entries(copy.HELP)) {
       const text = typeof v === "function" ? (v as (n: number) => string)(25) : v;
       corpus.add(`HELP.${k}`, text, {
-        sentence: ["bar", "barKeys", "none", "liveOn", "liveOff"].includes(k),
-        keys: ["barKeys", "liveOn", "esc"].includes(k),
+        sentence: ["bar", "none"].includes(k),
+        keys: k === "esc",
       });
     }
     for (const [k, v] of Object.entries(copy.KEYS))

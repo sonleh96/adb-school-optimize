@@ -15,9 +15,9 @@
  */
 import { describe, expect, it } from "vitest";
 
+import { SHEET, removeViewSegments } from "@/lib/screening/copy/sheet-words";
 import * as copy from "@/lib/screening/copy";
 import type { CopyRuleId, PairwiseRow, PlacedSchool, Top20Change } from "@/lib/screening/copy";
-import { LAYOUT } from "@/lib/screening/copy";
 import { GUIDE, GUIDE_SEGMENTS } from "@/lib/screening/copy/later";
 import {
   joinSegments,
@@ -352,8 +352,8 @@ describe("the names in the guide's lines", () => {
 
 describe("the names a person gives a saved view", () => {
   it("are marked as saved-view names, in the remove button and as a heading", () => {
-    const remove = copy.removeViewSegments("J");
-    expect(textOf(remove)).toBe(LAYOUT.removeView("J"));
+    const remove = removeViewSegments("J");
+    expect(textOf(remove)).toBe(SHEET.removeView("J"));
     expect(textOf(remove)).toBe("Remove the saved view J");
     expect(namesIn(remove, "saved-view")).toEqual(["J"]);
     expect(namesIn(remove, "school")).toEqual([]);

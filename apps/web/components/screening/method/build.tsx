@@ -8,6 +8,7 @@
 import { Layers } from "lucide-react";
 import type { ReactNode, RefObject } from "react";
 
+import { SHEET } from "@/lib/screening/copy/sheet-words";
 import type { CopyRuleId, CopySchool, ListedSchool } from "@/lib/screening/copy";
 import type { Method } from "@/lib/screening/copy/method";
 import { LABELLED_PLACES } from "@/lib/screening/marks";
@@ -22,6 +23,8 @@ import { CompareLegend, MethodLegend } from "./MethodLegend";
 import { MethodList, MethodListHead } from "./MethodList";
 import { MethodCard } from "./MethodCard";
 import type { MapBarClasses } from "../guide/GuidanceLayer";
+import { MapBar } from "../guide/MapBar";
+import type { GuideData } from "../guide/types";
 import { FilterPanel, LayersPanel } from "./MapOptions";
 import { MethodRuleArea } from "./MethodRuleArea";
 import { Popover } from "./Popover";
@@ -65,7 +68,7 @@ export interface Built {
   rankedList: ReactNode;
   compareColumn: ReactNode | null;
   legend: ReactNode;
-  mapBar: (classes: MapBarClasses) => ReactNode;
+  mapBar: (place: { root: HTMLElement | null; data: GuideData }) => ReactNode;
   /** The incomplete records' filter by what is missing, for their list head. */
   queueFilter: ReactNode;
   /** The incomplete records the filters leave. */
@@ -142,7 +145,7 @@ export function buildMounts(input: BuildInput): Built {
         </Popover>
       ) : null}
       {visible.length === 0 ? (
-        <p className={base.state}>{copy.LAYOUT.emptyFiltered}</p>
+        <p className={base.state}>{SHEET.emptyFiltered}</p>
       ) : (
         <MethodList
           rows={visible}
@@ -185,7 +188,7 @@ export function buildMounts(input: BuildInput): Built {
 
   const hidden = state.hide;
   // Map layers, at the end of the guidance map bar, after a rule.
-  const mapBar = (classes: MapBarClasses) => (
+  const mapBarItems = (classes: MapBarClasses) => (
     <>
       <span className={styles.barSep} aria-hidden />
       <button
@@ -227,6 +230,10 @@ export function buildMounts(input: BuildInput): Built {
         </Popover>
       ) : null}
     </>
+  );
+
+  const mapBar = (place: { root: HTMLElement | null; data: GuideData }) => (
+    <MapBar {...place} items={mapBarItems} />
   );
 
   // The incomplete records: every filter applies to them, the one by what is missing only to them.

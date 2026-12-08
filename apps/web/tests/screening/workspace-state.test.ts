@@ -9,6 +9,7 @@
  *  6. A school in a pasted link is dropped before the list has loaded, or kept after the list shows it does not exist.
  *  7. Writing the workspace keys drops the URL keys another layer owns (the guides, help mode).
  *  8. A listener hears a change that did not happen, or misses one; the URL falls out of step with the screen.
+ *  9. The panel that completes a school hides the card a guide or a saved view opens, or a saved view opens it.
  */
 import { describe, expect, it } from "vitest";
 
@@ -21,6 +22,7 @@ import {
   searchWithState,
   stateFromSearch,
 } from "@/lib/screening/workspace/state";
+import { viewQuery } from "@/lib/screening/views/views";
 import type { RuleId } from "@/lib/screening/types";
 
 const S = "additive_u" as RuleId;
@@ -116,6 +118,32 @@ describe("applyPatch", () => {
   });
 });
 
+describe("the panel that completes or adds a school", () => {
+  const open = applyPatch(DEFAULT_STATE, { school: "k1", fill: "open" }, loaded);
+
+  it("is in the address, on a school or on its own, and nothing else is accepted for it", () => {
+    expect(searchWithState("", open)).toBe("?school=k1&fill=open");
+    expect(stateFromSearch("?school=k1&fill=open", loaded)).toEqual(open);
+    expect(stateFromSearch("?fill=new", loaded).fill).toBe("new");
+    expect(stateFromSearch("?fill=1", loaded).fill).toBeNull();
+  });
+
+  it("closes when a caller chooses or clears a school without saying it stays", () => {
+    expect(applyPatch(open, { school: "k2" }, loaded)).toMatchObject({ school: "k2", fill: null });
+    expect(applyPatch(open, { school: null }, loaded).fill).toBeNull();
+    expect(applyPatch(open, { school: null, fill: "open" }, loaded)).toMatchObject({
+      school: null,
+      fill: "open",
+    });
+    // A change that names no school leaves it: another rule, a filter.
+    expect(applyPatch(open, { rule: "additive_no_u" }, loaded).fill).toBe("open");
+  });
+
+  it("is no part of a saved view", () => {
+    expect(viewQuery(open, loaded)).toBe("rule=additive_u&school=k1");
+  });
+});
+
 describe("the store", () => {
   const browser = (search: string) => {
     const location = { search, pathname: "/screening", hash: "" };
@@ -131,7 +159,7 @@ describe("the store", () => {
       pushState: () => {
         throw new Error("no entry is pushed here");
       },
-      back: () => {
+      go: () => {
         throw new Error("no entry is left here");
       },
     };

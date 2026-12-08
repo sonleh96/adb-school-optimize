@@ -7,6 +7,7 @@
 import { X } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 
+import { SHEET } from "@/lib/screening/copy/sheet-words";
 import type { LaterCopy } from "@/lib/screening/copy/later";
 import { canPresent } from "@/lib/screening/guide/layout";
 import { plainViewTitle, viewTitle } from "@/lib/screening/views/step";
@@ -24,7 +25,7 @@ export function SavedViewsSection({ data, later }: { data: GuideData; later: Lat
   const layers = useLayerStore();
   const workspace = useWorkspaceStore();
   const { views, store } = useSavedViews(data.copy, data.shown?.schools ?? null);
-  const { LAYOUT, TERMS } = data.copy;
+  const { TERMS } = data.copy;
   const [name, setName] = useState("");
   // What the status line under the form says: that a view was saved, or that the starting views are back.
   const [status, setStatus] = useState<string | null>(null);
@@ -51,7 +52,7 @@ export function SavedViewsSection({ data, later }: { data: GuideData; later: Lat
     }
     store.save(name, viewQuery(workspace.snapshot(), workspace.known()));
     setName("");
-    setStatus(LAYOUT.savedToast(views.length + 1));
+    setStatus(SHEET.savedToast(views.length + 1));
   };
   // Removing a view hands focus to the row that takes its position, or the name field when none is left.
   const remove = (index: number) => {
@@ -77,7 +78,7 @@ export function SavedViewsSection({ data, later }: { data: GuideData; later: Lat
     }
     store.reset();
     setConfirming(false);
-    setStatus(LAYOUT.viewsRestored);
+    setStatus(SHEET.viewsRestored);
     requestAnimationFrame(() =>
       (list.current?.querySelector<HTMLButtonElement>("button[data-view]") ?? input.current)?.focus()
     );
@@ -88,7 +89,7 @@ export function SavedViewsSection({ data, later }: { data: GuideData; later: Lat
     <section className={styles.section} aria-labelledby="saved-views-heading" data-region="saved-views">
       <div className={styles.head}>
         <h3 id="saved-views-heading" className={styles.heading}>
-          {LAYOUT.savedViews}
+          {SHEET.savedViews}
         </h3>
         {ready && views.length > 0 && canPresent(data.width) ? (
           <button
@@ -97,14 +98,14 @@ export function SavedViewsSection({ data, later }: { data: GuideData; later: Lat
             data-region="present-views"
             onClick={() => layers.dispatch({ type: "openView", id: views[0].id, present: true })}
           >
-            {LAYOUT.presentationMode}
+            {SHEET.presentationMode}
           </button>
         ) : null}
       </div>
       <p className={styles.note}>
         {TERMS.briefing_stops.line} {TERMS.briefing_stops.help}
       </p>
-      <ol ref={list} className={styles.list} aria-label={LAYOUT.savedViews} aria-busy={!ready}>
+      <ol ref={list} className={styles.list} aria-label={SHEET.savedViews} aria-busy={!ready}>
         {(views ?? []).map((view, index) => {
           const title = viewTitle(later, view);
           return (
@@ -127,8 +128,8 @@ export function SavedViewsSection({ data, later }: { data: GuideData; later: Lat
                 type="button"
                 className={styles.remove}
                 data-remove=""
-                aria-label={LAYOUT.removeView(plainViewTitle(later, view))}
-                title={LAYOUT.removeView(plainViewTitle(later, view))}
+                aria-label={SHEET.removeView(plainViewTitle(later, view))}
+                title={SHEET.removeView(plainViewTitle(later, view))}
                 onClick={() => remove(index)}
               >
                 <X size={14} aria-hidden />
@@ -139,7 +140,7 @@ export function SavedViewsSection({ data, later }: { data: GuideData; later: Lat
       </ol>
       {ready && views.length === 0 ? (
         <p className={styles.note} data-region="no-views">
-          {LAYOUT.noViews}
+          {SHEET.noViews}
         </p>
       ) : null}
       {ready && !isStarting(kept) ? (
@@ -150,7 +151,7 @@ export function SavedViewsSection({ data, later }: { data: GuideData; later: Lat
             data-region="reset-views"
             onClick={restore}
           >
-            {confirming ? LAYOUT.resetViewsConfirm : LAYOUT.resetViews}
+            {confirming ? SHEET.resetViewsConfirm : SHEET.resetViews}
           </button>
           {confirming ? (
             <button
@@ -159,7 +160,7 @@ export function SavedViewsSection({ data, later }: { data: GuideData; later: Lat
               data-region="keep-views"
               onClick={() => setConfirming(false)}
             >
-              {LAYOUT.keepViews}
+              {SHEET.keepViews}
             </button>
           ) : null}
         </div>
@@ -172,8 +173,8 @@ export function SavedViewsSection({ data, later }: { data: GuideData; later: Lat
           value={name}
           maxLength={NAME_MAX}
           autoComplete="off"
-          placeholder={LAYOUT.viewName}
-          aria-label={LAYOUT.viewName}
+          placeholder={SHEET.viewName}
+          aria-label={SHEET.viewName}
           disabled={!ready || full}
           aria-describedby={full ? "views-full" : undefined}
           onChange={(event) => setName(event.target.value)}
@@ -184,12 +185,12 @@ export function SavedViewsSection({ data, later }: { data: GuideData; later: Lat
           disabled={!ready || full}
           aria-describedby={full ? "views-full" : undefined}
         >
-          {LAYOUT.saveView}
+          {SHEET.saveView}
         </button>
       </form>
       {full ? (
         <p id="views-full" className={styles.note} data-region="views-full">
-          {LAYOUT.viewsFull(VIEWS_MAX)}
+          {SHEET.viewsFull(VIEWS_MAX)}
         </p>
       ) : null}
       <p className={styles.saved} role="status">
