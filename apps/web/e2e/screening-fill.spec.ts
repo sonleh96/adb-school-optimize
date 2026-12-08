@@ -1195,6 +1195,13 @@ test("Back, Escape and the panel's own link each return from who is sending to t
 async function studyOnScreen(page: Page) {
   await openWorkspace(page);
   await expect(page.locator("[data-region=print]")).toHaveCount(2);
+  await expect(opener(page)).toBeEnabled();
+  // The map's first view is set once, now and then before the key under it has its height. Another layout and back
+  // frames the schools again in the room there is, so two visits can be compared.
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ ...size, width: 1100 });
+  await settledMark(page, K21);
+  await page.setViewportSize(size);
   await settledMark(page, K21);
   const keys = await page
     .locator("#screening-list [data-school-key]")
@@ -1249,6 +1256,36 @@ test("the study's list, counts, key, marks, printout and file are the same once 
   // The completed school's own card still says what the study says.
   await queuedRow(page, "Sample School 21").click();
   await expect(card(page).getByTestId("card-place")).toHaveText("Cannot be put in order yet");
+});
+
+test("sending a school changes nothing in the list, the ranks or the marks, for the sender or anyone else", async ({
+  page,
+  browser,
+}) => {
+  const screen = { width: 1440, height: 900 };
+  await page.setViewportSize(screen);
+  // Another reader, in a browser of their own that has been here before.
+  const elsewhere = await browser.newContext({ viewport: screen });
+  await elsewhere.addInitScript(() =>
+    localStorage.setItem("rise-screening-guides-v1", JSON.stringify({ seen: true, done: [], last: null }))
+  );
+  const other = await elsewhere.newPage();
+  const before = { sender: await studyOnScreen(page), other: await studyOnScreen(other) };
+  expect(before.other.rows).toEqual(before.sender.rows);
+
+  const bodies = watchSends(page);
+  await opener(page).click();
+  await complete21(page, "12");
+  await sendButton(page).click();
+  await typeSender(page);
+  await pressSend(page);
+  await expect(sentNote(page)).toHaveText(RESULT.sentOn("8 December 2026"));
+  expect(bodies).toHaveLength(1);
+
+  // Each opens the page again, so what they see is what the API gives after the school was stored.
+  expect(await studyOnScreen(page)).toEqual(before.sender);
+  expect(await studyOnScreen(other)).toEqual(before.other);
+  await elsewhere.close();
 });
 
 test("a link carries none of what was typed", async ({ page, browser }) => {
