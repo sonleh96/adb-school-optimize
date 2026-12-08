@@ -5,7 +5,7 @@ One design choice explains most of the rest.
 Scores are computed once, when an operator loads a set of inputs, and the web app only ever reads the stored results.
 Two readers who open the same list therefore see the same ranks, and nothing a reader does can change them.
 
-![How the parts connect. The numbers follow a reader's request and the letters follow a load; the text explains both.](figures/architecture.pdf){#fig:architecture width=100% alt="Two bands. The upper band, reading, joins the browser to the web app (1), the web app to the sign-in service (2) and to the API (3), the sign-in service to the API (4), and the database to the API (5). The lower band, loading, leads from the source tables to the loader commands (A), between the loader commands and the scoring package (B), and from the loader commands to the database (C)."}
+![How the parts connect. The numbers follow a reader's request and the letters follow a load; the text explains both. The dashed sign-in service is optional and off.](figures/architecture.pdf){#fig:architecture width=100% alt="Two bands. The upper band, reading, joins the browser to the web app (1), the web app to the API (2), and the database to the API (3). Dashed lines join an optional sign-in service, which is off, to the web app and the API. The lower band, loading, leads from the source tables to the loader commands (A), between the loader commands and the scoring package (B), and from the loader commands to the database (C)."}
 
 ## What each part does
 
@@ -13,8 +13,8 @@ Two readers who open the same list therefore see the same ranks, and nothing a r
 
 | Part | Where | Responsible for |
 |:-----------------|:---------------------------|:--------------------------------------------------|
-| Web app | `apps/web` | The public pages, sign-in, the list, the map, the charts and the words that explain a rank. It ranks nothing itself. |
-| API | `services/api` | Checking who is asking, then returning stored results, comparisons and files. |
+| Web app | `apps/web` | The public pages, the list, the map, the charts and the words that explain a rank. It ranks nothing itself. |
+| API | `services/api` | Returning stored results, comparisons and files. |
 | Scoring package | `packages/school_scoring` | The method: the input contract, the components, the seven rules, the rank ranges and the comparison statistics. It knows nothing about the web or the database. |
 | Loader commands | `services/api/app/ingestion` | Reading the source tables, running the scoring package and storing the inputs and results. People run these by hand. |
 | Database | `infra/sql` | PostgreSQL with PostGIS. It holds the schools, their permanent IDs, each input version and every stored result. |
@@ -23,18 +23,16 @@ Table: The five parts and their folders in the [repository](https://github.com/s
 
 The web app is written in TypeScript with Next.js and runs on Vercel.
 The API and the scoring package are written in Python, and the API runs as a container on Google Cloud Run.
-Supabase hosts the database and the sign-in service.
+Supabase hosts the database, and the sign-in service for a team that turns sign-in on.
 The map draws the schools over a background map from CARTO, which each reader's browser loads directly.
 
 ## How a request flows
 
 The numbers match [](#fig:architecture).
 
-1. A reader opens the list in a browser, and the web app checks for a signed-in session.
-2. Without one, the reader goes to the sign-in page. The sign-in service emails a 6-digit code, and the web app checks the code with the same service.
-3. The page asks the API for the list and sends the reader's access token with the request. The request goes through the web app's own address or straight to the API, depending on one build setting.
-4. The API checks the token's signature against the sign-in service's public keys. It also checks the token's expiry and the reader's email address.
-5. The API reads the stored run for the chosen rule and returns it. It does not recompute a score.
+1. A reader opens the list in a browser, and the web app sends the page.
+2. The page asks the API for the list. The request goes through the web app's own address or straight to the API, depending on one build setting.
+3. The API reads the stored run for the chosen rule and returns it. It does not recompute a score.
 
 A load follows the letters.
 The loader reads the source tables (A) and passes them to the scoring package, which checks them and runs all seven rules (B).
@@ -56,12 +54,12 @@ The random weight changes behind the top-20 frequencies are the exception.
 The study ran them outside this system, and the loader only stores their results, after checking them against the study's own record (see [the operating chapter](#sec-operate)).
 
 One version is marked as the default, and the web app always shows it.
-Older versions stay available from the API to anyone with access who names them.
+Older versions stay available from the API to anyone who names them.
 Files exported by the API open with a method record that names the rule, the input version and its fingerprint, so a file can be traced back to its run.
 
 ## Main API endpoints {#system-endpoints}
 
-The routes in [](#tbl:system-endpoints) start with `/api/v1/screening`, accept only GET requests and need a signed-in reader.
+The routes in [](#tbl:system-endpoints) start with `/api/v1/screening`, accept only GET requests and need no sign-in.
 
 | Route | Returns | Main parameters |
 |:-------------------------|:---------------------------------------|:-------------------------|
@@ -81,13 +79,17 @@ A province or district filter only hides rows; ranks always come from the full s
 
 ## Who can see what
 
-The homepage, this guide and the pages on the method, changes, privacy and the project are public and hold no school's data.
-The list, the charts and every API route that returns school data need sign-in.
+Everyone can see everything: the pages, the list, the charts and every API route, school data included.
+The project's owner decided this on 8 December 2026; for the week before, the list and its data needed a sign-in.
+Search engines are asked to leave the list, the charts and the API out of their results.
 
-Access goes by email address.
-An allowlist names whole domains, single addresses or both, and today it covers adb.org.
-The web app checks the address before a code is sent and again on each page, and the API checks it on every request.
+Whoever runs the tool can turn sign-in on with one setting, `AUTH_REQUIRED`, on both the web app and the API.
+The homepage, this guide and the pages on the method, changes, privacy and the project then stay public, and the rest needs a sign-in.
+A reader types a work email, and the sign-in service emails a 6-digit code.
+An allowlist names the email domains and addresses that may sign in, and the API checks the reader's token on every request.
 There are no roles: everyone who signs in sees the same schools and the same detail.
+The release runbook, `docs/release-runbook.md`, has the steps in both directions.
+
 Loading data or changing the default takes the database password and cannot be done from the web app.
 
 ## Security in plain terms
@@ -95,10 +97,10 @@ Loading data or changing the default takes the database password and cannot be d
 - **The API offers only reads.** None of its routes writes data. A browser will not let a page on another site read its answers unless that site's address is configured.
 - **The database has one way in.** Supabase can expose tables directly to browsers. Here every table has row-level security on, and the public roles have no rights to any of them.
 - **Secrets stay on servers.** The browser never receives the database password or the Supabase administrator key.
-- **Logs hold little.** The API writes one line per request with the route, the result and the time taken. It records no token and no email address.
+- **Logs hold little.** The API writes one line per request with the route, the result and the time taken. It does not record who asked.
 - **Pages load little from elsewhere.** A content security policy limits pages to the app itself, the API and the background map. There is no analytics or advertising script.
 
-Check that sign-in is on after every release, as the release runbook describes.
+After every release, check that the list opens without a sign-in, as the release runbook describes.
 Whoever takes the tool over should read `docs/authentication.md` and `docs/api-security.md` first.
 
 ## Checks on every change

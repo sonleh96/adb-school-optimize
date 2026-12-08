@@ -27,11 +27,18 @@ The tracked deployment SQL is [infra/sql/002_security_lockdown.sql](../infra/sql
 The API serves only GET requests, and the screening routes read stored runs.
 It has no endpoint that writes data.
 
-Every `/api/v1` route checks the Supabase JWT and the ADB email allowlist.
+The data the API serves is public by the owner's decision of 2026-12-08, so production is meant to run without sign-in.
+
+With `AUTH_REQUIRED=true`, every `/api/v1` route checks the Supabase JWT and the email allowlist.
+
+Opening the API changes none of the database controls above.
 
 ## Operational rules
 
-Public Supabase signups must remain disabled until the authenticated product flow is ready.
+Supabase sign-ups follow the sign-in switch.
+With sign-in on they must be on, because a reader's first code request creates the account, and "Confirm email" must stay on with them ([Frontend authentication](authentication.md) says why).
+With sign-in off nothing needs them, and they can be off.
+Either way an account alone reads nothing from the database, because the `authenticated` role has no privileges.
 
 Production changes require a recent backup, a recorded migration, negative access tests, and a rollback plan.
 
@@ -46,6 +53,6 @@ The current owner-level FastAPI database connection is a known follow-up and mus
 - Confirm unauthenticated Data API reads and writes are denied.
 - Confirm the security advisor reports no RLS-disabled or security-definer-view errors.
 - Confirm FastAPI reads still work through its server-side connection.
-- Confirm public signup is disabled in Supabase Auth.
+- Confirm "Confirm email" is on in Supabase Auth whenever sign-ups are on.
 - Confirm no private Supabase credential is present in browser-visible environment variables.
 

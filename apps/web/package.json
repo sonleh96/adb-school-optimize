@@ -18,7 +18,7 @@
     "test:e2e": "npm run build:ci-browser && playwright test",
     "bundle:check": "node scripts/check-bundle-budget.mjs",
     "analyze": "next analyze --output",
-    "lighthouse": "npm run build:ci-browser && npx --yes @lhci/cli@0.15.1 autorun"
+    "lighthouse": "npm run build:ci-browser && CI_SIGN_IN_PORT=3106 npx --yes @lhci/cli@0.15.1 autorun"
   },
   "dependencies": {
     "@deck.gl/core": "^9.4.0",

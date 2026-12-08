@@ -93,7 +93,7 @@ A set describes the one rule it is stored for. The two experiments answer differ
 
 ## Screening API
 
-`app/routers/screening.py` serves the stored runs under `/api/v1/screening`, behind authentication.
+`app/routers/screening.py` serves the stored runs under `/api/v1/screening`, open to anyone unless `AUTH_REQUIRED=true` ([docs/api-security.md](../../docs/api-security.md)).
 It reads `screening_*` tables and recomputes nothing.
 Unknown rule, input version or school gives 404 in the API's `{"error": {code, message, details}}` envelope.
 

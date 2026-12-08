@@ -1,10 +1,12 @@
 # Web app
 
 The Next.js frontend, hosted on Vercel.
-`/` is the homepage, which explains the project and stays public when sign-in is required.
+`/` is the homepage, which explains the project.
 `/screening` is the screening workspace.
 A link to `/` whose query carries a view, from before the homepage, goes on to `/screening` with its query, so it opens that view.
-`/sign-in` and `/auth/*` handle Supabase magic-link sign-in, and `/healthz` answers health checks.
+`/healthz` answers health checks.
+Every page is open to anyone unless `AUTH_REQUIRED=true`.
+Then `/sign-in` and `/auth/*` sign readers in with a code Supabase emails, and only the homepage and the other pages without school data stay public ([docs/authentication.md](../../docs/authentication.md)).
 
 The frontend calls the FastAPI service for all data and scoring.
 It does not implement the screening rules itself.
@@ -31,7 +33,7 @@ npm run dev
   `CI_APP_PORT` and `CI_MOCK_API_PORT` choose the ports, so two checkouts can run side by side.
 - `npm run bundle:check`, after `npm run build`, fails when the script `/screening` loads up front goes over 230 KiB gzip, when the homepage's goes over 138 KiB, or when either holds MapLibre or deck.gl.
 - `npm run analyze` writes the Turbopack bundle analysis to `.next/diagnostics/analyze`.
-- `npm run lighthouse` runs desktop Lighthouse on `/`, `/screening` and `/sign-in`.
+- `npm run lighthouse` runs desktop Lighthouse on `/`, `/screening`, `/explore` and `/sign-in`, the last on a second server with sign-in required.
 
 ## On Vercel
 

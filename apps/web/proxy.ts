@@ -24,6 +24,10 @@ const PUBLIC_PATHS = new Set([
   "/healthz",
 ]);
 
+// Where signing in happens. With sign-in off nobody needs either, so an old bookmark or an emailed link goes on to the
+// page it was for.
+const SIGN_IN_PATHS = new Set(["/sign-in", "/auth/callback"]);
+
 export async function proxy(request: NextRequest) {
   // An old link to the tool at `/` goes on to the tool with its query, which then asks for sign-in if it must.
   const tool = toolAddressFor(request.nextUrl);
@@ -31,7 +35,13 @@ export async function proxy(request: NextRequest) {
 
   const offCookie = request.cookies.get(SIGN_IN_OFF_COOKIE)?.value;
   if (!shouldEnforceAuth()) {
-    const response = NextResponse.next();
+    // 303, so that a form posted from a page opened before sign-in went off arrives as an ordinary visit.
+    const response = SIGN_IN_PATHS.has(request.nextUrl.pathname)
+      ? NextResponse.redirect(
+          new URL(safeNextPath(request.nextUrl.searchParams.get("next")), request.url),
+          303
+        )
+      : NextResponse.next();
     if (offCookie !== SIGN_IN_OFF_VALUE) {
       response.cookies.set(SIGN_IN_OFF_COOKIE, SIGN_IN_OFF_VALUE, {
         path: "/",
