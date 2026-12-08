@@ -14,6 +14,8 @@
  *  - 1 December 2026, one list: PR #80, merged into main (which Vercel serves) at 12:46Z.
  *  - 8 December 2026, open to everyone: the owner's decision of that day; `AUTH_REQUIRED` off on the API and the web
  *    (docs/release-runbook.md, "Turn sign-in off").
+ *  - 8 December 2026, add or complete a school: the panel on the map screen, which works in the browser and changes no
+ *    stored result (components/screening/fill, lib/your-schools).
  *  - 4 December 2026, the reload: the release record of 4 December. The 2025 data was loaded again as
  *    `paper-2026-12-04` at 01:34Z, from the same body (same input SHA-256 3cbab4db…), with the top-20 test results of
  *    EXP-21 and EXP-22 v0.2.0, and made the default; its 1,484 results equal the 1 December version's row for row.
@@ -57,6 +59,12 @@ const SCHOOLS_2026_12 = 212;
 
 /** Newest first. A new entry goes at the top. */
 export const ENTRIES: readonly ChangeEntry[] = Object.freeze([
+  {
+    date: "2026-12-08",
+    moves: false,
+    title: "Add or complete a school",
+    text: "On the map screen you can now fill in the details a school's record is missing, or add a school from outside the study, and see the rank it would have. What you enter stays in your browser. The study's list does not change.",
+  },
   {
     date: "2026-12-08",
     moves: false,

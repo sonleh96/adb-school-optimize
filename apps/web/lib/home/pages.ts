@@ -15,7 +15,9 @@
  *    `require_authenticated_user`;
  *  - `rise-sign-in` is the one cookie, set for every visitor with no expiry: proxy.ts, lib/signInOff.ts, and
  *    e2e/open-access.spec.ts, which reads the browser's cookies;
- *  - saved views and guide progress stay in the browser: lib/screening/views/store.ts, lib/screening/guide/machine.ts;
+ *  - saved views, guide progress and a reader's own schools stay in the browser: lib/screening/views/store.ts,
+ *    lib/screening/guide/machine.ts, lib/your-schools/store.ts, and what is typed but not saved, in lib/your-schools/drafts.ts; a school leaves only in a file the reader downloads or
+ *    an email they send themselves (lib/your-schools/send.ts);
  *  - no analytics, and the map's background from CARTO: package.json, next.config.mjs's content policy;
  *  - Vercel serves the pages and Cloud Run the API: docs/release-runbook.md;
  *  - the API logs the path, status and timing of a request, not who sent it: services/api/app/main.py.
@@ -230,7 +232,9 @@ export const PRIVACY = Object.freeze({
       title: "What stays in your browser",
       paragraphs: [
         `The site sets one cookie, named ${SIGN_IN_OFF_COOKIE}, for every visitor. It tells the pages that no sign-in is needed. It holds nothing about you, and browsers normally remove it when you close them.`,
-        "The tool keeps two things in your browser's own storage: the views you save, each with the name you give it and the list settings it opens, and which guides you have seen and how far you got. It does not send them to the site.",
+        "The tool keeps three things in your browser's own storage: the views you save, each with the name you give it and the list settings it opens; which guides you have seen and how far you got; and any school you add or complete, with the details you enter. It does not send them to the site. Anyone who uses the same browser on the same computer can see them.",
+        "While you fill in a school, the tool also keeps what you have typed until you save it, discard it or close the tab.",
+        "A school you add or complete reaches the research team only if you choose to send it. Your own email program opens with the details filled in, and you send the message yourself.",
         "Clearing your browser's data for this site removes all of these.",
       ],
     },
