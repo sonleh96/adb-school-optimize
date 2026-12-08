@@ -32,8 +32,8 @@ import { FindPanel, type FindPatch, FindStatus, FindToggle } from "./Find";
 import { FillSlot } from "./fill/slot";
 import { Printout } from "./Printout";
 import { scrollPanelTo } from "./guide/dom";
-import { ActionsMenu, GuidanceLayer, HelpMenu } from "./guide/GuidanceLayer";
-import { GuidanceProvider, RailBoot, useGuidanceFrame, useLayerStore } from "./guide/GuidanceProvider";
+import { ActionsMenu, GuidanceLayer, HelpMenu, useGuidesToggle } from "./guide/GuidanceLayer";
+import { GuidanceProvider, RailBoot, useGuidanceFrame } from "./guide/GuidanceProvider";
 import type { GuideData } from "./guide/types";
 import { type KeyScope, Legend } from "./Legend";
 import type { TipContent } from "./MapTooltip";
@@ -235,21 +235,21 @@ function LazyWorkspaceNav({
   chunk,
   copy,
   ready,
-  guidesShown,
+  narrow,
 }: {
   chunk: NavChunk;
   copy: BoundCopy;
   ready: boolean;
-  guidesShown: boolean;
+  narrow: boolean;
 }) {
-  const store = useLayerStore();
+  const guides = useGuidesToggle(narrow);
   const Nav = chunk?.WorkspaceNav;
   return Nav ? (
     <Nav
       copy={copy}
       ready={ready}
-      guidesShown={guidesShown}
-      onToggleGuides={() => store.dispatch({ type: "toggleGuides" })}
+      guidesShown={guides.shown}
+      onToggleGuides={guides.toggle}
       className={styles.workspaceNav}
     />
   ) : (
@@ -477,7 +477,7 @@ function Workspace() {
   const viewport = useViewport();
   // The panel that completes or adds a school takes the card's slot. A school in order has nothing to complete, so a
   // link that asks for it opens the school's card.
-  const chunk = useChunk(loadNav, true).mod;
+  const chunk = useChunk(loadNav, true, 5).mod;
   const filling = state.fill !== null && selectedPart !== "ranked";
   const cardOpen = filling || selectedSchool !== null;
   const guidance = useGuidanceFrame(viewport.width);
@@ -781,7 +781,7 @@ function Workspace() {
   // Home, the charts page and the guides: in the narrow layout's top bar where it has room for them, so a short
   // screen keeps its first school in view, and at the head of the list everywhere else.
   const navInBar = layout.mode === "narrow" && viewport.width >= 700;
-  const nav = <LazyWorkspaceNav chunk={chunk} copy={copy} ready={ready} guidesShown={guidance.railOpen} />;
+  const nav = <LazyWorkspaceNav chunk={chunk} copy={copy} ready={ready} narrow={layout.mode === "narrow"} />;
 
   // "Add or complete a school": on the map, under its key, and beside List and Map in the narrow layout.
   const fillButton = chunk ? (
@@ -902,7 +902,7 @@ function Workspace() {
           nav={navInBar ? nav : null}
           actions={
             <>
-              <HelpMenu copy={copy} ready={ready} />
+              <HelpMenu copy={copy} ready={ready} narrow />
               <ActionsMenu copy={copy}>
                 {(act) => (
                   <>
@@ -945,7 +945,7 @@ function Workspace() {
         {/* Help first among the actions, at the top right of the map: always on screen, whatever the list does. The
             narrow layout keeps its own in the top bar. */}
         <div className={styles.actions} data-region="actions">
-          <HelpMenu copy={copy} ready={ready} />
+          <HelpMenu copy={copy} ready={ready} narrow={false} />
           {method.methodSwitch}
           {copyLink(false)}
           {method.exportButton}

@@ -528,7 +528,7 @@ export const FN_ARGS: Record<string, unknown[][]> = {
     [5, 5],
   ],
   "GUIDE.seedViews.queue.onScreen": [["Not in the list yet"]],
-  "HELP.liveOn": [[25], [1]],
+  "SHEET.liveOn": [[25], [1]],
   "GUIDE.stepOf": [[1, 3]],
   "GUIDE.stepCounter": [[2, 5, 1, 3]],
   "GUIDE.pointToCard": [[3], [0], [12], [1]],

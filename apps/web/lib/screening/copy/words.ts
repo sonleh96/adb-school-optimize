@@ -176,7 +176,6 @@ export const LAYOUT = Object.freeze({
     if (ordered === 0) return `${schools}, none in order yet`;
     return `${schools}: ${formatCount(ordered)} in order, then ${formatCount(rest)} to verify`;
   },
-  listAria: "Schools",
   attribution: "\u00a9 OpenStreetMap contributors, \u00a9 CARTO",
   legendAria: "Map key",
   selectedSchool: "Selected school",
@@ -262,7 +261,6 @@ export const KEYS = Object.freeze({
   pageDown: "PgDn",
   pageHint: "Page Down for next",
   esc: "Esc",
-  tabEnter: "Tab to an item and press Enter",
 });
 
 // Help mode and glossary words, moved from the final design's explain.js in round 4.
@@ -272,7 +270,6 @@ export const HELP = Object.freeze({
   glossary: "Glossary of terms",
   bar: "Select any underlined item to see what it means.",
   // Keyboard wording, for presentation mode and keyboard users only.
-  barKeys: "Select any underlined item to see what it means, or Tab to it and press Enter.",
   done: "Done",
   esc: "Esc",
   find: "Find a term",
@@ -288,7 +285,4 @@ export const HELP = Object.freeze({
   showWhere: "Show where",
   close: "Close",
   rules: `The ${countWord(RULE_IDS.length)} rules`,
-  liveOn: (n: number) =>
-    `Explaining this screen. ${n} ${plural(n, "item", "items")} can be explained. Press Escape to leave.`,
-  liveOff: "Stopped explaining.",
 });

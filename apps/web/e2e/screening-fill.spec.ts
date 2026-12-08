@@ -527,6 +527,8 @@ test.describe("on a phone", () => {
     await pane("Map").tap();
     await expect(start(page)).toContainText(START.queue(3, "map"));
     await page.goBack();
+    await expect(start(page)).toContainText(START.queue(3, "here"));
+    await page.goBack();
     await expect(panel(page)).toHaveCount(0);
 
     // Opened from the map, then the list chosen over the form: Back is the first view, then the map, then the list.
@@ -542,6 +544,39 @@ test.describe("on a phone", () => {
     await page.goBack();
     await expect(pane("List")).toHaveAttribute("aria-pressed", "true");
     expect(search(page).replace("?view=queue", "")).toBe("");
+  });
+
+  test("Back from Map on a link returns to what the link opened", async ({ page }) => {
+    for (const [link, view] of [
+      [`?school=${keyOf(MAIN_RULE, "Sample School 08")}`, card(page)],
+      ["?fill=open", start(page)],
+    ] as const) {
+      await page.goto("/about");
+      await page.goto(`/screening${link}`);
+      await expect(view).toBeVisible();
+      const pane = (name: string) =>
+        page.locator("[data-region=pane-switch]").getByRole("button", { name, exact: true });
+      await pane("Map").tap();
+      await page.goBack();
+      await expect(pane("List")).toHaveAttribute("aria-pressed", "true");
+      await expect(view).toBeVisible();
+      await page.goBack();
+      await expect(page).toHaveURL(/\/about$/);
+    }
+  });
+
+  test("Guides under Help closes the panel and shows them, and what was typed stays", async ({ page }) => {
+    await page.goto(`/screening?school=${K21}&fill=open`);
+    await box(page, "teachers").fill("12");
+    await page.locator("[data-region=help-button]:visible").tap();
+    const guides = page.locator("[data-region=guides]:visible");
+    await expect(guides).toHaveAttribute("aria-pressed", "false");
+    await guides.tap();
+    await expect(page.getByTestId("guide-rail")).toBeVisible();
+    await expect(panel(page)).toHaveCount(0);
+    await card(page).locator("[data-region=fill-record]").tap();
+    await panel(page).getByRole("button", { name: KEPT.go }).tap();
+    await expect(box(page, "teachers")).toHaveValue("12");
   });
 
   test("fits a 360 px phone at every step, with the longest names", async ({ page, context, problems }) => {
@@ -1006,6 +1041,15 @@ test("an answer lost on the way says it may have arrived, and whatever the reade
   for (const field of ["name", "email", "organisation"] as const) await senderBox(page, field).fill("");
   expect(await holds()).toEqual([]);
 
+  // The rank view says it may have arrived, and so do both views after a reload.
+  await toStart(page);
+  const maybe = panel(page).locator("[data-region=maybe-sent]");
+  await expect(maybe).toHaveText(RESULT.maybeSent);
+  await page.reload();
+  await expect(maybe).toHaveText(RESULT.maybeSent);
+  await sendButton(page).click();
+  await expect(notSent(page)).toContainText(SENDER.why({ why: "unsure" }));
+
   // Removing it says it may have arrived; the way back, then the form saved as it was, is still the same submission.
   await toStart(page);
   await panel(page).getByRole("button", { name: RESULT.remove, exact: true }).click();
@@ -1020,6 +1064,28 @@ test("an answer lost on the way says it may have arrived, and whatever the reade
   await expect(sentNote(page)).toBeVisible();
   expect(bodies).toHaveLength(2);
   expect(bodies[1]).toEqual(bodies[0]);
+  problems.length = 0;
+});
+
+test("sent by one person, then another, then the first again, with no answers, it is stored once for each", async ({
+  page,
+  problems,
+}) => {
+  const bodies = watchSends(page);
+  await toSender(page);
+  await page.route("**/api/v1/submissions", (route) => route.abort("connectionreset"), { times: 2 });
+  await pressSend(page);
+  await expect(notSent(page)).toBeVisible();
+  await senderBox(page, "name").fill("Bela Example");
+  await pressSend(page, SENDER.again);
+  await expect.poll(() => bodies.length).toBe(2);
+  await expect(notSent(page)).toBeVisible();
+  await senderBox(page, "name").fill(ANNA.name);
+  await pressSend(page, SENDER.again);
+  await expect(sentNote(page)).toBeVisible();
+  await expect(panel(page).locator("[data-region=maybe-sent]")).toHaveCount(0);
+  expect(bodies[1].id).not.toBe(bodies[0].id);
+  expect(bodies[2]).toEqual(bodies[0]);
   problems.length = 0;
 });
 
@@ -1506,6 +1572,51 @@ for (const how of ["slow", "dropped"] as const) {
     problems.length = 0;
   });
 }
+
+test("the button that did not load comes by itself, though the browser never went offline", async ({
+  page,
+  problems,
+}) => {
+  let lost = 0;
+  await page.route("**/_next/static/chunks/*.js", async (route) => {
+    const script = await route.fetch();
+    if (lost > 1 || !(await script.text()).includes("guides-toggle"))
+      return route.fulfill({ response: script });
+    lost += 1;
+    return route.abort();
+  });
+  await page.goto("/screening");
+  await expect.poll(() => lost).toBe(1);
+  await expect(opener(page)).toHaveCount(0);
+  await expect(opener(page)).toBeVisible({ timeout: 15_000 });
+  expect(lost).toBe(2);
+  problems.length = 0;
+});
+
+test("closing what was opened over a link's card leaves one Back to the page before", async ({ page }) => {
+  for (const [school, open, close] of [
+    [
+      keyOf(MAIN_RULE, "Sample School 08"),
+      () => page.getByRole("button", { name: "Download or print the list" }).click(),
+      () => page.keyboard.press("Escape"),
+    ],
+    [
+      K21,
+      () => card(page).locator("[data-region=fill-record]").click(),
+      () => page.getByTestId("close-fill").click(),
+    ],
+  ] as const) {
+    await page.goto("/about");
+    await openWorkspace(page, `?school=${school}`);
+    await open();
+    await expect(page.locator("[data-region=export-sheet]").or(form(page))).toBeVisible();
+    await close();
+    await expect.poll(() => search(page)).not.toMatch(/panel=export|fill=open/);
+    await expect(card(page)).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/about$/);
+  }
+});
 
 test("a school one tab removes while another is changing it keeps what was typed, and can be saved", async ({
   page,

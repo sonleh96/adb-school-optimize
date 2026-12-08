@@ -12,6 +12,7 @@
 import { X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import { SHEET } from "@/lib/screening/copy/sheet-words";
 import type { CopySchool } from "@/lib/screening/copy";
 import { PRIMARY_RULE } from "@/lib/screening/rule-pair";
 import { type CardModel, cardModel } from "@/lib/screening/guide/cards";
@@ -131,7 +132,7 @@ export default function HelpLayer({
     if (announced.current === state.help || (state.help && count === 0)) return;
     if (announced.current === null && !state.help) return;
     announced.current = state.help;
-    setSaid(state.help ? data.copy.HELP.liveOn(count) : data.copy.HELP.liveOff);
+    setSaid(state.help ? SHEET.liveOn(count) : SHEET.liveOff);
   }, [state.help, count, data.copy]);
 
   // A marked element explains itself instead of acting: by pointer, or Enter or Space on a focused mark.
