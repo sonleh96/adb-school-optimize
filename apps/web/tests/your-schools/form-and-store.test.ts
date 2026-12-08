@@ -101,7 +101,7 @@ describe("the form's checks", () => {
   });
 
   it("a new school's name is its own, however another is spelled", () => {
-    expect(problems({ name: " ​" })).toEqual({ name: "name-missing" });
+    expect(problems({ name: " \u200b" })).toEqual({ name: "name-missing" });
     expect(problems({ name: "sample  school 08 " })).toEqual({ name: "name-in-study" });
     expect(problems({ name: "SAMPLE SCHOOL 21" })).toEqual({ name: "name-in-queue" });
     const saved = example();
