@@ -13,7 +13,8 @@ import { isoDay } from "@/lib/screening/workspace/csv";
 import { NEW_DRAFT, draftsStore } from "@/lib/your-schools/drafts";
 import { type Draft, FORM_FIELDS, type FormSchool, draftFor } from "@/lib/your-schools/form";
 import { type OwnSchool, type Study, readStudy, standingsOf } from "@/lib/your-schools/ranks";
-import { ownSchoolsCsv } from "@/lib/your-schools/send";
+import { openOwnSchoolMail, ownSchoolsCsv } from "@/lib/your-schools/send";
+import { checkSender, senderStore } from "@/lib/your-schools/sender";
 import { ownSchoolsStore } from "@/lib/your-schools/store";
 
 import { useActed } from "../guide/GuidanceProvider";
@@ -22,10 +23,11 @@ import { useWorkspaceState, useWorkspaceStore } from "../WorkspaceProvider";
 import { FillFrame } from "./mount";
 import { ResultView } from "./ResultView";
 import { SchoolForm } from "./SchoolForm";
+import { SenderStep } from "./SenderStep";
 import { StartView } from "./StartView";
 import css from "./fill.module.css";
 
-const { start: START, kept: KEPT, result: RESULT } = YOUR_SCHOOLS;
+const { start: START, kept: KEPT, result: RESULT, sender: SENDER } = YOUR_SCHOOLS;
 
 /** A name no other school has: the time and a random part, since `randomUUID` is missing on a plain http address. */
 const newId = () => `new-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -110,6 +112,9 @@ function StudyPanel({ copy, docked, onNotify, study }: PanelProps & { study: Stu
     drafts.showAdded(id);
     store.setState({ school: null, fill: "new" });
   };
+  /** The step that asks who is sending lies over the ranks of the school the panel is on. */
+  const setSending = (sending: boolean) =>
+    store.setState({ fill: sending ? "send" : chosen ? "open" : "new" });
   /** Another school's own card, on the map screen. */
   const openCard = (id: string) => store.setState({ school: id as SchoolKey, fill: null });
   const save = (school: OwnSchool, draft: string) => {
@@ -122,13 +127,16 @@ function StudyPanel({ copy, docked, onNotify, study }: PanelProps & { study: Stu
   const remove = (gone: readonly OwnSchool[], text: string) => {
     ownStore.remove(gone.map((s) => s.id));
     gone.forEach((s) => drafts.drop(s.id));
+    // With no school left there is nothing to send, so who would have sent it goes too.
+    if (own.every((s) => gone.includes(s))) senderStore().clear();
     setNotice({ text, undo: gone });
     toStart();
   };
   const download = () => {
     const now = new Date();
+    const sender = checkSender(senderStore().snapshot());
     saveFile(
-      ownSchoolsCsv(own, study, standings, formatDay(now)),
+      ownSchoolsCsv(own, study, standings, formatDay(now), sender.ok ? sender.sender : null),
       YOUR_SCHOOLS.file.name(isoDay(now)),
       "text/csv"
     );
@@ -137,10 +145,10 @@ function StudyPanel({ copy, docked, onNotify, study }: PanelProps & { study: Stu
 
   // Which school the panel is on. The chosen school comes first: a mark pressed while a new school is being added.
   const record = chosen ? study.queue.get(chosen) : undefined;
-  const saved = own.find((s) => s.id === (chosen ?? (fill === "new" ? added : null))) ?? null;
+  const saved = own.find((s) => s.id === (chosen ?? (fill === "open" ? null : added))) ?? null;
   const on: FormSchool | null = record
     ? { kind: "study", record, saved }
-    : !chosen && fill === "new"
+    : !chosen && fill !== "open"
       ? { kind: "new", saved: saved?.kind === "new" ? saved : null }
       : null;
   const onId = on ? (on.kind === "study" ? on.record.id : (on.saved?.id ?? NEW_DRAFT)) : null;
@@ -149,7 +157,13 @@ function StudyPanel({ copy, docked, onNotify, study }: PanelProps & { study: Stu
     <FillFrame
       copy={copy}
       docked={docked}
-      back={on || chosen ? { label: START.back, onClick: toStart } : undefined}
+      back={
+        fill === "send"
+          ? { label: SENDER.back, onClick: () => setSending(false) }
+          : on || chosen
+            ? { label: START.back, onClick: toStart }
+            : undefined
+      }
       foot={YOUR_SCHOOLS.caveat}
     >
       <div className={css.body}>
@@ -180,6 +194,8 @@ function StudyPanel({ copy, docked, onNotify, study }: PanelProps & { study: Stu
             study={study}
             own={own}
             standings={standings}
+            sending={fill === "send"}
+            onSending={setSending}
             onSave={(school) => save(school, onId)}
             onRemove={(school) => remove([school], RESULT.removed(school.name))}
             onOpenCard={openCard}
@@ -224,6 +240,8 @@ function OneSchool({
   study,
   own,
   standings,
+  sending,
+  onSending,
   onSave,
   onRemove,
   onOpenCard,
@@ -235,6 +253,9 @@ function OneSchool({
   study: Study;
   own: readonly OwnSchool[];
   standings: ReturnType<typeof standingsOf>;
+  /** The address is on the step that asks who is sending. Only a school with its ranks on screen has that step. */
+  sending: boolean;
+  onSending: (sending: boolean) => void;
   onSave: (school: OwnSchool) => void;
   onRemove: (school: OwnSchool) => void;
   onOpenCard: (id: string) => void;
@@ -261,6 +282,20 @@ function OneSchool({
     if (acted()) heading.current?.focus();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once for each view that appears.
   }, [view]);
+  // A link, or a reload after the school was removed, can ask who is sending a school that has no ranks to send.
+  const ranked = view === "result" && school.saved !== null;
+  useEffect(() => {
+    if (sending && !ranked) onSending(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- when the address and the view stop agreeing.
+  }, [sending, ranked]);
+  // The step takes the keyboard to its heading, and hands it back to the button that opened it, by whichever way out.
+  const sendButton = useRef<HTMLButtonElement>(null);
+  const wasSending = useRef(sending);
+  useEffect(() => {
+    if (wasSending.current === sending) return;
+    wasSending.current = sending;
+    (sending ? heading : sendButton).current?.focus();
+  }, [sending]);
   // Leaving a form that is not finished says that it is kept, whatever the way out.
   const leaving = useRef(() => {});
   useEffect(() => {
@@ -296,6 +331,22 @@ function OneSchool({
         </div>
       </section>
     );
+  if (ranked && sending)
+    return (
+      <SenderStep
+        heading={heading}
+        school={school.saved!.name}
+        onSend={(sender) =>
+          openOwnSchoolMail(
+            school.saved!,
+            study,
+            standings.get(school.saved!.id),
+            formatDay(new Date()),
+            sender
+          )
+        }
+      />
+    );
   if (view === "result" && school.saved)
     return (
       <ResultView
@@ -304,6 +355,8 @@ function OneSchool({
         study={study}
         own={own}
         standing={standings.get(school.saved.id)!}
+        sendButton={sendButton}
+        onSend={() => onSending(true)}
         onEdit={() => fillIn()}
         onRemove={() => onRemove(school.saved!)}
         onOpenCard={onOpenCard}

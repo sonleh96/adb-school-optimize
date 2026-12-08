@@ -846,7 +846,8 @@ function Workspace() {
       }
       onKeyDown={(event) => {
         if (event.key !== "Escape") return;
-        if (state.fill) store.setState({ fill: null });
+        if (state.fill)
+          store.setState({ fill: state.fill !== "send" ? null : state.school ? "open" : "new" });
         else if (state.school !== null) clearSelection();
       }}
     >

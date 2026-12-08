@@ -16,6 +16,7 @@ import type {
   Power,
   Water,
 } from "@/lib/your-schools/needs";
+import type { SenderField, SenderProblem } from "@/lib/your-schools/sender";
 import type { FormField, Problem } from "@/lib/your-schools/form";
 
 import { FILL_LABELS } from "./fill-labels";
@@ -127,6 +128,25 @@ const problemText = (
       return `The form says ${values.permanent} permanent classrooms but ${values.total} classrooms in all. Permanent classrooms are part of the total, so check both numbers.`;
     case "choice":
       return `${LABELS[field]}: choose one.`;
+  }
+};
+
+const SENDER_LABELS: Record<SenderField, string> = {
+  name: "Your name",
+  email: "Your email",
+  organisation: "Your organisation",
+};
+const senderProblem = (field: SenderField, problem: SenderProblem): string => {
+  const what = SENDER_LABELS[field].toLowerCase();
+  switch (problem) {
+    case "missing":
+      return `Enter ${what}.`;
+    case "email":
+      return "Enter an email address with an @ and a dot after it, such as name@example.org.";
+    case "characters":
+      return `Type ${what} again on one line. It holds a line break or a character that does not show.`;
+    case "long":
+      return `Shorten ${what}.`;
   }
 };
 
@@ -290,7 +310,7 @@ export const YOUR_SCHOOLS = Object.freeze({
     /** A button's name for a screen reader, where several schools each have one. */
     forSchool: (action: string, name: string) => `${action}: ${name}`,
     sendNote: (to: string) =>
-      `"Send to the research team" opens your own email to ${to} with the details filled in. You read it and send it yourself. Nothing is sent for you.`,
+      `"Send to the research team" asks who you are, then opens your own email to ${to} with the details filled in. You read it and send it yourself. Nothing is sent for you.`,
     download: "Download as a spreadsheet",
     removeAll: "Remove all",
     removed: (name: string) => `Removed ${name}.`,
@@ -302,6 +322,19 @@ export const YOUR_SCHOOLS = Object.freeze({
     said: (name: string, rank: Rank) => `${name} would be ${rankText(rank)} of ${schools(rank.of)}.`,
     notKept:
       "This browser did not keep your last change. What you see here lasts until you close or reload the page, so download your schools first.",
+  },
+
+  /** Asked only of a reader who sends a school. The tool does not check who they are, and never says it has. */
+  sender: {
+    back: "Back to the rank",
+    title: "Who is sending this?",
+    why: "The research team uses this to check the details with you.",
+    labels: SENDER_LABELS,
+    kept: "This tab remembers these for your next school, until you close it or remove your schools.",
+    errors: (n: number) =>
+      n === 1 ? "1 thing to fix before you can send" : `${formatCount(n)} things to fix before you can send`,
+    problem: senderProblem,
+    send: "Open my email",
   },
 
   file: {
@@ -326,6 +359,12 @@ export const YOUR_SCHOOLS = Object.freeze({
   },
 
   mail: {
+    /** Who sent it, in the message and as the file's columns. */
+    sender: {
+      name: "Sender's name",
+      email: "Sender's email",
+      organisation: "Sender's organisation",
+    } satisfies Record<SenderField, string>,
     subject: (school: OwnSchool) =>
       school.kind === "study"
         ? `Missing details: ${school.name} (${school.id})`
