@@ -1,0 +1,2987 @@
+{
+ "generatedBy": "services/api/scripts/generate_your_schools_fixture.py",
+ "cases": [
+  {
+   "name": "one completed school",
+   "dataset": "default",
+   "withoutLand": [],
+   "own": [
+    {
+     "kind": "study",
+     "id": "52f5775bbd7f52d844925499e8c3aa83",
+     "name": "Sample School 21",
+     "details": {
+      "total_classrooms": 8,
+      "permanent_classrooms": 6,
+      "teachers": 10,
+      "teacher_houses": 5,
+      "libraries": 1,
+      "workshops": 0,
+      "practical_skills_buildings": 0,
+      "home_economics_buildings": 0,
+      "computer_labs": 1,
+      "specialized_classrooms": 1,
+      "power_source": "generator",
+      "water_source": "tank",
+      "locality": "remote"
+     },
+     "expected": {
+      "need": 0.51,
+      "parts": {
+       "permanent_classroom_deficit": 0.25,
+       "teacher_housing_deficit": 0.5,
+       "facility_presence_deficit": 0.5,
+       "service_deficit": 0.6,
+       "locality_disadvantage": 0.7
+      },
+      "adds": {
+       "permanent_classroom_deficit": 0.031578947368421054,
+       "teacher_housing_deficit": 0.06315789473684211,
+       "facility_presence_deficit": 0.06315789473684211,
+       "service_deficit": 0.07578947368421052,
+       "locality_disadvantage": 0.08842105263157893
+      },
+      "lower": 0.4397059697417679,
+      "upper": 0.4397059697417679,
+      "unknown": [],
+      "rank": {
+       "kind": "one",
+       "rank": 17,
+       "of": 18
+      },
+      "byNeed": {
+       "rank": 18,
+       "sharedWith": 2,
+       "of": 23
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "two completed schools count against each other",
+   "dataset": "default",
+   "withoutLand": [],
+   "own": [
+    {
+     "kind": "study",
+     "id": "52f5775bbd7f52d844925499e8c3aa83",
+     "name": "Sample School 21",
+     "details": {
+      "total_classrooms": 8,
+      "permanent_classrooms": 0,
+      "teachers": 10,
+      "teacher_houses": 0,
+      "libraries": 1,
+      "workshops": 0,
+      "practical_skills_buildings": 0,
+      "home_economics_buildings": 0,
+      "computer_labs": 1,
+      "specialized_classrooms": 1,
+      "power_source": "generator",
+      "water_source": "tank",
+      "locality": "remote"
+     },
+     "expected": {
+      "need": 0.76,
+      "parts": {
+       "permanent_classroom_deficit": 1.0,
+       "teacher_housing_deficit": 1.0,
+       "facility_presence_deficit": 0.5,
+       "service_deficit": 0.6,
+       "locality_disadvantage": 0.7
+      },
+      "adds": {
+       "permanent_classroom_deficit": 0.12631578947368421,
+       "teacher_housing_deficit": 0.12631578947368421,
+       "facility_presence_deficit": 0.06315789473684211,
+       "service_deficit": 0.07578947368421052,
+       "locality_disadvantage": 0.08842105263157893
+      },
+      "lower": 0.5976007065838732,
+      "upper": 0.5976007065838732,
+      "unknown": [],
+      "rank": {
+       "kind": "one",
+       "rank": 9,
+       "of": 19
+      },
+      "byNeed": {
+       "rank": 4,
+       "sharedWith": 0,
+       "of": 24
+      }
+     }
+    },
+    {
+     "kind": "study",
+     "id": "ab0fd239b18ad57e4bd6cf8b3df00b90",
+     "name": "Sample School 22",
+     "details": {
+      "total_classrooms": 8,
+      "permanent_classrooms": 0,
+      "teachers": 10,
+      "teacher_houses": 0,
+      "libraries": 1,
+      "workshops": 0,
+      "practical_skills_buildings": 0,
+      "home_economics_buildings": 0,
+      "computer_labs": 1,
+      "specialized_classrooms": 1,
+      "power_source": "generator",
+      "water_source": "tank",
+      "locality": "extremely remote"
+     },
+     "expected": {
+      "need": 0.82,
+      "parts": {
+       "permanent_classroom_deficit": 1.0,
+       "teacher_housing_deficit": 1.0,
+       "facility_presence_deficit": 0.5,
+       "service_deficit": 0.6,
+       "locality_disadvantage": 1.0
+      },
+      "adds": {
+       "permanent_classroom_deficit": 0.12631578947368421,
+       "teacher_housing_deficit": 0.12631578947368421,
+       "facility_presence_deficit": 0.06315789473684211,
+       "service_deficit": 0.07578947368421052,
+       "locality_disadvantage": 0.12631578947368421
+      },
+      "lower": 0.6354954434259784,
+      "upper": 0.6354954434259784,
+      "unknown": [],
+      "rank": {
+       "kind": "one",
+       "rank": 6,
+       "of": 19
+      },
+      "byNeed": {
+       "rank": 1,
+       "sharedWith": 0,
+       "of": 24
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "a completed school ties with a study school, and the name decides",
+   "dataset": "ties-and-ranges",
+   "withoutLand": [],
+   "own": [
+    {
+     "kind": "study",
+     "id": "d8b39337181643ec46f464c86067fa44",
+     "name": "Queue Locality",
+     "details": {
+      "total_classrooms": 8,
+      "permanent_classrooms": 3,
+      "teachers": 10,
+      "teacher_houses": 3,
+      "libraries": 1,
+      "workshops": 1,
+      "practical_skills_buildings": 0,
+      "home_economics_buildings": 0,
+      "computer_labs": 0,
+      "specialized_classrooms": 1,
+      "power_source": "generator",
+      "water_source": "tank",
+      "locality": "highly accessible"
+     },
+     "expected": {
+      "need": 0.485,
+      "parts": {
+       "permanent_classroom_deficit": 0.625,
+       "teacher_housing_deficit": 0.7,
+       "facility_presence_deficit": 0.5,
+       "service_deficit": 0.6,
+       "locality_disadvantage": 0.0
+      },
+      "adds": {
+       "permanent_classroom_deficit": 0.07894736842105263,
+       "teacher_housing_deficit": 0.08842105263157893,
+       "facility_presence_deficit": 0.06315789473684211,
+       "service_deficit": 0.07578947368421052,
+       "locality_disadvantage": 0.0
+      },
+      "lower": 0.4659769795381065,
+      "upper": 0.4659769795381065,
+      "unknown": [],
+      "rank": {
+       "kind": "one",
+       "rank": 16,
+       "of": 17
+      },
+      "byNeed": {
+       "rank": 19,
+       "sharedWith": 2,
+       "of": 21
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "a completed school with no land-cover figure has a range",
+   "dataset": "default",
+   "withoutLand": [
+    "ab0fd239b18ad57e4bd6cf8b3df00b90"
+   ],
+   "own": [
+    {
+     "kind": "study",
+     "id": "52f5775bbd7f52d844925499e8c3aa83",
+     "name": "Sample School 21",
+     "details": {
+      "total_classrooms": 8,
+      "permanent_classrooms": 6,
+      "teachers": 10,
+      "teacher_houses": 5,
+      "libraries": 1,
+      "workshops": 0,
+      "practical_skills_buildings": 0,
+      "home_economics_buildings": 0,
+      "computer_labs": 1,
+      "specialized_classrooms": 1,
+      "power_source": "generator",
+      "water_source": "tank",
+      "locality": "remote"
+     },
+     "expected": {
+      "need": 0.51,
+      "parts": {
+       "permanent_classroom_deficit": 0.25,
+       "teacher_housing_deficit": 0.5,
+       "facility_presence_deficit": 0.5,
+       "service_deficit": 0.6,
+       "locality_disadvantage": 0.7
+      },
+      "adds": {
+       "permanent_classroom_deficit": 0.031578947368421054,
+       "teacher_housing_deficit": 0.06315789473684211,
+       "facility_presence_deficit": 0.06315789473684211,
+       "service_deficit": 0.07578947368421052,
+       "locality_disadvantage": 0.08842105263157893
+      },
+      "lower": 0.4397059697417679,
+      "upper": 0.4397059697417679,
+      "unknown": [],
+      "rank": {
+       "kind": "one",
+       "rank": 17,
+       "of": 18
+      },
+      "byNeed": {
+       "rank": 18,
+       "sharedWith": 3,
+       "of": 24
+      }
+     }
+    },
+    {
+     "kind": "study",
+     "id": "ab0fd239b18ad57e4bd6cf8b3df00b90",
+     "name": "Sample School 22",
+     "details": {
+      "total_classrooms": 8,
+      "permanent_classrooms": 6,
+      "teachers": 10,
+      "teacher_houses": 5,
+      "libraries": 1,
+      "workshops": 0,
+      "practical_skills_buildings": 0,
+      "home_economics_buildings": 0,
+      "computer_labs": 1,
+      "specialized_classrooms": 1,
+      "power_source": "generator",
+      "water_source": "tank",
+      "locality": "remote"
+     },
+     "expected": {
+      "need": 0.51,
+      "parts": {
+       "permanent_classroom_deficit": 0.25,
+       "teacher_housing_deficit": 0.5,
+       "facility_presence_deficit": 0.5,
+       "service_deficit": 0.6,
+       "locality_disadvantage": 0.7
+      },
+      "adds": {
+       "permanent_classroom_deficit": 0.031578947368421054,
+       "teacher_housing_deficit": 0.06315789473684211,
+       "facility_presence_deficit": 0.06315789473684211,
+       "service_deficit": 0.07578947368421052,
+       "locality_disadvantage": 0.08842105263157893
+      },
+      "lower": 0.43444281184703104,
+      "upper": 0.48707439079439946,
+      "unknown": [
+       "L"
+      ],
+      "rank": {
+       "kind": "range",
+       "first": 19,
+       "last": 23,
+       "of": 24
+      },
+      "byNeed": {
+       "rank": 18,
+       "sharedWith": 3,
+       "of": 24
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "a completed school whose other parts are all unknown",
+   "dataset": "default",
+   "withoutLand": [],
+   "own": [
+    {
+     "kind": "study",
+     "id": "4b3f4957788a373680488b8b6ad6dc69",
+     "name": "Sample School 24",
+     "details": {
+      "total_classrooms": 8,
+      "permanent_classrooms": 6,
+      "teachers": 10,
+      "teacher_houses": 5,
+      "libraries": 1,
+      "workshops": 0,
+      "practical_skills_buildings": 0,
+      "home_economics_buildings": 0,
+      "computer_labs": 1,
+      "specialized_classrooms": 1,
+      "power_source": "generator",
+      "water_source": "tank",
+      "locality": "remote"
+     },
+     "expected": {
+      "need": 0.51,
+      "parts": {
+       "permanent_classroom_deficit": 0.25,
+       "teacher_housing_deficit": 0.5,
+       "facility_presence_deficit": 0.5,
+       "service_deficit": 0.6,
+       "locality_disadvantage": 0.7
+      },
+      "adds": {
+       "permanent_classroom_deficit": 0.031578947368421054,
+       "teacher_housing_deficit": 0.06315789473684211,
+       "facility_presence_deficit": 0.06315789473684211,
+       "service_deficit": 0.07578947368421052,
+       "locality_disadvantage": 0.08842105263157893
+      },
+      "lower": 0.32210526315789473,
+      "upper": 0.6905263157894734,
+      "unknown": [
+       "A",
+       "R",
+       "Q",
+       "E",
+       "L"
+      ],
+      "rank": {
+       "kind": "range",
+       "first": 3,
+       "last": 22,
+       "of": 23
+      },
+      "byNeed": {
+       "rank": 18,
+       "sharedWith": 2,
+       "of": 23
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "more permanent classrooms than classrooms, and more houses than teachers",
+   "dataset": "default",
+   "withoutLand": [],
+   "own": [
+    {
+     "kind": "study",
+     "id": "52f5775bbd7f52d844925499e8c3aa83",
+     "name": "Sample School 21",
+     "details": {
+      "total_classrooms": 4,
+      "permanent_classrooms": 9,
+      "teachers": 3,
+      "teacher_houses": 12,
+      "libraries": 1,
+      "workshops": 0,
+      "practical_skills_buildings": 0,
+      "home_economics_buildings": 0,
+      "computer_labs": 1,
+      "specialized_classrooms": 1,
+      "power_source": "generator",
+      "water_source": "tank",
+      "locality": "remote"
+     },
+     "expected": {
+      "need": 0.36,
+      "parts": {
+       "permanent_classroom_deficit": 0.0,
+       "teacher_housing_deficit": 0.0,
+       "facility_presence_deficit": 0.5,
+       "service_deficit": 0.6,
+       "locality_disadvantage": 0.7
+      },
+      "adds": {
+       "permanent_classroom_deficit": 0.0,
+       "teacher_housing_deficit": 0.0,
+       "facility_presence_deficit": 0.06315789473684211,
+       "service_deficit": 0.07578947368421052,
+       "locality_disadvantage": 0.08842105263157893
+      },
+      "lower": 0.3449691276365047,
+      "upper": 0.3449691276365047,
+      "unknown": [],
+      "rank": {
+       "kind": "one",
+       "rank": 18,
+       "of": 18
+      },
+      "byNeed": {
+       "rank": 22,
+       "sharedWith": 0,
+       "of": 23
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "a school outside the study, in a district of the study",
+   "dataset": "province-map",
+   "withoutLand": [],
+   "own": [
+    {
+     "kind": "new",
+     "id": "New School",
+     "name": "New School",
+     "province": "Milne Bay",
+     "district": "Milne Bay Sample District",
+     "details": {
+      "total_classrooms": 8,
+      "permanent_classrooms": 1,
+      "teachers": 10,
+      "teacher_houses": 5,
+      "libraries": 1,
+      "workshops": 0,
+      "practical_skills_buildings": 0,
+      "home_economics_buildings": 0,
+      "computer_labs": 1,
+      "specialized_classrooms": 1,
+      "power_source": "generator",
+      "water_source": "tank",
+      "locality": "remote"
+     },
+     "expected": {
+      "need": 0.635,
+      "parts": {
+       "permanent_classroom_deficit": 0.875,
+       "teacher_housing_deficit": 0.5,
+       "facility_presence_deficit": 0.5,
+       "service_deficit": 0.6,
+       "locality_disadvantage": 0.7
+      },
+      "adds": {
+       "permanent_classroom_deficit": 0.11052631578947367,
+       "teacher_housing_deficit": 0.06315789473684211,
+       "facility_presence_deficit": 0.06315789473684211,
+       "service_deficit": 0.07578947368421052,
+       "locality_disadvantage": 0.08842105263157893
+      },
+      "lower": 0.47474517742319594,
+      "upper": 0.6852714932126696,
+      "unknown": [
+       "R",
+       "Q",
+       "E",
+       "L"
+      ],
+      "rank": {
+       "kind": "range",
+       "first": 2,
+       "last": 26,
+       "of": 29
+      },
+      "byNeed": {
+       "rank": 13,
+       "sharedWith": 1,
+       "of": 29
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "a school outside the study, in no district of the study",
+   "dataset": "province-map",
+   "withoutLand": [],
+   "own": [
+    {
+     "kind": "new",
+     "id": "New School",
+     "name": "New School",
+     "province": "Oro",
+     "district": "Elsewhere",
+     "details": {
+      "total_classrooms": 8,
+      "permanent_classrooms": 1,
+      "teachers": 10,
+      "teacher_houses": 5,
+      "libraries": 1,
+      "workshops": 0,
+      "practical_skills_buildings": 0,
+      "home_economics_buildings": 0,
+      "computer_labs": 1,
+      "specialized_classrooms": 1,
+      "power_source": "generator",
+      "water_source": "tank",
+      "locality": "remote"
+     },
+     "expected": {
+      "need": 0.635,
+      "parts": {
+       "permanent_classroom_deficit": 0.875,
+       "teacher_housing_deficit": 0.5,
+       "facility_presence_deficit": 0.5,
+       "service_deficit": 0.6,
+       "locality_disadvantage": 0.7
+      },
+      "adds": {
+       "permanent_classroom_deficit": 0.11052631578947367,
+       "teacher_housing_deficit": 0.06315789473684211,
+       "facility_presence_deficit": 0.06315789473684211,
+       "service_deficit": 0.07578947368421052,
+       "locality_disadvantage": 0.08842105263157893
+      },
+      "lower": 0.4010526315789473,
+      "upper": 0.7694736842105261,
+      "unknown": [
+       "A",
+       "R",
+       "Q",
+       "E",
+       "L"
+      ],
+      "rank": {
+       "kind": "range",
+       "first": 1,
+       "last": 29,
+       "of": 29
+      },
+      "byNeed": {
+       "rank": 13,
+       "sharedWith": 1,
+       "of": 29
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "completed and new schools together, two of them alike",
+   "dataset": "province-map",
+   "withoutLand": [],
+   "own": [
+    {
+     "kind": "study",
+     "id": "fb6e0c1099bb6370fbcbb6ab75a39825",
+     "name": "Map Queue One",
+     "details": {
+      "total_classrooms": 8,
+      "permanent_classrooms": 2,
+      "teachers": 10,
+      "teacher_houses": 5,
+      "libraries": 1,
+      "workshops": 0,
+      "practical_skills_buildings": 0,
+      "home_economics_buildings": 0,
+      "computer_labs": 1,
+      "specialized_classrooms": 1,
+      "power_source": "generator",
+      "water_source": "tank",
+      "locality": "remote"
+     },
+     "expected": {
+      "need": 0.61,
+      "parts": {
+       "permanent_classroom_deficit": 0.75,
+       "teacher_housing_deficit": 0.5,
+       "facility_presence_deficit": 0.5,
+       "service_deficit": 0.6,
+       "locality_disadvantage": 0.7
+      },
+      "adds": {
+       "permanent_classroom_deficit": 0.09473684210526315,
+       "teacher_housing_deficit": 0.06315789473684211,
+       "facility_presence_deficit": 0.06315789473684211,
+       "service_deficit": 0.07578947368421052,
+       "locality_disadvantage": 0.08842105263157893
+      },
+      "lower": 0.4990525891534146,
+      "upper": 0.4990525891534146,
+      "unknown": [],
+      "rank": {
+       "kind": "one",
+       "rank": 25,
+       "of": 28
+      },
+      "byNeed": {
+       "rank": 16,
+       "sharedWith": 2,
+       "of": 32
+      }
+     }
+    },
+    {
+     "kind": "study",
+     "id": "4c7908a7333f59d79ceab5e1d6a3ae66",
+     "name": "Map Queue Two",
+     "details": {
+      "total_classrooms": 8,
+      "permanent_classrooms": 0,
+      "teachers": 10,
+      "teacher_houses": 5,
+      "libraries": 1,
+      "workshops": 0,
+      "practical_skills_buildings": 0,
+      "home_economics_buildings": 0,
+      "computer_labs": 1,
+      "specialized_classrooms": 1,
+      "power_source": "solar",
+      "water_source": "surface",
+      "locality": "remote"
+     },
+     "expected": {
+      "need": 0.68,
+      "parts": {
+       "permanent_classroom_deficit": 1.0,
+       "teacher_housing_deficit": 0.5,
+       "facility_presence_deficit": 0.5,
+       "service_deficit": 0.7,
+       "locality_disadvantage": 0.7
+      },
+      "adds": {
+       "permanent_classroom_deficit": 0.12631578947368421,
+       "teacher_housing_deficit": 0.06315789473684211,
+       "facility_presence_deficit": 0.06315789473684211,
+       "service_deficit": 0.08842105263157893,
+       "locality_disadvantage": 0.08842105263157893
+      },
+      "lower": 0.6039078637545319,
+      "upper": 0.6039078637545319,
+      "unknown": [],
+      "rank": {
+       "kind": "one",
+       "rank": 13,
+       "of": 28
+      },
+      "byNeed": {
+       "rank": 10,
+       "sharedWith": 0,
+       "of": 32
+      }
+     }
+    },
+    {
+     "kind": "new",
+     "id": "New One",
+     "name": "New One",
+     "province": "Milne Bay",
+     "district": "Milne Bay Sample District",
+     "details": {
+      "total_classrooms": 8,
+      "permanent_classrooms": 2,
+      "teachers": 10,
+      "teacher_houses": 5,
+      "libraries": 1,
+      "workshops": 0,
+      "practical_skills_buildings": 0,
+      "home_economics_buildings": 0,
+      "computer_labs": 1,
+      "specialized_classrooms": 1,
+      "power_source": "generator",
+      "water_source": "tank",
+      "locality": "remote"
+     },
+     "expected": {
+      "need": 0.61,
+      "parts": {
+       "permanent_classroom_deficit": 0.75,
+       "teacher_housing_deficit": 0.5,
+       "facility_presence_deficit": 0.5,
+       "service_deficit": 0.6,
+       "locality_disadvantage": 0.7
+      },
+      "adds": {
+       "permanent_classroom_deficit": 0.09473684210526315,
+       "teacher_housing_deficit": 0.06315789473684211,
+       "facility_presence_deficit": 0.06315789473684211,
+       "service_deficit": 0.07578947368421052,
+       "locality_disadvantage": 0.08842105263157893
+      },
+      "lower": 0.4589557037389854,
+      "upper": 0.669482019528459,
+      "unknown": [
+       "R",
+       "Q",
+       "E",
+       "L"
+      ],
+      "rank": {
+       "kind": "range",
+       "first": 5,
+       "last": 31,
+       "of": 32
+      },
+      "byNeed": {
+       "rank": 16,
+       "sharedWith": 2,
+       "of": 32
+      }
+     }
+    },
+    {
+     "kind": "new",
+     "id": "New Two",
+     "name": "New Two",
+     "province": "Milne Bay",
+     "district": "Milne Bay Sample District",
+     "details": {
+      "total_classrooms": 8,
+      "permanent_classrooms": 2,
+      "teachers": 10,
+      "teacher_houses": 5,
+      "libraries": 1,
+      "workshops": 0,
+      "practical_skills_buildings": 0,
+      "home_economics_buildings": 0,
+      "computer_labs": 1,
+      "specialized_classrooms": 1,
+      "power_source": "generator",
+      "water_source": "tank",
+      "locality": "remote"
+     },
+     "expected": {
+      "need": 0.61,
+      "parts": {
+       "permanent_classroom_deficit": 0.75,
+       "teacher_housing_deficit": 0.5,
+       "facility_presence_deficit": 0.5,
+       "service_deficit": 0.6,
+       "locality_disadvantage": 0.7
+      },
+      "adds": {
+       "permanent_classroom_deficit": 0.09473684210526315,
+       "teacher_housing_deficit": 0.06315789473684211,
+       "facility_presence_deficit": 0.06315789473684211,
+       "service_deficit": 0.07578947368421052,
+       "locality_disadvantage": 0.08842105263157893
+      },
+      "lower": 0.4589557037389854,
+      "upper": 0.669482019528459,
+      "unknown": [
+       "R",
+       "Q",
+       "E",
+       "L"
+      ],
+      "rank": {
+       "kind": "range",
+       "first": 5,
+       "last": 31,
+       "of": 32
+      },
+      "byNeed": {
+       "rank": 16,
+       "sharedWith": 2,
+       "of": 32
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "needs": [
+  {
+   "details": {
+    "total_classrooms": 8,
+    "permanent_classrooms": 6,
+    "teachers": 10,
+    "teacher_houses": 5,
+    "libraries": 1,
+    "workshops": 0,
+    "practical_skills_buildings": 0,
+    "home_economics_buildings": 0,
+    "computer_labs": 1,
+    "specialized_classrooms": 1,
+    "power_source": "generator",
+    "water_source": "surface",
+    "locality": "highly accessible"
+   },
+   "need": 0.42000000000000004,
+   "parts": {
+    "permanent_classroom_deficit": 0.25,
+    "teacher_housing_deficit": 0.5,
+    "facility_presence_deficit": 0.5,
+    "service_deficit": 0.85,
+    "locality_disadvantage": 0.0
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 3,
+    "permanent_classrooms": 0,
+    "teachers": 7,
+    "teacher_houses": 0,
+    "libraries": 0,
+    "workshops": 0,
+    "practical_skills_buildings": 0,
+    "home_economics_buildings": 0,
+    "computer_labs": 0,
+    "specialized_classrooms": 0,
+    "power_source": "generator",
+    "water_source": "surface",
+    "locality": "accessible"
+   },
+   "need": 0.8099999999999999,
+   "parts": {
+    "permanent_classroom_deficit": 1.0,
+    "teacher_housing_deficit": 1.0,
+    "facility_presence_deficit": 1.0,
+    "service_deficit": 0.85,
+    "locality_disadvantage": 0.2
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 4,
+    "permanent_classrooms": 9,
+    "teachers": 3,
+    "teacher_houses": 12,
+    "libraries": 2,
+    "workshops": 1,
+    "practical_skills_buildings": 1,
+    "home_economics_buildings": 3,
+    "computer_labs": 1,
+    "specialized_classrooms": 1,
+    "power_source": "generator",
+    "water_source": "surface",
+    "locality": "moderately accessible"
+   },
+   "need": 0.26,
+   "parts": {
+    "permanent_classroom_deficit": 0.0,
+    "teacher_housing_deficit": 0.0,
+    "facility_presence_deficit": 0.0,
+    "service_deficit": 0.85,
+    "locality_disadvantage": 0.45
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 7,
+    "permanent_classrooms": 7,
+    "teachers": 13,
+    "teacher_houses": 4,
+    "libraries": 0,
+    "workshops": 5,
+    "practical_skills_buildings": 0,
+    "home_economics_buildings": 0,
+    "computer_labs": 0,
+    "specialized_classrooms": 0,
+    "power_source": "generator",
+    "water_source": "surface",
+    "locality": "remote"
+   },
+   "need": 0.6151282051282051,
+   "parts": {
+    "permanent_classroom_deficit": 0.0,
+    "teacher_housing_deficit": 0.6923076923076923,
+    "facility_presence_deficit": 0.8333333333333334,
+    "service_deficit": 0.85,
+    "locality_disadvantage": 0.7
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 11,
+    "permanent_classrooms": 3,
+    "teachers": 9,
+    "teacher_houses": 9,
+    "libraries": 1,
+    "workshops": 1,
+    "practical_skills_buildings": 1,
+    "home_economics_buildings": 1,
+    "computer_labs": 1,
+    "specialized_classrooms": 0,
+    "power_source": "generator",
+    "water_source": "surface",
+    "locality": "very remote"
+   },
+   "need": 0.5287878787878788,
+   "parts": {
+    "permanent_classroom_deficit": 0.7272727272727273,
+    "teacher_housing_deficit": 0.0,
+    "facility_presence_deficit": 0.16666666666666663,
+    "service_deficit": 0.85,
+    "locality_disadvantage": 0.9
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 8,
+    "permanent_classrooms": 6,
+    "teachers": 10,
+    "teacher_houses": 5,
+    "libraries": 1,
+    "workshops": 0,
+    "practical_skills_buildings": 0,
+    "home_economics_buildings": 0,
+    "computer_labs": 1,
+    "specialized_classrooms": 1,
+    "power_source": "generator",
+    "water_source": "surface",
+    "locality": "extremely remote"
+   },
+   "need": 0.62,
+   "parts": {
+    "permanent_classroom_deficit": 0.25,
+    "teacher_housing_deficit": 0.5,
+    "facility_presence_deficit": 0.5,
+    "service_deficit": 0.85,
+    "locality_disadvantage": 1.0
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 3,
+    "permanent_classrooms": 0,
+    "teachers": 7,
+    "teacher_houses": 0,
+    "libraries": 0,
+    "workshops": 0,
+    "practical_skills_buildings": 0,
+    "home_economics_buildings": 0,
+    "computer_labs": 0,
+    "specialized_classrooms": 0,
+    "power_source": "generator",
+    "water_source": "tank",
+    "locality": "highly accessible"
+   },
+   "need": 0.72,
+   "parts": {
+    "permanent_classroom_deficit": 1.0,
+    "teacher_housing_deficit": 1.0,
+    "facility_presence_deficit": 1.0,
+    "service_deficit": 0.6,
+    "locality_disadvantage": 0.0
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 4,
+    "permanent_classrooms": 9,
+    "teachers": 3,
+    "teacher_houses": 12,
+    "libraries": 2,
+    "workshops": 1,
+    "practical_skills_buildings": 1,
+    "home_economics_buildings": 3,
+    "computer_labs": 1,
+    "specialized_classrooms": 1,
+    "power_source": "generator",
+    "water_source": "tank",
+    "locality": "accessible"
+   },
+   "need": 0.16,
+   "parts": {
+    "permanent_classroom_deficit": 0.0,
+    "teacher_housing_deficit": 0.0,
+    "facility_presence_deficit": 0.0,
+    "service_deficit": 0.6,
+    "locality_disadvantage": 0.2
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 7,
+    "permanent_classrooms": 7,
+    "teachers": 13,
+    "teacher_houses": 4,
+    "libraries": 0,
+    "workshops": 5,
+    "practical_skills_buildings": 0,
+    "home_economics_buildings": 0,
+    "computer_labs": 0,
+    "specialized_classrooms": 0,
+    "power_source": "generator",
+    "water_source": "tank",
+    "locality": "moderately accessible"
+   },
+   "need": 0.5151282051282051,
+   "parts": {
+    "permanent_classroom_deficit": 0.0,
+    "teacher_housing_deficit": 0.6923076923076923,
+    "facility_presence_deficit": 0.8333333333333334,
+    "service_deficit": 0.6,
+    "locality_disadvantage": 0.45
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 11,
+    "permanent_classrooms": 3,
+    "teachers": 9,
+    "teacher_houses": 9,
+    "libraries": 1,
+    "workshops": 1,
+    "practical_skills_buildings": 1,
+    "home_economics_buildings": 1,
+    "computer_labs": 1,
+    "specialized_classrooms": 0,
+    "power_source": "generator",
+    "water_source": "tank",
+    "locality": "remote"
+   },
+   "need": 0.4387878787878788,
+   "parts": {
+    "permanent_classroom_deficit": 0.7272727272727273,
+    "teacher_housing_deficit": 0.0,
+    "facility_presence_deficit": 0.16666666666666663,
+    "service_deficit": 0.6,
+    "locality_disadvantage": 0.7
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 8,
+    "permanent_classrooms": 6,
+    "teachers": 10,
+    "teacher_houses": 5,
+    "libraries": 1,
+    "workshops": 0,
+    "practical_skills_buildings": 0,
+    "home_economics_buildings": 0,
+    "computer_labs": 1,
+    "specialized_classrooms": 1,
+    "power_source": "generator",
+    "water_source": "tank",
+    "locality": "very remote"
+   },
+   "need": 0.55,
+   "parts": {
+    "permanent_classroom_deficit": 0.25,
+    "teacher_housing_deficit": 0.5,
+    "facility_presence_deficit": 0.5,
+    "service_deficit": 0.6,
+    "locality_disadvantage": 0.9
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 3,
+    "permanent_classrooms": 0,
+    "teachers": 7,
+    "teacher_houses": 0,
+    "libraries": 0,
+    "workshops": 0,
+    "practical_skills_buildings": 0,
+    "home_economics_buildings": 0,
+    "computer_labs": 0,
+    "specialized_classrooms": 0,
+    "power_source": "generator",
+    "water_source": "tank",
+    "locality": "extremely remote"
+   },
+   "need": 0.9199999999999999,
+   "parts": {
+    "permanent_classroom_deficit": 1.0,
+    "teacher_housing_deficit": 1.0,
+    "facility_presence_deficit": 1.0,
+    "service_deficit": 0.6,
+    "locality_disadvantage": 1.0
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 4,
+    "permanent_classrooms": 9,
+    "teachers": 3,
+    "teacher_houses": 12,
+    "libraries": 2,
+    "workshops": 1,
+    "practical_skills_buildings": 1,
+    "home_economics_buildings": 3,
+    "computer_labs": 1,
+    "specialized_classrooms": 1,
+    "power_source": "generator",
+    "water_source": "piped",
+    "locality": "highly accessible"
+   },
+   "need": 0.09,
+   "parts": {
+    "permanent_classroom_deficit": 0.0,
+    "teacher_housing_deficit": 0.0,
+    "facility_presence_deficit": 0.0,
+    "service_deficit": 0.44999999999999996,
+    "locality_disadvantage": 0.0
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 7,
+    "permanent_classrooms": 7,
+    "teachers": 13,
+    "teacher_houses": 4,
+    "libraries": 0,
+    "workshops": 5,
+    "practical_skills_buildings": 0,
+    "home_economics_buildings": 0,
+    "computer_labs": 0,
+    "specialized_classrooms": 0,
+    "power_source": "generator",
+    "water_source": "piped",
+    "locality": "accessible"
+   },
+   "need": 0.4351282051282051,
+   "parts": {
+    "permanent_classroom_deficit": 0.0,
+    "teacher_housing_deficit": 0.6923076923076923,
+    "facility_presence_deficit": 0.8333333333333334,
+    "service_deficit": 0.44999999999999996,
+    "locality_disadvantage": 0.2
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 11,
+    "permanent_classrooms": 3,
+    "teachers": 9,
+    "teacher_houses": 9,
+    "libraries": 1,
+    "workshops": 1,
+    "practical_skills_buildings": 1,
+    "home_economics_buildings": 1,
+    "computer_labs": 1,
+    "specialized_classrooms": 0,
+    "power_source": "generator",
+    "water_source": "piped",
+    "locality": "moderately accessible"
+   },
+   "need": 0.35878787878787877,
+   "parts": {
+    "permanent_classroom_deficit": 0.7272727272727273,
+    "teacher_housing_deficit": 0.0,
+    "facility_presence_deficit": 0.16666666666666663,
+    "service_deficit": 0.44999999999999996,
+    "locality_disadvantage": 0.45
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 8,
+    "permanent_classrooms": 6,
+    "teachers": 10,
+    "teacher_houses": 5,
+    "libraries": 1,
+    "workshops": 0,
+    "practical_skills_buildings": 0,
+    "home_economics_buildings": 0,
+    "computer_labs": 1,
+    "specialized_classrooms": 1,
+    "power_source": "generator",
+    "water_source": "piped",
+    "locality": "remote"
+   },
+   "need": 0.48,
+   "parts": {
+    "permanent_classroom_deficit": 0.25,
+    "teacher_housing_deficit": 0.5,
+    "facility_presence_deficit": 0.5,
+    "service_deficit": 0.44999999999999996,
+    "locality_disadvantage": 0.7
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 3,
+    "permanent_classrooms": 0,
+    "teachers": 7,
+    "teacher_houses": 0,
+    "libraries": 0,
+    "workshops": 0,
+    "practical_skills_buildings": 0,
+    "home_economics_buildings": 0,
+    "computer_labs": 0,
+    "specialized_classrooms": 0,
+    "power_source": "generator",
+    "water_source": "piped",
+    "locality": "very remote"
+   },
+   "need": 0.8700000000000001,
+   "parts": {
+    "permanent_classroom_deficit": 1.0,
+    "teacher_housing_deficit": 1.0,
+    "facility_presence_deficit": 1.0,
+    "service_deficit": 0.44999999999999996,
+    "locality_disadvantage": 0.9
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 4,
+    "permanent_classrooms": 9,
+    "teachers": 3,
+    "teacher_houses": 12,
+    "libraries": 2,
+    "workshops": 1,
+    "practical_skills_buildings": 1,
+    "home_economics_buildings": 3,
+    "computer_labs": 1,
+    "specialized_classrooms": 1,
+    "power_source": "generator",
+    "water_source": "piped",
+    "locality": "extremely remote"
+   },
+   "need": 0.29,
+   "parts": {
+    "permanent_classroom_deficit": 0.0,
+    "teacher_housing_deficit": 0.0,
+    "facility_presence_deficit": 0.0,
+    "service_deficit": 0.44999999999999996,
+    "locality_disadvantage": 1.0
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 7,
+    "permanent_classrooms": 7,
+    "teachers": 13,
+    "teacher_houses": 4,
+    "libraries": 0,
+    "workshops": 5,
+    "practical_skills_buildings": 0,
+    "home_economics_buildings": 0,
+    "computer_labs": 0,
+    "specialized_classrooms": 0,
+    "power_source": "solar",
+    "water_source": "surface",
+    "locality": "highly accessible"
+   },
+   "need": 0.44512820512820517,
+   "parts": {
+    "permanent_classroom_deficit": 0.0,
+    "teacher_housing_deficit": 0.6923076923076923,
+    "facility_presence_deficit": 0.8333333333333334,
+    "service_deficit": 0.7,
+    "locality_disadvantage": 0.0
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 11,
+    "permanent_classrooms": 3,
+    "teachers": 9,
+    "teacher_houses": 9,
+    "libraries": 1,
+    "workshops": 1,
+    "practical_skills_buildings": 1,
+    "home_economics_buildings": 1,
+    "computer_labs": 1,
+    "specialized_classrooms": 0,
+    "power_source": "solar",
+    "water_source": "surface",
+    "locality": "accessible"
+   },
+   "need": 0.35878787878787877,
+   "parts": {
+    "permanent_classroom_deficit": 0.7272727272727273,
+    "teacher_housing_deficit": 0.0,
+    "facility_presence_deficit": 0.16666666666666663,
+    "service_deficit": 0.7,
+    "locality_disadvantage": 0.2
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 8,
+    "permanent_classrooms": 6,
+    "teachers": 10,
+    "teacher_houses": 5,
+    "libraries": 1,
+    "workshops": 0,
+    "practical_skills_buildings": 0,
+    "home_economics_buildings": 0,
+    "computer_labs": 1,
+    "specialized_classrooms": 1,
+    "power_source": "solar",
+    "water_source": "surface",
+    "locality": "moderately accessible"
+   },
+   "need": 0.48,
+   "parts": {
+    "permanent_classroom_deficit": 0.25,
+    "teacher_housing_deficit": 0.5,
+    "facility_presence_deficit": 0.5,
+    "service_deficit": 0.7,
+    "locality_disadvantage": 0.45
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 3,
+    "permanent_classrooms": 0,
+    "teachers": 7,
+    "teacher_houses": 0,
+    "libraries": 0,
+    "workshops": 0,
+    "practical_skills_buildings": 0,
+    "home_economics_buildings": 0,
+    "computer_labs": 0,
+    "specialized_classrooms": 0,
+    "power_source": "solar",
+    "water_source": "surface",
+    "locality": "remote"
+   },
+   "need": 0.8800000000000001,
+   "parts": {
+    "permanent_classroom_deficit": 1.0,
+    "teacher_housing_deficit": 1.0,
+    "facility_presence_deficit": 1.0,
+    "service_deficit": 0.7,
+    "locality_disadvantage": 0.7
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 4,
+    "permanent_classrooms": 9,
+    "teachers": 3,
+    "teacher_houses": 12,
+    "libraries": 2,
+    "workshops": 1,
+    "practical_skills_buildings": 1,
+    "home_economics_buildings": 3,
+    "computer_labs": 1,
+    "specialized_classrooms": 1,
+    "power_source": "solar",
+    "water_source": "surface",
+    "locality": "very remote"
+   },
+   "need": 0.32,
+   "parts": {
+    "permanent_classroom_deficit": 0.0,
+    "teacher_housing_deficit": 0.0,
+    "facility_presence_deficit": 0.0,
+    "service_deficit": 0.7,
+    "locality_disadvantage": 0.9
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 7,
+    "permanent_classrooms": 7,
+    "teachers": 13,
+    "teacher_houses": 4,
+    "libraries": 0,
+    "workshops": 5,
+    "practical_skills_buildings": 0,
+    "home_economics_buildings": 0,
+    "computer_labs": 0,
+    "specialized_classrooms": 0,
+    "power_source": "solar",
+    "water_source": "surface",
+    "locality": "extremely remote"
+   },
+   "need": 0.6451282051282051,
+   "parts": {
+    "permanent_classroom_deficit": 0.0,
+    "teacher_housing_deficit": 0.6923076923076923,
+    "facility_presence_deficit": 0.8333333333333334,
+    "service_deficit": 0.7,
+    "locality_disadvantage": 1.0
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 11,
+    "permanent_classrooms": 3,
+    "teachers": 9,
+    "teacher_houses": 9,
+    "libraries": 1,
+    "workshops": 1,
+    "practical_skills_buildings": 1,
+    "home_economics_buildings": 1,
+    "computer_labs": 1,
+    "specialized_classrooms": 0,
+    "power_source": "solar",
+    "water_source": "tank",
+    "locality": "highly accessible"
+   },
+   "need": 0.2687878787878788,
+   "parts": {
+    "permanent_classroom_deficit": 0.7272727272727273,
+    "teacher_housing_deficit": 0.0,
+    "facility_presence_deficit": 0.16666666666666663,
+    "service_deficit": 0.45,
+    "locality_disadvantage": 0.0
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 8,
+    "permanent_classrooms": 6,
+    "teachers": 10,
+    "teacher_houses": 5,
+    "libraries": 1,
+    "workshops": 0,
+    "practical_skills_buildings": 0,
+    "home_economics_buildings": 0,
+    "computer_labs": 1,
+    "specialized_classrooms": 1,
+    "power_source": "solar",
+    "water_source": "tank",
+    "locality": "accessible"
+   },
+   "need": 0.38,
+   "parts": {
+    "permanent_classroom_deficit": 0.25,
+    "teacher_housing_deficit": 0.5,
+    "facility_presence_deficit": 0.5,
+    "service_deficit": 0.45,
+    "locality_disadvantage": 0.2
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 3,
+    "permanent_classrooms": 0,
+    "teachers": 7,
+    "teacher_houses": 0,
+    "libraries": 0,
+    "workshops": 0,
+    "practical_skills_buildings": 0,
+    "home_economics_buildings": 0,
+    "computer_labs": 0,
+    "specialized_classrooms": 0,
+    "power_source": "solar",
+    "water_source": "tank",
+    "locality": "moderately accessible"
+   },
+   "need": 0.78,
+   "parts": {
+    "permanent_classroom_deficit": 1.0,
+    "teacher_housing_deficit": 1.0,
+    "facility_presence_deficit": 1.0,
+    "service_deficit": 0.45,
+    "locality_disadvantage": 0.45
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 4,
+    "permanent_classrooms": 9,
+    "teachers": 3,
+    "teacher_houses": 12,
+    "libraries": 2,
+    "workshops": 1,
+    "practical_skills_buildings": 1,
+    "home_economics_buildings": 3,
+    "computer_labs": 1,
+    "specialized_classrooms": 1,
+    "power_source": "solar",
+    "water_source": "tank",
+    "locality": "remote"
+   },
+   "need": 0.22999999999999998,
+   "parts": {
+    "permanent_classroom_deficit": 0.0,
+    "teacher_housing_deficit": 0.0,
+    "facility_presence_deficit": 0.0,
+    "service_deficit": 0.45,
+    "locality_disadvantage": 0.7
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 7,
+    "permanent_classrooms": 7,
+    "teachers": 13,
+    "teacher_houses": 4,
+    "libraries": 0,
+    "workshops": 5,
+    "practical_skills_buildings": 0,
+    "home_economics_buildings": 0,
+    "computer_labs": 0,
+    "specialized_classrooms": 0,
+    "power_source": "solar",
+    "water_source": "tank",
+    "locality": "very remote"
+   },
+   "need": 0.5751282051282052,
+   "parts": {
+    "permanent_classroom_deficit": 0.0,
+    "teacher_housing_deficit": 0.6923076923076923,
+    "facility_presence_deficit": 0.8333333333333334,
+    "service_deficit": 0.45,
+    "locality_disadvantage": 0.9
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 11,
+    "permanent_classrooms": 3,
+    "teachers": 9,
+    "teacher_houses": 9,
+    "libraries": 1,
+    "workshops": 1,
+    "practical_skills_buildings": 1,
+    "home_economics_buildings": 1,
+    "computer_labs": 1,
+    "specialized_classrooms": 0,
+    "power_source": "solar",
+    "water_source": "tank",
+    "locality": "extremely remote"
+   },
+   "need": 0.46878787878787875,
+   "parts": {
+    "permanent_classroom_deficit": 0.7272727272727273,
+    "teacher_housing_deficit": 0.0,
+    "facility_presence_deficit": 0.16666666666666663,
+    "service_deficit": 0.45,
+    "locality_disadvantage": 1.0
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 8,
+    "permanent_classrooms": 6,
+    "teachers": 10,
+    "teacher_houses": 5,
+    "libraries": 1,
+    "workshops": 0,
+    "practical_skills_buildings": 0,
+    "home_economics_buildings": 0,
+    "computer_labs": 1,
+    "specialized_classrooms": 1,
+    "power_source": "solar",
+    "water_source": "piped",
+    "locality": "highly accessible"
+   },
+   "need": 0.31,
+   "parts": {
+    "permanent_classroom_deficit": 0.25,
+    "teacher_housing_deficit": 0.5,
+    "facility_presence_deficit": 0.5,
+    "service_deficit": 0.30000000000000004,
+    "locality_disadvantage": 0.0
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 3,
+    "permanent_classrooms": 0,
+    "teachers": 7,
+    "teacher_houses": 0,
+    "libraries": 0,
+    "workshops": 0,
+    "practical_skills_buildings": 0,
+    "home_economics_buildings": 0,
+    "computer_labs": 0,
+    "specialized_classrooms": 0,
+    "power_source": "solar",
+    "water_source": "piped",
+    "locality": "accessible"
+   },
+   "need": 0.7,
+   "parts": {
+    "permanent_classroom_deficit": 1.0,
+    "teacher_housing_deficit": 1.0,
+    "facility_presence_deficit": 1.0,
+    "service_deficit": 0.30000000000000004,
+    "locality_disadvantage": 0.2
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 4,
+    "permanent_classrooms": 9,
+    "teachers": 3,
+    "teacher_houses": 12,
+    "libraries": 2,
+    "workshops": 1,
+    "practical_skills_buildings": 1,
+    "home_economics_buildings": 3,
+    "computer_labs": 1,
+    "specialized_classrooms": 1,
+    "power_source": "solar",
+    "water_source": "piped",
+    "locality": "moderately accessible"
+   },
+   "need": 0.15,
+   "parts": {
+    "permanent_classroom_deficit": 0.0,
+    "teacher_housing_deficit": 0.0,
+    "facility_presence_deficit": 0.0,
+    "service_deficit": 0.30000000000000004,
+    "locality_disadvantage": 0.45
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 7,
+    "permanent_classrooms": 7,
+    "teachers": 13,
+    "teacher_houses": 4,
+    "libraries": 0,
+    "workshops": 5,
+    "practical_skills_buildings": 0,
+    "home_economics_buildings": 0,
+    "computer_labs": 0,
+    "specialized_classrooms": 0,
+    "power_source": "solar",
+    "water_source": "piped",
+    "locality": "remote"
+   },
+   "need": 0.5051282051282051,
+   "parts": {
+    "permanent_classroom_deficit": 0.0,
+    "teacher_housing_deficit": 0.6923076923076923,
+    "facility_presence_deficit": 0.8333333333333334,
+    "service_deficit": 0.30000000000000004,
+    "locality_disadvantage": 0.7
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 11,
+    "permanent_classrooms": 3,
+    "teachers": 9,
+    "teacher_houses": 9,
+    "libraries": 1,
+    "workshops": 1,
+    "practical_skills_buildings": 1,
+    "home_economics_buildings": 1,
+    "computer_labs": 1,
+    "specialized_classrooms": 0,
+    "power_source": "solar",
+    "water_source": "piped",
+    "locality": "very remote"
+   },
+   "need": 0.41878787878787876,
+   "parts": {
+    "permanent_classroom_deficit": 0.7272727272727273,
+    "teacher_housing_deficit": 0.0,
+    "facility_presence_deficit": 0.16666666666666663,
+    "service_deficit": 0.30000000000000004,
+    "locality_disadvantage": 0.9
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 8,
+    "permanent_classrooms": 6,
+    "teachers": 10,
+    "teacher_houses": 5,
+    "libraries": 1,
+    "workshops": 0,
+    "practical_skills_buildings": 0,
+    "home_economics_buildings": 0,
+    "computer_labs": 1,
+    "specialized_classrooms": 1,
+    "power_source": "solar",
+    "water_source": "piped",
+    "locality": "extremely remote"
+   },
+   "need": 0.51,
+   "parts": {
+    "permanent_classroom_deficit": 0.25,
+    "teacher_housing_deficit": 0.5,
+    "facility_presence_deficit": 0.5,
+    "service_deficit": 0.30000000000000004,
+    "locality_disadvantage": 1.0
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 3,
+    "permanent_classrooms": 0,
+    "teachers": 7,
+    "teacher_houses": 0,
+    "libraries": 0,
+    "workshops": 0,
+    "practical_skills_buildings": 0,
+    "home_economics_buildings": 0,
+    "computer_labs": 0,
+    "specialized_classrooms": 0,
+    "power_source": "hydro",
+    "water_source": "surface",
+    "locality": "highly accessible"
+   },
+   "need": 0.73,
+   "parts": {
+    "permanent_classroom_deficit": 1.0,
+    "teacher_housing_deficit": 1.0,
+    "facility_presence_deficit": 1.0,
+    "service_deficit": 0.65,
+    "locality_disadvantage": 0.0
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 4,
+    "permanent_classrooms": 9,
+    "teachers": 3,
+    "teacher_houses": 12,
+    "libraries": 2,
+    "workshops": 1,
+    "practical_skills_buildings": 1,
+    "home_economics_buildings": 3,
+    "computer_labs": 1,
+    "specialized_classrooms": 1,
+    "power_source": "hydro",
+    "water_source": "surface",
+    "locality": "accessible"
+   },
+   "need": 0.17,
+   "parts": {
+    "permanent_classroom_deficit": 0.0,
+    "teacher_housing_deficit": 0.0,
+    "facility_presence_deficit": 0.0,
+    "service_deficit": 0.65,
+    "locality_disadvantage": 0.2
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 7,
+    "permanent_classrooms": 7,
+    "teachers": 13,
+    "teacher_houses": 4,
+    "libraries": 0,
+    "workshops": 5,
+    "practical_skills_buildings": 0,
+    "home_economics_buildings": 0,
+    "computer_labs": 0,
+    "specialized_classrooms": 0,
+    "power_source": "hydro",
+    "water_source": "surface",
+    "locality": "moderately accessible"
+   },
+   "need": 0.5251282051282051,
+   "parts": {
+    "permanent_classroom_deficit": 0.0,
+    "teacher_housing_deficit": 0.6923076923076923,
+    "facility_presence_deficit": 0.8333333333333334,
+    "service_deficit": 0.65,
+    "locality_disadvantage": 0.45
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 11,
+    "permanent_classrooms": 3,
+    "teachers": 9,
+    "teacher_houses": 9,
+    "libraries": 1,
+    "workshops": 1,
+    "practical_skills_buildings": 1,
+    "home_economics_buildings": 1,
+    "computer_labs": 1,
+    "specialized_classrooms": 0,
+    "power_source": "hydro",
+    "water_source": "surface",
+    "locality": "remote"
+   },
+   "need": 0.44878787878787885,
+   "parts": {
+    "permanent_classroom_deficit": 0.7272727272727273,
+    "teacher_housing_deficit": 0.0,
+    "facility_presence_deficit": 0.16666666666666663,
+    "service_deficit": 0.65,
+    "locality_disadvantage": 0.7
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 8,
+    "permanent_classrooms": 6,
+    "teachers": 10,
+    "teacher_houses": 5,
+    "libraries": 1,
+    "workshops": 0,
+    "practical_skills_buildings": 0,
+    "home_economics_buildings": 0,
+    "computer_labs": 1,
+    "specialized_classrooms": 1,
+    "power_source": "hydro",
+    "water_source": "surface",
+    "locality": "very remote"
+   },
+   "need": 0.5599999999999999,
+   "parts": {
+    "permanent_classroom_deficit": 0.25,
+    "teacher_housing_deficit": 0.5,
+    "facility_presence_deficit": 0.5,
+    "service_deficit": 0.65,
+    "locality_disadvantage": 0.9
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 3,
+    "permanent_classrooms": 0,
+    "teachers": 7,
+    "teacher_houses": 0,
+    "libraries": 0,
+    "workshops": 0,
+    "practical_skills_buildings": 0,
+    "home_economics_buildings": 0,
+    "computer_labs": 0,
+    "specialized_classrooms": 0,
+    "power_source": "hydro",
+    "water_source": "surface",
+    "locality": "extremely remote"
+   },
+   "need": 0.93,
+   "parts": {
+    "permanent_classroom_deficit": 1.0,
+    "teacher_housing_deficit": 1.0,
+    "facility_presence_deficit": 1.0,
+    "service_deficit": 0.65,
+    "locality_disadvantage": 1.0
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 4,
+    "permanent_classrooms": 9,
+    "teachers": 3,
+    "teacher_houses": 12,
+    "libraries": 2,
+    "workshops": 1,
+    "practical_skills_buildings": 1,
+    "home_economics_buildings": 3,
+    "computer_labs": 1,
+    "specialized_classrooms": 1,
+    "power_source": "hydro",
+    "water_source": "tank",
+    "locality": "highly accessible"
+   },
+   "need": 0.08,
+   "parts": {
+    "permanent_classroom_deficit": 0.0,
+    "teacher_housing_deficit": 0.0,
+    "facility_presence_deficit": 0.0,
+    "service_deficit": 0.4,
+    "locality_disadvantage": 0.0
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 7,
+    "permanent_classrooms": 7,
+    "teachers": 13,
+    "teacher_houses": 4,
+    "libraries": 0,
+    "workshops": 5,
+    "practical_skills_buildings": 0,
+    "home_economics_buildings": 0,
+    "computer_labs": 0,
+    "specialized_classrooms": 0,
+    "power_source": "hydro",
+    "water_source": "tank",
+    "locality": "accessible"
+   },
+   "need": 0.42512820512820515,
+   "parts": {
+    "permanent_classroom_deficit": 0.0,
+    "teacher_housing_deficit": 0.6923076923076923,
+    "facility_presence_deficit": 0.8333333333333334,
+    "service_deficit": 0.4,
+    "locality_disadvantage": 0.2
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 11,
+    "permanent_classrooms": 3,
+    "teachers": 9,
+    "teacher_houses": 9,
+    "libraries": 1,
+    "workshops": 1,
+    "practical_skills_buildings": 1,
+    "home_economics_buildings": 1,
+    "computer_labs": 1,
+    "specialized_classrooms": 0,
+    "power_source": "hydro",
+    "water_source": "tank",
+    "locality": "moderately accessible"
+   },
+   "need": 0.34878787878787876,
+   "parts": {
+    "permanent_classroom_deficit": 0.7272727272727273,
+    "teacher_housing_deficit": 0.0,
+    "facility_presence_deficit": 0.16666666666666663,
+    "service_deficit": 0.4,
+    "locality_disadvantage": 0.45
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 8,
+    "permanent_classrooms": 6,
+    "teachers": 10,
+    "teacher_houses": 5,
+    "libraries": 1,
+    "workshops": 0,
+    "practical_skills_buildings": 0,
+    "home_economics_buildings": 0,
+    "computer_labs": 1,
+    "specialized_classrooms": 1,
+    "power_source": "hydro",
+    "water_source": "tank",
+    "locality": "remote"
+   },
+   "need": 0.4699999999999999,
+   "parts": {
+    "permanent_classroom_deficit": 0.25,
+    "teacher_housing_deficit": 0.5,
+    "facility_presence_deficit": 0.5,
+    "service_deficit": 0.4,
+    "locality_disadvantage": 0.7
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 3,
+    "permanent_classrooms": 0,
+    "teachers": 7,
+    "teacher_houses": 0,
+    "libraries": 0,
+    "workshops": 0,
+    "practical_skills_buildings": 0,
+    "home_economics_buildings": 0,
+    "computer_labs": 0,
+    "specialized_classrooms": 0,
+    "power_source": "hydro",
+    "water_source": "tank",
+    "locality": "very remote"
+   },
+   "need": 0.86,
+   "parts": {
+    "permanent_classroom_deficit": 1.0,
+    "teacher_housing_deficit": 1.0,
+    "facility_presence_deficit": 1.0,
+    "service_deficit": 0.4,
+    "locality_disadvantage": 0.9
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 4,
+    "permanent_classrooms": 9,
+    "teachers": 3,
+    "teacher_houses": 12,
+    "libraries": 2,
+    "workshops": 1,
+    "practical_skills_buildings": 1,
+    "home_economics_buildings": 3,
+    "computer_labs": 1,
+    "specialized_classrooms": 1,
+    "power_source": "hydro",
+    "water_source": "tank",
+    "locality": "extremely remote"
+   },
+   "need": 0.27999999999999997,
+   "parts": {
+    "permanent_classroom_deficit": 0.0,
+    "teacher_housing_deficit": 0.0,
+    "facility_presence_deficit": 0.0,
+    "service_deficit": 0.4,
+    "locality_disadvantage": 1.0
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 7,
+    "permanent_classrooms": 7,
+    "teachers": 13,
+    "teacher_houses": 4,
+    "libraries": 0,
+    "workshops": 5,
+    "practical_skills_buildings": 0,
+    "home_economics_buildings": 0,
+    "computer_labs": 0,
+    "specialized_classrooms": 0,
+    "power_source": "hydro",
+    "water_source": "piped",
+    "locality": "highly accessible"
+   },
+   "need": 0.3551282051282051,
+   "parts": {
+    "permanent_classroom_deficit": 0.0,
+    "teacher_housing_deficit": 0.6923076923076923,
+    "facility_presence_deficit": 0.8333333333333334,
+    "service_deficit": 0.25,
+    "locality_disadvantage": 0.0
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 11,
+    "permanent_classrooms": 3,
+    "teachers": 9,
+    "teacher_houses": 9,
+    "libraries": 1,
+    "workshops": 1,
+    "practical_skills_buildings": 1,
+    "home_economics_buildings": 1,
+    "computer_labs": 1,
+    "specialized_classrooms": 0,
+    "power_source": "hydro",
+    "water_source": "piped",
+    "locality": "accessible"
+   },
+   "need": 0.2687878787878788,
+   "parts": {
+    "permanent_classroom_deficit": 0.7272727272727273,
+    "teacher_housing_deficit": 0.0,
+    "facility_presence_deficit": 0.16666666666666663,
+    "service_deficit": 0.25,
+    "locality_disadvantage": 0.2
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 8,
+    "permanent_classrooms": 6,
+    "teachers": 10,
+    "teacher_houses": 5,
+    "libraries": 1,
+    "workshops": 0,
+    "practical_skills_buildings": 0,
+    "home_economics_buildings": 0,
+    "computer_labs": 1,
+    "specialized_classrooms": 1,
+    "power_source": "hydro",
+    "water_source": "piped",
+    "locality": "moderately accessible"
+   },
+   "need": 0.39,
+   "parts": {
+    "permanent_classroom_deficit": 0.25,
+    "teacher_housing_deficit": 0.5,
+    "facility_presence_deficit": 0.5,
+    "service_deficit": 0.25,
+    "locality_disadvantage": 0.45
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 3,
+    "permanent_classrooms": 0,
+    "teachers": 7,
+    "teacher_houses": 0,
+    "libraries": 0,
+    "workshops": 0,
+    "practical_skills_buildings": 0,
+    "home_economics_buildings": 0,
+    "computer_labs": 0,
+    "specialized_classrooms": 0,
+    "power_source": "hydro",
+    "water_source": "piped",
+    "locality": "remote"
+   },
+   "need": 0.79,
+   "parts": {
+    "permanent_classroom_deficit": 1.0,
+    "teacher_housing_deficit": 1.0,
+    "facility_presence_deficit": 1.0,
+    "service_deficit": 0.25,
+    "locality_disadvantage": 0.7
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 4,
+    "permanent_classrooms": 9,
+    "teachers": 3,
+    "teacher_houses": 12,
+    "libraries": 2,
+    "workshops": 1,
+    "practical_skills_buildings": 1,
+    "home_economics_buildings": 3,
+    "computer_labs": 1,
+    "specialized_classrooms": 1,
+    "power_source": "hydro",
+    "water_source": "piped",
+    "locality": "very remote"
+   },
+   "need": 0.22999999999999998,
+   "parts": {
+    "permanent_classroom_deficit": 0.0,
+    "teacher_housing_deficit": 0.0,
+    "facility_presence_deficit": 0.0,
+    "service_deficit": 0.25,
+    "locality_disadvantage": 0.9
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 7,
+    "permanent_classrooms": 7,
+    "teachers": 13,
+    "teacher_houses": 4,
+    "libraries": 0,
+    "workshops": 5,
+    "practical_skills_buildings": 0,
+    "home_economics_buildings": 0,
+    "computer_labs": 0,
+    "specialized_classrooms": 0,
+    "power_source": "hydro",
+    "water_source": "piped",
+    "locality": "extremely remote"
+   },
+   "need": 0.5551282051282052,
+   "parts": {
+    "permanent_classroom_deficit": 0.0,
+    "teacher_housing_deficit": 0.6923076923076923,
+    "facility_presence_deficit": 0.8333333333333334,
+    "service_deficit": 0.25,
+    "locality_disadvantage": 1.0
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 11,
+    "permanent_classrooms": 3,
+    "teachers": 9,
+    "teacher_houses": 9,
+    "libraries": 1,
+    "workshops": 1,
+    "practical_skills_buildings": 1,
+    "home_economics_buildings": 1,
+    "computer_labs": 1,
+    "specialized_classrooms": 0,
+    "power_source": "grid",
+    "water_source": "surface",
+    "locality": "highly accessible"
+   },
+   "need": 0.29878787878787877,
+   "parts": {
+    "permanent_classroom_deficit": 0.7272727272727273,
+    "teacher_housing_deficit": 0.0,
+    "facility_presence_deficit": 0.16666666666666663,
+    "service_deficit": 0.6,
+    "locality_disadvantage": 0.0
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 8,
+    "permanent_classrooms": 6,
+    "teachers": 10,
+    "teacher_houses": 5,
+    "libraries": 1,
+    "workshops": 0,
+    "practical_skills_buildings": 0,
+    "home_economics_buildings": 0,
+    "computer_labs": 1,
+    "specialized_classrooms": 1,
+    "power_source": "grid",
+    "water_source": "surface",
+    "locality": "accessible"
+   },
+   "need": 0.41000000000000003,
+   "parts": {
+    "permanent_classroom_deficit": 0.25,
+    "teacher_housing_deficit": 0.5,
+    "facility_presence_deficit": 0.5,
+    "service_deficit": 0.6,
+    "locality_disadvantage": 0.2
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 3,
+    "permanent_classrooms": 0,
+    "teachers": 7,
+    "teacher_houses": 0,
+    "libraries": 0,
+    "workshops": 0,
+    "practical_skills_buildings": 0,
+    "home_economics_buildings": 0,
+    "computer_labs": 0,
+    "specialized_classrooms": 0,
+    "power_source": "grid",
+    "water_source": "surface",
+    "locality": "moderately accessible"
+   },
+   "need": 0.8099999999999999,
+   "parts": {
+    "permanent_classroom_deficit": 1.0,
+    "teacher_housing_deficit": 1.0,
+    "facility_presence_deficit": 1.0,
+    "service_deficit": 0.6,
+    "locality_disadvantage": 0.45
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 4,
+    "permanent_classrooms": 9,
+    "teachers": 3,
+    "teacher_houses": 12,
+    "libraries": 2,
+    "workshops": 1,
+    "practical_skills_buildings": 1,
+    "home_economics_buildings": 3,
+    "computer_labs": 1,
+    "specialized_classrooms": 1,
+    "power_source": "grid",
+    "water_source": "surface",
+    "locality": "remote"
+   },
+   "need": 0.25999999999999995,
+   "parts": {
+    "permanent_classroom_deficit": 0.0,
+    "teacher_housing_deficit": 0.0,
+    "facility_presence_deficit": 0.0,
+    "service_deficit": 0.6,
+    "locality_disadvantage": 0.7
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 7,
+    "permanent_classrooms": 7,
+    "teachers": 13,
+    "teacher_houses": 4,
+    "libraries": 0,
+    "workshops": 5,
+    "practical_skills_buildings": 0,
+    "home_economics_buildings": 0,
+    "computer_labs": 0,
+    "specialized_classrooms": 0,
+    "power_source": "grid",
+    "water_source": "surface",
+    "locality": "very remote"
+   },
+   "need": 0.6051282051282051,
+   "parts": {
+    "permanent_classroom_deficit": 0.0,
+    "teacher_housing_deficit": 0.6923076923076923,
+    "facility_presence_deficit": 0.8333333333333334,
+    "service_deficit": 0.6,
+    "locality_disadvantage": 0.9
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 11,
+    "permanent_classrooms": 3,
+    "teachers": 9,
+    "teacher_houses": 9,
+    "libraries": 1,
+    "workshops": 1,
+    "practical_skills_buildings": 1,
+    "home_economics_buildings": 1,
+    "computer_labs": 1,
+    "specialized_classrooms": 0,
+    "power_source": "grid",
+    "water_source": "surface",
+    "locality": "extremely remote"
+   },
+   "need": 0.49878787878787884,
+   "parts": {
+    "permanent_classroom_deficit": 0.7272727272727273,
+    "teacher_housing_deficit": 0.0,
+    "facility_presence_deficit": 0.16666666666666663,
+    "service_deficit": 0.6,
+    "locality_disadvantage": 1.0
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 8,
+    "permanent_classrooms": 6,
+    "teachers": 10,
+    "teacher_houses": 5,
+    "libraries": 1,
+    "workshops": 0,
+    "practical_skills_buildings": 0,
+    "home_economics_buildings": 0,
+    "computer_labs": 1,
+    "specialized_classrooms": 1,
+    "power_source": "grid",
+    "water_source": "tank",
+    "locality": "highly accessible"
+   },
+   "need": 0.32,
+   "parts": {
+    "permanent_classroom_deficit": 0.25,
+    "teacher_housing_deficit": 0.5,
+    "facility_presence_deficit": 0.5,
+    "service_deficit": 0.35,
+    "locality_disadvantage": 0.0
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 3,
+    "permanent_classrooms": 0,
+    "teachers": 7,
+    "teacher_houses": 0,
+    "libraries": 0,
+    "workshops": 0,
+    "practical_skills_buildings": 0,
+    "home_economics_buildings": 0,
+    "computer_labs": 0,
+    "specialized_classrooms": 0,
+    "power_source": "grid",
+    "water_source": "tank",
+    "locality": "accessible"
+   },
+   "need": 0.7100000000000001,
+   "parts": {
+    "permanent_classroom_deficit": 1.0,
+    "teacher_housing_deficit": 1.0,
+    "facility_presence_deficit": 1.0,
+    "service_deficit": 0.35,
+    "locality_disadvantage": 0.2
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 4,
+    "permanent_classrooms": 9,
+    "teachers": 3,
+    "teacher_houses": 12,
+    "libraries": 2,
+    "workshops": 1,
+    "practical_skills_buildings": 1,
+    "home_economics_buildings": 3,
+    "computer_labs": 1,
+    "specialized_classrooms": 1,
+    "power_source": "grid",
+    "water_source": "tank",
+    "locality": "moderately accessible"
+   },
+   "need": 0.16,
+   "parts": {
+    "permanent_classroom_deficit": 0.0,
+    "teacher_housing_deficit": 0.0,
+    "facility_presence_deficit": 0.0,
+    "service_deficit": 0.35,
+    "locality_disadvantage": 0.45
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 7,
+    "permanent_classrooms": 7,
+    "teachers": 13,
+    "teacher_houses": 4,
+    "libraries": 0,
+    "workshops": 5,
+    "practical_skills_buildings": 0,
+    "home_economics_buildings": 0,
+    "computer_labs": 0,
+    "specialized_classrooms": 0,
+    "power_source": "grid",
+    "water_source": "tank",
+    "locality": "remote"
+   },
+   "need": 0.5151282051282051,
+   "parts": {
+    "permanent_classroom_deficit": 0.0,
+    "teacher_housing_deficit": 0.6923076923076923,
+    "facility_presence_deficit": 0.8333333333333334,
+    "service_deficit": 0.35,
+    "locality_disadvantage": 0.7
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 11,
+    "permanent_classrooms": 3,
+    "teachers": 9,
+    "teacher_houses": 9,
+    "libraries": 1,
+    "workshops": 1,
+    "practical_skills_buildings": 1,
+    "home_economics_buildings": 1,
+    "computer_labs": 1,
+    "specialized_classrooms": 0,
+    "power_source": "grid",
+    "water_source": "tank",
+    "locality": "very remote"
+   },
+   "need": 0.42878787878787883,
+   "parts": {
+    "permanent_classroom_deficit": 0.7272727272727273,
+    "teacher_housing_deficit": 0.0,
+    "facility_presence_deficit": 0.16666666666666663,
+    "service_deficit": 0.35,
+    "locality_disadvantage": 0.9
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 8,
+    "permanent_classrooms": 6,
+    "teachers": 10,
+    "teacher_houses": 5,
+    "libraries": 1,
+    "workshops": 0,
+    "practical_skills_buildings": 0,
+    "home_economics_buildings": 0,
+    "computer_labs": 1,
+    "specialized_classrooms": 1,
+    "power_source": "grid",
+    "water_source": "tank",
+    "locality": "extremely remote"
+   },
+   "need": 0.52,
+   "parts": {
+    "permanent_classroom_deficit": 0.25,
+    "teacher_housing_deficit": 0.5,
+    "facility_presence_deficit": 0.5,
+    "service_deficit": 0.35,
+    "locality_disadvantage": 1.0
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 3,
+    "permanent_classrooms": 0,
+    "teachers": 7,
+    "teacher_houses": 0,
+    "libraries": 0,
+    "workshops": 0,
+    "practical_skills_buildings": 0,
+    "home_economics_buildings": 0,
+    "computer_labs": 0,
+    "specialized_classrooms": 0,
+    "power_source": "grid",
+    "water_source": "piped",
+    "locality": "highly accessible"
+   },
+   "need": 0.64,
+   "parts": {
+    "permanent_classroom_deficit": 1.0,
+    "teacher_housing_deficit": 1.0,
+    "facility_presence_deficit": 1.0,
+    "service_deficit": 0.2,
+    "locality_disadvantage": 0.0
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 4,
+    "permanent_classrooms": 9,
+    "teachers": 3,
+    "teacher_houses": 12,
+    "libraries": 2,
+    "workshops": 1,
+    "practical_skills_buildings": 1,
+    "home_economics_buildings": 3,
+    "computer_labs": 1,
+    "specialized_classrooms": 1,
+    "power_source": "grid",
+    "water_source": "piped",
+    "locality": "accessible"
+   },
+   "need": 0.08,
+   "parts": {
+    "permanent_classroom_deficit": 0.0,
+    "teacher_housing_deficit": 0.0,
+    "facility_presence_deficit": 0.0,
+    "service_deficit": 0.2,
+    "locality_disadvantage": 0.2
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 7,
+    "permanent_classrooms": 7,
+    "teachers": 13,
+    "teacher_houses": 4,
+    "libraries": 0,
+    "workshops": 5,
+    "practical_skills_buildings": 0,
+    "home_economics_buildings": 0,
+    "computer_labs": 0,
+    "specialized_classrooms": 0,
+    "power_source": "grid",
+    "water_source": "piped",
+    "locality": "moderately accessible"
+   },
+   "need": 0.4351282051282051,
+   "parts": {
+    "permanent_classroom_deficit": 0.0,
+    "teacher_housing_deficit": 0.6923076923076923,
+    "facility_presence_deficit": 0.8333333333333334,
+    "service_deficit": 0.2,
+    "locality_disadvantage": 0.45
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 11,
+    "permanent_classrooms": 3,
+    "teachers": 9,
+    "teacher_houses": 9,
+    "libraries": 1,
+    "workshops": 1,
+    "practical_skills_buildings": 1,
+    "home_economics_buildings": 1,
+    "computer_labs": 1,
+    "specialized_classrooms": 0,
+    "power_source": "grid",
+    "water_source": "piped",
+    "locality": "remote"
+   },
+   "need": 0.35878787878787877,
+   "parts": {
+    "permanent_classroom_deficit": 0.7272727272727273,
+    "teacher_housing_deficit": 0.0,
+    "facility_presence_deficit": 0.16666666666666663,
+    "service_deficit": 0.2,
+    "locality_disadvantage": 0.7
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 8,
+    "permanent_classrooms": 6,
+    "teachers": 10,
+    "teacher_houses": 5,
+    "libraries": 1,
+    "workshops": 0,
+    "practical_skills_buildings": 0,
+    "home_economics_buildings": 0,
+    "computer_labs": 1,
+    "specialized_classrooms": 1,
+    "power_source": "grid",
+    "water_source": "piped",
+    "locality": "very remote"
+   },
+   "need": 0.47000000000000003,
+   "parts": {
+    "permanent_classroom_deficit": 0.25,
+    "teacher_housing_deficit": 0.5,
+    "facility_presence_deficit": 0.5,
+    "service_deficit": 0.2,
+    "locality_disadvantage": 0.9
+   }
+  },
+  {
+   "details": {
+    "total_classrooms": 3,
+    "permanent_classrooms": 0,
+    "teachers": 7,
+    "teacher_houses": 0,
+    "libraries": 0,
+    "workshops": 0,
+    "practical_skills_buildings": 0,
+    "home_economics_buildings": 0,
+    "computer_labs": 0,
+    "specialized_classrooms": 0,
+    "power_source": "grid",
+    "water_source": "piped",
+    "locality": "extremely remote"
+   },
+   "need": 0.8400000000000001,
+   "parts": {
+    "permanent_classroom_deficit": 1.0,
+    "teacher_housing_deficit": 1.0,
+    "facility_presence_deficit": 1.0,
+    "service_deficit": 0.2,
+    "locality_disadvantage": 1.0
+   }
+  }
+ ],
+ "texts": [
+  {
+   "field": "power_source",
+   "text": "generator",
+   "deficit": 0.7
+  },
+  {
+   "field": "power_source",
+   "text": "  GENERATOR ",
+   "deficit": 0.7
+  },
+  {
+   "field": "power_source",
+   "text": "solar",
+   "deficit": 0.4
+  },
+  {
+   "field": "power_source",
+   "text": "  SOLAR ",
+   "deficit": 0.4
+  },
+  {
+   "field": "power_source",
+   "text": "hydro",
+   "deficit": 0.3
+  },
+  {
+   "field": "power_source",
+   "text": "  HYDRO ",
+   "deficit": 0.3
+  },
+  {
+   "field": "power_source",
+   "text": "png power",
+   "deficit": 0.2
+  },
+  {
+   "field": "power_source",
+   "text": "  PNG POWER ",
+   "deficit": 0.2
+  },
+  {
+   "field": "power_source",
+   "text": "grid",
+   "deficit": 0.2
+  },
+  {
+   "field": "power_source",
+   "text": "  GRID ",
+   "deficit": 0.2
+  },
+  {
+   "field": "power_source",
+   "text": "mains",
+   "deficit": 0.2
+  },
+  {
+   "field": "power_source",
+   "text": "  MAINS ",
+   "deficit": 0.2
+  },
+  {
+   "field": "water_source",
+   "text": "river",
+   "deficit": 1.0
+  },
+  {
+   "field": "water_source",
+   "text": "  RIVER ",
+   "deficit": 1.0
+  },
+  {
+   "field": "water_source",
+   "text": "stream",
+   "deficit": 1.0
+  },
+  {
+   "field": "water_source",
+   "text": "  STREAM ",
+   "deficit": 1.0
+  },
+  {
+   "field": "water_source",
+   "text": "creek",
+   "deficit": 1.0
+  },
+  {
+   "field": "water_source",
+   "text": "  CREEK ",
+   "deficit": 1.0
+  },
+  {
+   "field": "water_source",
+   "text": "lake",
+   "deficit": 1.0
+  },
+  {
+   "field": "water_source",
+   "text": "  LAKE ",
+   "deficit": 1.0
+  },
+  {
+   "field": "water_source",
+   "text": "bringing",
+   "deficit": 1.0
+  },
+  {
+   "field": "water_source",
+   "text": "  BRINGING ",
+   "deficit": 1.0
+  },
+  {
+   "field": "water_source",
+   "text": "brining",
+   "deficit": 1.0
+  },
+  {
+   "field": "water_source",
+   "text": "  BRINING ",
+   "deficit": 1.0
+  },
+  {
+   "field": "water_source",
+   "text": "tank",
+   "deficit": 0.5
+  },
+  {
+   "field": "water_source",
+   "text": "  TANK ",
+   "deficit": 0.5
+  },
+  {
+   "field": "water_source",
+   "text": "well",
+   "deficit": 0.5
+  },
+  {
+   "field": "water_source",
+   "text": "  WELL ",
+   "deficit": 0.5
+  },
+  {
+   "field": "water_source",
+   "text": "rain",
+   "deficit": 0.5
+  },
+  {
+   "field": "water_source",
+   "text": "  RAIN ",
+   "deficit": 0.5
+  },
+  {
+   "field": "water_source",
+   "text": "bore",
+   "deficit": 0.5
+  },
+  {
+   "field": "water_source",
+   "text": "  BORE ",
+   "deficit": 0.5
+  },
+  {
+   "field": "water_source",
+   "text": "piped",
+   "deficit": 0.2
+  },
+  {
+   "field": "water_source",
+   "text": "  PIPED ",
+   "deficit": 0.2
+  },
+  {
+   "field": "water_source",
+   "text": "town supply",
+   "deficit": 0.2
+  },
+  {
+   "field": "water_source",
+   "text": "  TOWN SUPPLY ",
+   "deficit": 0.2
+  },
+  {
+   "field": "water_source",
+   "text": "tap",
+   "deficit": 0.2
+  },
+  {
+   "field": "water_source",
+   "text": "  TAP ",
+   "deficit": 0.2
+  },
+  {
+   "field": "water_source",
+   "text": "reticulated",
+   "deficit": 0.2
+  },
+  {
+   "field": "water_source",
+   "text": "  RETICULATED ",
+   "deficit": 0.2
+  },
+  {
+   "field": "power_source",
+   "text": "Solar and Generator",
+   "deficit": 0.7
+  },
+  {
+   "field": "power_source",
+   "text": "  SOLAR AND GENERATOR ",
+   "deficit": 0.7
+  },
+  {
+   "field": "power_source",
+   "text": "Grid, solar",
+   "deficit": 0.4
+  },
+  {
+   "field": "power_source",
+   "text": "  GRID, SOLAR ",
+   "deficit": 0.4
+  },
+  {
+   "field": "power_source",
+   "text": "Candles",
+   "deficit": null
+  },
+  {
+   "field": "power_source",
+   "text": "  CANDLES ",
+   "deficit": null
+  },
+  {
+   "field": "water_source",
+   "text": "Piped from a creek",
+   "deficit": 1.0
+  },
+  {
+   "field": "water_source",
+   "text": "  PIPED FROM A CREEK ",
+   "deficit": 1.0
+  },
+  {
+   "field": "water_source",
+   "text": "Tap and tank",
+   "deficit": 0.5
+  },
+  {
+   "field": "water_source",
+   "text": "  TAP AND TANK ",
+   "deficit": 0.5
+  },
+  {
+   "field": "water_source",
+   "text": "Ocean",
+   "deficit": null
+  },
+  {
+   "field": "water_source",
+   "text": "  OCEAN ",
+   "deficit": null
+  },
+  {
+   "field": "locality",
+   "text": "Highly Accessible ",
+   "deficit": 0.0
+  },
+  {
+   "field": "locality",
+   "text": "Accessible ",
+   "deficit": 0.2
+  },
+  {
+   "field": "locality",
+   "text": "Moderately Accessible ",
+   "deficit": 0.45
+  },
+  {
+   "field": "locality",
+   "text": "Remote ",
+   "deficit": 0.7
+  },
+  {
+   "field": "locality",
+   "text": "Very Remote ",
+   "deficit": 0.9
+  },
+  {
+   "field": "locality",
+   "text": "Extremely Remote ",
+   "deficit": 1.0
+  },
+  {
+   "field": "locality",
+   "text": "Nowhere",
+   "deficit": null
+  },
+  {
+   "field": "locality",
+   "text": "Remote area",
+   "deficit": null
+  }
+ ],
+ "ties": {
+  "nameOrder": [
+   "School",
+   "School  A",
+   "School A",
+   "Zed",
+   "school",
+   "École",
+   "Ｓchool",
+   "🏫 School"
+  ],
+  "schools": [
+   {
+    "name": "🏫 School",
+    "lower": 1.0,
+    "upper": 1.0,
+    "first": 8,
+    "last": 8
+   },
+   {
+    "name": "Ｓchool",
+    "lower": 3.0,
+    "upper": 3.0,
+    "first": 2,
+    "last": 5
+   },
+   {
+    "name": "School",
+    "lower": 3.0,
+    "upper": 5.0,
+    "first": 1,
+    "last": 2
+   },
+   {
+    "name": "School A",
+    "lower": 1.0,
+    "upper": 1.0,
+    "first": 6,
+    "last": 7
+   },
+   {
+    "name": "School  A",
+    "lower": 1.0,
+    "upper": 1.0,
+    "first": 5,
+    "last": 6
+   },
+   {
+    "name": "school",
+    "lower": 1.0,
+    "upper": 3.0,
+    "first": 2,
+    "last": 7
+   },
+   {
+    "name": "École",
+    "lower": 2.0,
+    "upper": 4.0,
+    "first": 1,
+    "last": 5
+   },
+   {
+    "name": "Zed",
+    "lower": 2.0,
+    "upper": 3.0,
+    "first": 2,
+    "last": 5
+   }
+  ]
+ }
+}

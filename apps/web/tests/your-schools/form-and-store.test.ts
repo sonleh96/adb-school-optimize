@@ -1,0 +1,338 @@
+/**
+ * The form's checks, the browser's stores and the panel's words. The ranks are in parity.test.ts, and the panel itself in
+ * e2e/screening-fill.spec.ts. Failure modes, each with the test that catches it:
+ *  1. A value the method cannot use, or a slip such as "1.5", "-2" or "12a", gets through, or a true one is refused: 0
+ *     libraries, more houses than teachers                                 -> "a count..."
+ *  2. More permanent classrooms than classrooms is clipped in silence      -> "permanent classrooms..."
+ *  3. A new school takes the name of another, however it is spelled, so one name stands for two schools; or an edit is
+ *     refused for its own name                                             -> "a new school's name..."
+ *  4. Storage that is blocked, full or holds junk breaks the page, loses what the reader just entered, or says it was
+ *     kept                                                                 -> "storage..."
+ *  5. Two tabs overwrite each other                                        -> "two tabs..."
+ *     A draft does not come back after a reload, or a broken one breaks the form -> "what is typed..."
+ *  6. A string breaks the writing rules: a banned word, a dash, "place" for a rank
+ *                                                                          -> "every string..."
+ *  7. The email for a long name passes the length some email programs cut a link at
+ *                                                                          -> "an email..."
+ */
+import { describe, expect, it } from "vitest";
+
+import { YOUR_SCHOOLS } from "@/lib/screening/copy/your-schools";
+import { parseWith } from "@/lib/screening/schema";
+import { inputsResponse, resultsResponse, rulesResponse } from "@/lib/screening/types";
+import { type Draft, type FormField, type FormSchool, checkDraft, draftFor } from "@/lib/your-schools/form";
+import { CHOICES, CHOICE_FIELDS, DETAIL_FIELDS, NEED_PARTS } from "@/lib/your-schools/needs";
+import { CONTEXT_PARTS, type OwnSchool, readStudy, standingsOf } from "@/lib/your-schools/ranks";
+import { DRAFTS_KEY, NEW_DRAFT, createDraftsStore } from "@/lib/your-schools/drafts";
+import { ownSchoolHref } from "@/lib/your-schools/send";
+import { OWN_SCHOOLS_KEY, createOwnSchoolsStore, parseOwnSchools } from "@/lib/your-schools/store";
+
+import { readFixture } from "../screening/fixtures";
+import { Corpus } from "../screening/copy/helpers";
+
+const study = readStudy(
+  parseWith(rulesResponse, readFixture("rules.json"), "rules"),
+  parseWith(resultsResponse, readFixture("results/additive_no_u.json"), "results"),
+  parseWith(inputsResponse, readFixture("inputs.json"), "inputs")
+)!;
+const NEW: FormSchool = { kind: "new", saved: null };
+const FILLED: Draft = {
+  name: "Example Hill",
+  province: "North Province",
+  district: "North One",
+  total_classrooms: "8",
+  permanent_classrooms: "2",
+  teachers: "12",
+  teacher_houses: "3",
+  libraries: "1",
+  workshops: "0",
+  practical_skills_buildings: "0",
+  home_economics_buildings: "0",
+  computer_labs: "0",
+  specialized_classrooms: "0",
+  power_source: "solar",
+  water_source: "tank",
+  locality: "remote",
+};
+const check = (change: Partial<Draft>, school = NEW, own: readonly OwnSchool[] = []) =>
+  checkDraft({ ...FILLED, ...change }, school, study, own, () => "new-1");
+const problems = (...args: Parameters<typeof check>) => {
+  const got = check(...args);
+  return got.ok ? {} : Object.fromEntries(got.problems);
+};
+const example = (change: Partial<Draft> = {}) => {
+  const got = check(change);
+  if (!got.ok) throw new Error("the example does not pass its own form");
+  return got.school as OwnSchool & { kind: "new" };
+};
+
+describe("the form's checks", () => {
+  it.each<[string, FormField, string, string | null]>([
+    ["nothing", "teachers", "", "count"],
+    ["a part", "teachers", "1.5", "count"],
+    ["a negative", "workshops", "-2", "count"],
+    ["letters", "workshops", "12a", "count"],
+    ["a number written another way", "teachers", "1e3", "count"],
+    ["a slip of the finger", "teachers", "99999", "count-high"],
+    ["0 classrooms", "total_classrooms", "0", "above-zero"],
+    ["0 teachers", "teachers", "0", "above-zero"],
+    ["0 libraries", "libraries", "0", null],
+    ["spaces around it", "teachers", " 7 ", null],
+    ["more houses than teachers", "teacher_houses", "40", null],
+  ])("a count: %s", (_what, field, text, problem) => {
+    // 0 classrooms with 2 permanent ones has one thing wrong, not two.
+    expect(problems({ [field]: text })).toEqual(problem ? { [field]: problem } : {});
+  });
+
+  it("permanent classrooms above the total are told to the reader, and equal to it are fine", () => {
+    expect(problems({ permanent_classrooms: "9" })).toEqual({ permanent_classrooms: "permanent-over-total" });
+    expect(problems({ permanent_classrooms: "8" })).toEqual({});
+  });
+
+  it("a new school's name is its own, however another is spelled", () => {
+    expect(problems({ name: " ​" })).toEqual({ name: "name-missing" });
+    expect(problems({ name: "sample  school 08 " })).toEqual({ name: "name-in-study" });
+    expect(problems({ name: "SAMPLE SCHOOL 21" })).toEqual({ name: "name-in-queue" });
+    const saved = example();
+    expect(problems({ name: "example hill" }, NEW, [saved])).toEqual({ name: "name-yours" });
+    expect(problems({}, { kind: "new", saved }, [saved])).toEqual({});
+  });
+
+  it("an empty form lists every box, and the district only once there is a province to choose it from", () => {
+    const empty = checkDraft(draftFor(NEW), NEW, study, [], () => "new-1");
+    expect(empty.ok ? [] : [...empty.problems.keys()]).toEqual(["name", "province", ...DETAIL_FIELDS]);
+    expect(problems({ district: "" })).toEqual({ district: "district-missing" });
+  });
+});
+
+describe("what the browser keeps", () => {
+  function memory(start: Record<string, string> = {}) {
+    const held = new Map(Object.entries(start));
+    return {
+      held,
+      getItem: (key: string) => held.get(key) ?? null,
+      setItem: (key: string, value: string) => void held.set(key, value),
+      removeItem: (key: string) => void held.delete(key),
+    };
+  }
+  const refuse = () => {
+    throw new Error("refused");
+  };
+
+  it("storage that holds junk reads as the schools in it that are whole", () => {
+    const good = example();
+    const bad = [
+      { ...good, id: "a", details: { ...good.details, teachers: 0 } },
+      { ...good, id: "b", details: { ...good.details, locality: "nowhere" } },
+      { ...good, id: "c", district: undefined },
+      null,
+      "x",
+    ];
+    for (const [text, schools] of [
+      ["not json", []],
+      ['{"a":1}', []],
+      [JSON.stringify([...bad, good]), [good]],
+    ] as const)
+      expect(createOwnSchoolsStore(memory({ [OWN_SCHOOLS_KEY]: text })).snapshot()).toEqual({
+        schools,
+        kept: true,
+      });
+  });
+
+  it.each([
+    ["absent", null],
+    ["blocked to read", { getItem: refuse, setItem: refuse, removeItem: refuse }],
+    ["full", { ...memory(), setItem: refuse }],
+  ])(
+    "storage that is %s still holds the schools while the page is open, and says they are not kept",
+    (_what, storage) => {
+      const store = createOwnSchoolsStore(storage);
+      const [one, two] = [example(), { ...example({ name: "Another" }), id: "new-2" }];
+      store.save(one);
+      store.save(two);
+      expect(store.snapshot()).toEqual({ schools: [one, two], kept: false });
+      store.remove([one.id]);
+      expect(store.snapshot().schools).toEqual([two]);
+    }
+  );
+
+  it("storage that stopped taking writes never brings back a school the page said it removed", () => {
+    const [one, two] = [example(), { ...example({ name: "Another" }), id: "new-2" }];
+    const storage = memory({ [OWN_SCHOOLS_KEY]: JSON.stringify([one, two]) });
+    const store = createOwnSchoolsStore({ ...storage, setItem: refuse });
+    store.save({ ...one, name: "Renamed" });
+    expect(store.snapshot().kept).toBe(false);
+    store.remove([two.id]);
+    // What a reload would read.
+    const ids = parseOwnSchools(storage.getItem(OWN_SCHOOLS_KEY)).map((s) => s.id);
+    expect(ids).not.toContain(two.id);
+    store.remove([one.id]);
+    expect(storage.held.size).toBe(0);
+  });
+
+  it("storage that was full once and has room again keeps the schools, and says so", () => {
+    const storage = memory();
+    let full = true;
+    const store = createOwnSchoolsStore({
+      ...storage,
+      setItem: (key, value) => (full ? refuse() : storage.setItem(key, value)),
+    });
+    store.save(example());
+    expect(store.snapshot().kept).toBe(false);
+    full = false;
+    store.save({ ...example({ name: "Another" }), id: "new-2" });
+    expect(store.snapshot().kept).toBe(true);
+    expect(parseOwnSchools(storage.getItem(OWN_SCHOOLS_KEY))).toHaveLength(2);
+  });
+
+  it("text cut in the middle of a character, and a second school with one id, are left out", () => {
+    const good = example();
+    const cut = { ...good, id: "cut", name: "School \ud83c" };
+    expect(parseOwnSchools(JSON.stringify([good, cut, { ...good, name: "Twin" }]))).toEqual([good]);
+    // Typed into the form, the half character goes, so the email can be written.
+    const typed = check({ name: "School \ud83c" });
+    expect(typed.ok && typed.school.name).toBe("School");
+  });
+
+  it("two tabs keep each other's schools, and each hears of the other's", () => {
+    const storage = memory();
+    const heard: ((event: { key: string | null }) => void)[] = [];
+    const one = createOwnSchoolsStore(storage, {
+      addEventListener: (_type, listener) => heard.push(listener),
+    });
+    const two = createOwnSchoolsStore(storage);
+    const [a, b] = [example(), { ...example({ name: "Another" }), id: "new-2" }];
+    one.save(a);
+    two.save(b);
+    expect(two.snapshot().schools).toEqual([a, b]);
+    heard.forEach((tell) => tell({ key: OWN_SCHOOLS_KEY }));
+    expect(one.snapshot().schools).toEqual([a, b]);
+    one.remove([a.id, b.id]);
+    expect(storage.held.size).toBe(0);
+  });
+});
+
+describe("what is typed and not saved", () => {
+  const blocked = {
+    getItem: () => {
+      throw new Error("refused");
+    },
+    setItem: () => {
+      throw new Error("refused");
+    },
+  };
+  const item = { id: NEW_DRAFT, name: "Example Hill", draft: FILLED };
+
+  it("a tab that reloads reads it back, and junk or a draft with a box missing reads as none", () => {
+    const held = new Map<string, string>();
+    const tab = {
+      getItem: (key: string) => held.get(key) ?? null,
+      setItem: (key: string, value: string) => void held.set(key, value),
+    };
+    const store = createDraftsStore(tab);
+    store.put(item);
+    store.put({ ...item, name: "Example Hills" });
+    store.showAdded("new-1");
+    expect(createDraftsStore(tab).snapshot()).toEqual({
+      unfinished: [{ ...item, name: "Example Hills" }],
+      added: "new-1",
+    });
+    store.drop(NEW_DRAFT);
+    expect(createDraftsStore(tab).snapshot().unfinished).toEqual([]);
+    const short = Object.fromEntries(Object.entries(FILLED).filter(([field]) => field !== "teachers"));
+    for (const text of [
+      "not json",
+      "[]",
+      JSON.stringify({ unfinished: [null, { ...item, draft: short }] }),
+    ]) {
+      held.set(DRAFTS_KEY, text);
+      expect(createDraftsStore(tab).snapshot().unfinished, text).toEqual([]);
+    }
+  });
+
+  it("storage that refuses it leaves it in the page", () => {
+    const store = createDraftsStore(blocked);
+    store.put(item);
+    expect(store.snapshot().unfinished).toEqual([item]);
+  });
+});
+
+describe("the page's words", () => {
+  it("every string passes the workspace's writing rules", () => {
+    const corpus = new Corpus();
+    const walk = (value: unknown, at: string) => {
+      if (typeof value === "string") corpus.add(at, value.trim(), { sentence: /[.?]$/.test(value) });
+      else if (value && typeof value === "object")
+        for (const [key, inner] of Object.entries(value)) walk(inner, `${at}.${key}`);
+    };
+    walk(YOUR_SCHOOLS, "YOUR_SCHOOLS");
+    const { start, kept, form, result, file, mail } = YOUR_SCHOOLS;
+    const { details } = example();
+    const said: [string, string, boolean][] = [
+      ...[1, 2, 88].map((n): [string, string, boolean] => [`queue ${n}`, start.queue(n), true]),
+      ["filled", start.filled("A School"), false],
+      ["kept", kept.toast("A School"), true],
+      ["kept, no name", kept.toast(" "), true],
+      ...[
+        [0, 0],
+        [1, 0],
+        [0, 1],
+        [12, 1],
+        [13, 0],
+      ].map(([m, c]): [string, string, boolean] => [`lead ${m} ${c}`, form.lead(m, c, 13), true]),
+      ["leadNew", form.leadNew(13), true],
+      ["check number", form.check("0"), true],
+      ["check words", form.check("Candles"), true],
+      ...[1, 3].flatMap((n): [string, string, boolean][] => [
+        [`errors ${n}`, form.errors(n), false],
+        [`ranges ${n}`, result.ranges(n), true],
+        [`shared ${n}`, result.needShared(n), true],
+        [`removed ${n}`, result.removedAll(n), true],
+      ]),
+      ["shared 30", result.needShared(30), true],
+      ...(
+        [
+          "name-missing",
+          "name-in-study",
+          "name-in-queue",
+          "name-yours",
+          "province-missing",
+          "district-missing",
+          "count",
+          "count-high",
+          "above-zero",
+          "permanent-over-total",
+          "choice",
+        ] as const
+      ).map((p): [string, string, boolean] => [
+        p,
+        form.problem("teachers", p, { total: "8", permanent: "9" }),
+        true,
+      ]),
+      ...CHOICE_FIELDS.flatMap((f) =>
+        CHOICES[f].map((key): [string, string, boolean] => [`${f} ${key}`, form.choice(f, key), false])
+      ),
+      ...CONTEXT_PARTS.map((p): [string, string, boolean] => [`unknown ${p}`, result.unknown([p]), true]),
+      ["unknown all", result.unknown(CONTEXT_PARTS), true],
+      ["district", result.district("North One"), true],
+      ["most", result.most("0.632"), true],
+      ...NEED_PARTS.flatMap((p): [string, string, boolean][] => [
+        [`part ${p}`, result.part(p), false],
+        [`entered ${p}`, result.entered(p, details, 1), false],
+      ]),
+      ["said", result.said("A School", { kind: "range", first: 3, last: 9, of: 125 }), true],
+      ["sendNote", result.sendNote("someone@example.org"), true],
+      ["made", file.made("8 December 2026", "v1"), true],
+      ["mail rank", mail.rank({ kind: "range", first: 3, last: 3, of: 125 }), false],
+    ];
+    for (const [at, text, sentence] of said) corpus.add(at, text, { sentence });
+    expect(corpus.problems).toEqual([]);
+    expect(corpus.checked).toBeGreaterThan(120);
+  });
+
+  it("an email about a school with a long name stays under 2,000 characters", () => {
+    const school = { ...example(), name: "Saint Francis Memorial Secondary School of the Upper Valley" };
+    const href = ownSchoolHref(school, study, standingsOf(study, [school]).get(school.id), "8 December 2026");
+    expect(href.length).toBeLessThan(2000);
+  });
+});
