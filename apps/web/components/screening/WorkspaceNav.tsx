@@ -44,4 +44,4 @@ export function WorkspaceNav({
 }
 
 // The ways in to the panel that completes or adds a school share this chunk: both load right after the first screen.
-export { FillButton, FillLink, FillSlot } from "./fill/mount";
+export { FillButton, FillLink } from "./fill/mount";

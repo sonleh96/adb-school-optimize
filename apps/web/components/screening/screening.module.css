@@ -1520,9 +1520,9 @@ li:has(> .row[aria-pressed="true"]) + li > .row::before {
   left: 0;
   bottom: 100%;
   margin-bottom: 18px;
-  /* Open, the key stops under the actions and scrolls inside: 170 px is the button, the caveat at its tallest and their
-     margins, which sit below it. */
-  max-height: calc(100vh - var(--actions-under, 64px) - 170px);
+  /* Open, the key scrolls inside and stops short of the hint and the zoom buttons, which end at most 76 px under the
+     actions. 170 px is what sits below it: the button, the caveat at its tallest and their margins. */
+  max-height: calc(100vh - var(--actions-under, 64px) - 76px - 170px);
   max-width: min(760px, 100%);
   padding: 10px 14px 11px;
   display: flex;
@@ -1890,6 +1890,17 @@ li:has(> .row[aria-pressed="true"]) + li > .row::before {
 /* Unavailable, the icon pales but keeps 3:1 on the panel, so the arrow can still be found. */
 .iconButton:disabled {
   opacity: 0.62;
+}
+/* At the panel's foot at every width, outside the part that scrolls: whose eyes see what is typed. */
+.fillFoot {
+  flex: none;
+  margin: 0;
+  padding: 8px 20px 10px;
+  border-top: 1px solid var(--hair-2);
+  font-size: 12.5px;
+  line-height: 17px;
+  color: var(--ink-2);
+  text-wrap: pretty;
 }
 .cardPos {
   min-width: 64px;

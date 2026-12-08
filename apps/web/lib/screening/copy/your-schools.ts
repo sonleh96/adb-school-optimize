@@ -193,10 +193,15 @@ export const YOUR_SCHOOLS = Object.freeze({
 
   start: {
     back: "All your schools",
-    queue: (n: number) =>
-      n === 1
-        ? "One school is not in the list yet, because its record lacks a detail or needs checking. Choose it on the map, in the list or here, and see the rank it would have."
-        : `${schools(n)} are not in the list yet, because their records lack a detail or need checking. Choose one on the map, in the list or here, and see the rank it would have.`,
+    /** `where` is what the reader can see beside the panel, so the line never points at something hidden. */
+    queue: (n: number, where: "list" | "map" | "here") => {
+      const choose = { list: "on the map, in the list or here", map: "on the map or here", here: "here" }[
+        where
+      ];
+      return n === 1
+        ? `One school is not in the list yet, because its record lacks a detail or needs checking. Choose it ${choose}, and see the rank it would have.`
+        : `${schools(n)} are not in the list yet, because their records lack a detail or need checking. Choose one ${choose}, and see the rank it would have.`;
+    },
     none: "Every school of the study is in the list.",
     province: LABELS.province,
     allProvinces: "All provinces",
@@ -361,7 +366,7 @@ export const YOUR_SCHOOLS = Object.freeze({
     /** Read out when a rank is worked out. */
     said: (name: string, rank: Rank) => `${name} would be ${rankText(rank)} of ${schools(rank.of)}.`,
     notKept:
-      "This browser did not keep your last change. What you see here lasts until you close or reload the page, so download your schools first.",
+      "This browser is not keeping what you enter here. It lasts until you close or reload the page, so download any school you want to keep.",
   },
 
   /** Asked only of a reader who sends a school. The tool does not check who they are, and never says it has. */

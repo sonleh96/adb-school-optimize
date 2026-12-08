@@ -23,6 +23,7 @@ export function StartView({
   own,
   standings,
   unfinished,
+  where,
   undoing,
   onOpenStudy,
   onOpenAdded,
@@ -36,6 +37,8 @@ export function StartView({
   own: readonly OwnSchool[];
   standings: ReturnType<typeof standingsOf>;
   unfinished: readonly Unfinished[];
+  /** What can be seen beside the panel to choose a school in: the list and the map, the map alone, or neither. */
+  where: "list" | "map" | "here";
   /** A removal has just offered its way back, which keeps the keyboard. */
   undoing: boolean;
   onOpenStudy: (id: string) => void;
@@ -69,15 +72,16 @@ export function StartView({
   const saved = new Set(own.map((school) => school.id));
   const openDraft = (item: Unfinished) =>
     study.queue.has(item.id) ? onOpenStudy(item.id) : onOpenAdded(item.id === NEW_DRAFT ? null : item.id);
-  // A draft of a school the study's data no longer holds back has no form to go on with.
-  const drafts = unfinished.filter((d) => study.queue.has(d.id) || d.id === NEW_DRAFT || saved.has(d.id));
+  // A draft of a study school the data no longer holds back has no form to go on with. One of a school from outside the
+  // study always has, even after another tab removed the school.
+  const drafts = unfinished.filter((d) => study.queue.has(d.id) || !study.names.has(d.id));
 
   return (
     <div data-region="fill-start">
       <h2 ref={heading} tabIndex={-1} className={css.heading}>
         {YOUR_SCHOOLS.title}
       </h2>
-      <p className={css.lead}>{study.queue.size ? START.queue(study.queue.size) : START.none}</p>
+      <p className={css.lead}>{study.queue.size ? START.queue(study.queue.size, where) : START.none}</p>
       {study.queue.size ? (
         <form
           noValidate

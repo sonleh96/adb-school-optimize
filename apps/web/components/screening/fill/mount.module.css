@@ -29,21 +29,6 @@
 .open svg {
   flex: none;
 }
-/* At the panel's foot at every width, outside the part that scrolls: whose eyes see what is typed. */
-.foot {
-  flex: none;
-  margin: 0;
-  padding: 8px 20px 10px;
-  border-top: 1px solid var(--hair-2);
-  font-size: 12.5px;
-  line-height: 17px;
-  color: var(--ink-2);
-  text-wrap: pretty;
-}
-/* Holds nothing of its own: the frame in it takes the card's slot on the stage. */
-.slot {
-  display: contents;
-}
 /* Beside List and Map: as tall as they are, in the room the switch leaves it (screening.module.css, --fill-w). */
 @media (max-width: 1023px) {
   :global([data-testid="screening-workspace"]) .open {
