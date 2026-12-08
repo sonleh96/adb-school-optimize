@@ -9,6 +9,7 @@ import {
 } from "./definitions";
 import { formatCount, lowerFirst, ordinal, plural, displayName } from "./format";
 import {
+  FLOOD_DATA_REASON,
   allRecords,
   amongAllOrdered,
   groupsSentence,
@@ -95,7 +96,8 @@ export function buildHow(
           SEPARATE_MEASURES,
           "By the research team's convention, a higher value on each asks for a closer look; that is not evidence of harm.",
           urgencyDefinition(c),
-          "The paper's main rule leaves it out for that reason, and the rules that use it are kept as sensitivity checks.",
+          FLOOD_DATA_REASON,
+          "For both reasons the paper's main rule leaves urgency out, and the rules that use it are kept as sensitivity checks.",
           `Most inputs are rescaled from 0 to 1 against the values near the low and high ends of ${allRecords(c)}, and filtering the screen never changes that scale.`,
         ],
       },
