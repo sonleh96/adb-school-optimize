@@ -9,6 +9,7 @@
  *  3. A page reads data while it is built or served: a module it imports fetches, or reads the server's settings,
  *     as the homepage's counts do                                          -> "nothing a public page imports..."
  *  4. A page writes words in its source, outside these guards              -> tests/home/page.test.ts
+ * The technical guide's own text is technical, so only its heading is here; e2e/guide.spec.ts reads the page.
  * The what changed page states totals of schools on purpose, so tests/home/changes.test.ts guards its words.
  */
 import { readFileSync } from "node:fs";
@@ -17,14 +18,14 @@ import path from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import { ABOUT, METHOD, PRIVACY } from "@/lib/home/pages";
+import { ABOUT, GUIDE, METHOD, PRIVACY } from "@/lib/home/pages";
 import { BANNED } from "@/lib/screening/copy/banned";
 import { HOW_IT_WORKS } from "@/lib/screening/copy/explainer";
 
 import { Corpus, textProblems } from "../screening/copy/helpers";
 
 const ROOT = path.resolve(__dirname, "../..");
-const PAGES = ["app/method/page.tsx", "app/changes/page.tsx", "app/about/page.tsx", "app/privacy/page.tsx"];
+const PAGES = ["method", "guide", "changes", "about", "privacy"].map((page) => `app/${page}/page.tsx`);
 
 /** Every string a page's copy holds, with its path. Keys that hold addresses or ids are not words. */
 function strings(value: unknown, at: string): [string, string][] {
@@ -43,7 +44,12 @@ const SENTENCE =
 const isSentence = (at: string, text: string) =>
   (SENTENCE.test(at) || /[.?]$/.test(text)) && !/\.(?:title|term|label)$/.test(at);
 
-const ALL = [...strings(METHOD, "METHOD"), ...strings(ABOUT, "ABOUT"), ...strings(PRIVACY, "PRIVACY")];
+const ALL = [
+  ...strings(METHOD, "METHOD"),
+  ...strings(GUIDE, "GUIDE"),
+  ...strings(ABOUT, "ABOUT"),
+  ...strings(PRIVACY, "PRIVACY"),
+];
 
 describe("the public pages' words", () => {
   it("every string passes the workspace's writing rules", () => {

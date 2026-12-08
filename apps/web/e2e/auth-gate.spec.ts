@@ -1,7 +1,7 @@
 /**
  * With sign-in required, which addresses a signed-out reader can reach. Failure modes, each with its test:
  *  1. A public page sends a signed-out reader to sign in                  -> "the public pages answer..."
- *  2. Opening the method, what changed, about and privacy pages opens something else too: another page, a route, a path that
+ *  2. Opening the method, guide, what changed, about and privacy pages opens something else too: another page, a route, a path that
  *     starts the same (`/method/x`), an address no page has, or the API    -> "every other page and route..."
  *  3. A public page reads the API or the session while it loads, or shows a school's ID
  *                                                                         -> "the public pages load nothing..."
@@ -14,7 +14,7 @@
 import { readdirSync } from "node:fs";
 import path from "node:path";
 
-import { METHOD, PUBLIC_LINKS, PUBLIC_PAGES } from "../lib/home/pages";
+import { GUIDE, METHOD, PUBLIC_LINKS, PUBLIC_PAGES } from "../lib/home/pages";
 import { SIGN_IN } from "../lib/screening/copy/sign-in";
 
 import { expect, test } from "./screening-helpers";
@@ -23,9 +23,9 @@ import { type SignedInRequired, startSignedInRequired } from "./signed-in-requir
 test.describe.configure({ mode: "serial", timeout: 90_000 });
 
 /** The pages anyone may open. */
-const PUBLIC_PAGE_PATHS = ["/", "/method", "/changes", "/about", "/privacy", "/sign-in"];
-/** The files anyone may fetch: the health check, and what a browser reads first. */
-const PUBLIC_FILES = ["/healthz", "/robots.txt", "/manifest.webmanifest", "/icon.svg"];
+const PUBLIC_PAGE_PATHS = ["/", "/method", "/guide", "/changes", "/about", "/privacy", "/sign-in"];
+/** The files anyone may fetch: the health check, the technical guide's PDF, and what a browser reads first. */
+const PUBLIC_FILES = ["/healthz", GUIDE.pdf.href, "/robots.txt", "/manifest.webmanifest", "/icon.svg"];
 /** Supabase's link back, which answers itself: with no code it sends the reader to sign in with an error, not `next`. */
 const CALLBACK = "/auth/callback";
 /** What a page's script asks for: refused with a 401, not sent to the sign-in page. */
@@ -117,6 +117,8 @@ test("every other page and route under app/, and any address no page has, still 
     "/method/x",
     "/METHOD",
     "/%6Dethod",
+    "/guide/x",
+    "/other.pdf",
     "/about/x",
     "/privacy/x",
     "/sign-in/x",

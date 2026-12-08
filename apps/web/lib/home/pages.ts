@@ -1,11 +1,12 @@
 /**
- * The words of the three public pages beside the homepage: how the list is made, about the tool, and privacy. A
- * reader who has not signed in can open all three, so none of them holds a school's data: no name, no ID, no point on
- * a map, no score and no count. The public What changed page (`changes.ts`) is the one place that states counts, and
- * only totals across all the schools. The method page reuses the homepage's summary and the tool's own How this works page
- * (`HOW_IT_WORKS` with no counts, so no sentence names a number of schools and the worked example is left out), and
- * the definitions the tool shows beside each input. They pass the same writing guards as the rest of the copy
- * (tests/home/pages.test.ts).
+ * The words of the public pages beside the homepage: how the list is made, about the tool, and privacy, with the
+ * heading of the technical guide, whose text its own build writes (`guide.generated.ts`). A reader who has not signed
+ * in can open them all, so none of them holds a school's data: no name, no ID, no point on a map and no score. Counts
+ * stand in two places only, the public What changed page (`changes.ts`) and the guide's own text, and only as totals
+ * over many schools; the guide's worked example is an invented school. The method page reuses the homepage's summary
+ * and the tool's own How this works page (`HOW_IT_WORKS` with no counts, so no sentence names a number of schools and
+ * the worked example is left out), and the definitions the tool shows beside each input. They pass the same writing
+ * guards as the rest of the copy (tests/home/pages.test.ts).
  *
  * The privacy page states what the code does. Each statement and where the code does it:
  *  - the email goes to Supabase, which emails a code: app/sign-in/actions.ts (`signInWithOtp`);
@@ -36,6 +37,7 @@ import { LAYOUT } from "../screening/copy/words";
 
 import { CHANGES } from "./changes";
 import { HOME, SITE } from "./copy";
+import { GUIDE_FACTS } from "./guide-facts.generated";
 
 const DAY = 24 * 60 * 60;
 /** How long the cookie that carries the address between the two steps lasts, and the session's cookies, from the code. */
@@ -45,6 +47,7 @@ const SESSION_DAYS = Math.round((DEFAULT_COOKIE_OPTIONS.maxAge ?? 0) / DAY);
 /** The public pages, by address, each with the words a link to it shows. */
 export const PUBLIC_PAGES = Object.freeze({
   method: { href: "/method", label: HOME.method.eyebrow },
+  guide: { href: "/guide", label: "Technical guide" },
   changes: { href: "/changes", label: CHANGES.title },
   about: { href: "/about", label: `About ${LAYOUT.productName}` },
   privacy: { href: "/privacy", label: "Privacy" },
@@ -53,6 +56,7 @@ export const PUBLIC_PAGES = Object.freeze({
 /** The links every public page and the sign-in page offer, in this order. */
 export const PUBLIC_LINKS = [
   PUBLIC_PAGES.method,
+  PUBLIC_PAGES.guide,
   PUBLIC_PAGES.changes,
   PUBLIC_PAGES.about,
   PUBLIC_PAGES.privacy,
@@ -119,6 +123,7 @@ export const METHOD = Object.freeze({
     id: "full",
     title: "The method in full",
     lead: `These are the words of the tool's own page, ${LAYOUT.howTitle}, without any school's figures.`,
+    guide: "The technical guide gives the formulas, every data field and a worked example.",
     sections: FULL,
   },
 
@@ -152,6 +157,23 @@ export const METHOD = Object.freeze({
   },
 });
 
+export const GUIDE = Object.freeze({
+  meta: {
+    title: PUBLIC_PAGES.guide.label,
+    description: "The formulas, the data and the software behind the list, in full.",
+  },
+  eyebrow: LAYOUT.productName,
+  title: PUBLIC_PAGES.guide.label,
+  lead: "The formulas, the data and the software behind the list, in full. It is written for analysts and for the people who will run the tool.",
+  contentsLabel: METHOD.contentsLabel,
+  /** The same text as a file. The proxy opens its address to everyone, as it does the page's. */
+  pdf: {
+    href: "/technical-guide.pdf",
+    label: "Download the PDF",
+    facts: `${GUIDE_FACTS.date}, ${GUIDE_FACTS.pages} pages, ${(GUIDE_FACTS.bytes / 1e6).toFixed(1)} MB`,
+  },
+});
+
 export const ABOUT = Object.freeze({
   meta: {
     title: PUBLIC_PAGES.about.label,
@@ -181,7 +203,7 @@ export const ABOUT = Object.freeze({
       title: "Who can see the list",
       paragraphs: [
         "The list, the charts of every school and the data behind them are open only to people who sign in with a work email that has access.",
-        "The homepage, this page, the method, What changed and the privacy page are open to anyone, and hold no school's data.",
+        "The homepage, this page, the method, the technical guide, What changed and the privacy page are open to anyone, and hold no school's data.",
       ],
     },
   ] satisfies readonly PageSection[],
@@ -214,7 +236,7 @@ export const PRIVACY = Object.freeze({
       paragraphs: [
         "Only people who sign in with an allowed email address can see the list, the charts of every school or the data behind them. Today that means addresses at adb.org.",
         "The site checks the address before it sends a code, and again each time the tool reads school data.",
-        "The homepage, the method, About RISE-PNG, What changed and this page are open to anyone, and hold no school's data.",
+        "The homepage, the method, the technical guide, About RISE-PNG, What changed and this page are open to anyone, and hold no school's data.",
       ],
     },
     {
