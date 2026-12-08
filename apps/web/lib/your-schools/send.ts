@@ -5,6 +5,7 @@ import { csvText } from "@/lib/screening/workspace/csv";
 
 import { DETAIL_FIELDS, recordedDetail } from "./needs";
 import type { Moved, OwnSchool, Standing, Study } from "./ranks";
+import { SENDER_FIELDS, type Sender } from "./sender";
 
 const { file: FILE, form: FORM, mail: MAIL, result: RESULT } = YOUR_SCHOOLS;
 
@@ -17,12 +18,13 @@ export function whereOf(
   return study.queue.get(school.id) ?? { province: null, district: null };
 }
 
-/** Every one of the reader's schools, with each detail and the two ranks. */
+/** Every one of the reader's schools, with each detail and the two ranks, and who they are if they have said. */
 export function ownSchoolsCsv(
   own: readonly OwnSchool[],
   study: Study,
   standings: ReadonlyMap<string, Standing | Moved>,
-  day: string
+  day: string,
+  sender: Sender | null
 ): string {
   const C = FILE.columns;
   return csvText(
@@ -38,6 +40,7 @@ export function ownSchoolsCsv(
       C.of,
       C.need,
       C.needOf,
+      ...(sender ? SENDER_FIELDS.map((field) => MAIL.sender[field]) : []),
     ],
     own.map((school) => {
       const where = whereOf(school, study);
@@ -54,6 +57,7 @@ export function ownSchoolsCsv(
         standing ? String(standing.rank.of) : "",
         standing ? RESULT.needRank(standing) : "",
         standing ? String(standing.byNeed.of) : "",
+        ...(sender ? SENDER_FIELDS.map((field) => sender[field]) : []),
       ];
     })
   );
@@ -67,7 +71,8 @@ export function ownSchoolMail(
   school: OwnSchool,
   study: Study,
   standing: Standing | Moved | undefined,
-  day: string
+  day: string,
+  sender: Sender
 ): { subject: string; body: string } {
   const where = whereOf(school, study);
   const record = school.kind === "study" ? study.queue.get(school.id) : undefined;
@@ -87,6 +92,8 @@ export function ownSchoolMail(
       return MAIL.line(FORM.labels[field], same ? value : MAIL.was(value, said));
     }),
     "",
+    ...SENDER_FIELDS.map((field) => MAIL.line(MAIL.sender[field], sender[field])),
+    "",
     ...(typeof standing === "object" ? [MAIL.rank(standing.rank)] : []),
     MAIL.know,
   ];
@@ -96,4 +103,13 @@ export function ownSchoolMail(
 export function ownSchoolHref(...args: Parameters<typeof ownSchoolMail>): string {
   const { subject, body } = ownSchoolMail(...args);
   return `mailto:${RECORD_CHECK_TO}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
+/** Opens the reader's own email with the school filled in. They read it and send it. */
+export function openOwnSchoolMail(...args: Parameters<typeof ownSchoolMail>): void {
+  const link = document.createElement("a");
+  link.href = ownSchoolHref(...args);
+  document.body.append(link);
+  link.click();
+  link.remove();
 }

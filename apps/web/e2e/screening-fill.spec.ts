@@ -20,7 +20,10 @@
  * 10. A read that does not work, or brings a new data version, takes the form away -> "a reconnect..."
  * 11. An edit adds a second school; a removal has no way back; a reload loses the schools -> "keeps, edits, removes..."
  * 12. The file misses a field or runs a name as a formula; the email goes elsewhere or misses a detail; something is sent
- *                                                           -> "downloads..." and "fills in an email..."
+ *                                                           -> "downloads..." and "asks who is sending..."
+ *     A reader is asked who they are to see a rank, or can send without saying; what they say is kept past the tab, in the
+ *     address or after Remove all, or asked again for the next school; the step traps or drops the keyboard
+ *                                     -> "asks who is sending...", "who is sending stays..." and "Back, Escape..."
  * 13. The study's list, counts, marks, printout or file change once a reader has schools of their own, or the address or
  *     a saved view carries what they typed                  -> "the study's list, counts..." and "a link and a saved view..."
  * 14. A keyboard cannot finish the task, or is dropped when the panel opens or closes -> "a keyboard alone..."
@@ -61,7 +64,7 @@ import {
 
 test.describe.configure({ timeout: 60_000 });
 
-const { start: START, form: FORM, result: RESULT, kept: KEPT } = YOUR_SCHOOLS;
+const { start: START, form: FORM, result: RESULT, kept: KEPT, sender: SENDER } = YOUR_SCHOOLS;
 /** What the engine gives, from the same file the unit test reads. */
 const ENGINE = JSON.parse(readFileSync(path.resolve(__dirname, "fixtures/your-schools.json"), "utf8")) as {
   cases: {
@@ -523,6 +526,10 @@ test.describe("on a phone", () => {
     await expect(panel(page).getByRole("article")).toBeVisible();
     await panel(page).getByText(RESULT.parts).click();
     await fits("result");
+    await sendButton(page).click();
+    await page.getByRole("button", { name: SENDER.send }).click();
+    await fits("who is sending, with every problem");
+    await page.goBack();
     await toStart(page);
     await expect(ownRows(page)).toHaveCount(1);
     await fits("own schools");
@@ -683,22 +690,75 @@ test("downloads the reader's schools, with every detail and no name a spreadshee
   expect(rows).toHaveLength(4);
 });
 
-test("fills in an email to the research team with every detail, and sends nothing itself", async ({
+/** An invented person. */
+const ANNA = { name: "Anna Example", email: "anna@example.org", organisation: "Example Education Office" };
+const senderBox = (page: Page, field: keyof typeof ANNA) => page.locator(`#own-sender-${field}`);
+const senderStep = (page: Page) => panel(page).locator("[data-region=sender]");
+const sendButton = (page: Page) => panel(page).getByRole("button", { name: RESULT.send });
+async function typeSender(page: Page, who = ANNA) {
+  for (const field of ["name", "email", "organisation"] as const)
+    await senderBox(page, field).fill(who[field]);
+}
+/** The mail links the page opens, instead of the computer's email. */
+async function catchMail(page: Page) {
+  const opened: string[] = [];
+  await page.exposeFunction("__mailOpened", (href: string) => void opened.push(href));
+  await page.addInitScript(() =>
+    window.addEventListener(
+      "click",
+      (event) => {
+        const link = (event.target as Element).closest?.<HTMLAnchorElement>('a[href^="mailto:"]');
+        if (!link) return;
+        event.preventDefault();
+        void (window as unknown as { __mailOpened: (href: string) => void }).__mailOpened(link.href);
+      },
+      true
+    )
+  );
+  return opened;
+}
+/** A mail link's parts, read as RFC 6068 says, where a plus sign is a plus sign. */
+function mailOf(href: string) {
+  const [to, query] = href.replace("mailto:", "").split("?");
+  const parts = Object.fromEntries(query.split("&").map((p) => p.split("=").map(decodeURIComponent)));
+  return { to, subject: parts.subject, lines: parts.body.split("\r\n") };
+}
+
+test("asks who is sending only when a reader sends, and opens no email until the three are right", async ({
   page,
 }) => {
   const sent: string[] = [];
   page.on("request", (request) => {
     if (request.method() !== "GET") sent.push(`${request.method()} ${request.url()}`);
   });
+  const opened = await catchMail(page);
   await openStart(page);
+  // The rank comes first, with no question about the reader.
   await complete21(page, "12");
-  const href = (await panel(page).getByRole("link", { name: RESULT.send }).getAttribute("href"))!;
-  const [to, query] = href.replace("mailto:", "").split("?");
-  expect(to).toBe(RECORD_CHECK_TO);
-  // Read as RFC 6068 says, where a plus sign is a plus sign.
-  const parts = Object.fromEntries(query.split("&").map((p) => p.split("=").map(decodeURIComponent)));
-  expect(parts.subject).toBe(`Missing details: Sample School 21 (${K21})`);
-  expect(parts.body.split("\r\n")).toEqual(
+  await expect(mainRank(page)).toContainText("of 18 schools");
+  await sendButton(page).click();
+  await expect(senderStep(page).getByRole("heading", { name: SENDER.title })).toBeFocused();
+  await expect(senderStep(page)).toContainText(SENDER.why);
+  await page.getByRole("button", { name: SENDER.send }).click();
+  const errors = senderStep(page).locator("[data-region=errors]");
+  await expect(errors).toContainText(SENDER.errors(3));
+  await expect(senderBox(page, "name")).toBeFocused();
+  await expect(senderBox(page, "name")).toHaveAttribute("aria-invalid", "true");
+  await expect(senderBox(page, "name")).toHaveAccessibleDescription(SENDER.problem("name", "missing"));
+  await typeSender(page, { ...ANNA, email: "anna.example.org" });
+  await expect(errors).toHaveCount(0);
+  await page.getByRole("button", { name: SENDER.send }).click();
+  await expect(senderBox(page, "email")).toBeFocused();
+  await expect(errors.getByRole("link")).toHaveText([SENDER.problem("email", "email")]);
+  expect(opened).toEqual([]);
+
+  await senderBox(page, "email").fill(ANNA.email);
+  await page.keyboard.press("Enter");
+  await expect.poll(() => opened.length).toBe(1);
+  const mail = mailOf(opened[0]);
+  expect(mail.to).toBe(RECORD_CHECK_TO);
+  expect(mail.subject).toBe(`Missing details: Sample School 21 (${K21})`);
+  expect(mail.lines).toEqual(
     expect.arrayContaining([
       "School name: Sample School 21",
       `School ID: ${K21}`,
@@ -718,10 +778,83 @@ test("fills in an email to the research team with every detail, and sends nothin
       "Power source: A generator",
       "Water source: A tank, rainwater, a well or a bore",
       "Remoteness: Remote",
+      "Sender's name: Anna Example",
+      "Sender's email: anna@example.org",
+      "Sender's organisation: Example Education Office",
     ])
   );
-  expect(parts.body).toContain("not checked");
+  expect(mail.lines.join()).toContain("not checked");
   expect(sent).toEqual([]);
+});
+
+test("who is sending stays in this tab, is there for the next school, and goes with Remove all", async ({
+  page,
+}) => {
+  await openStart(page);
+  await complete21(page);
+  await sendButton(page).click();
+  await typeSender(page);
+  const holds = () =>
+    page.evaluate(() => {
+      const all = (s: Storage) =>
+        Object.keys(s).filter((key) => /anna|Example Education/i.test(s.getItem(key)!));
+      return { session: all(sessionStorage), local: all(localStorage), address: location.href };
+    });
+  expect(await holds()).toMatchObject({ session: ["rise-your-schools-sender-v1"], local: [] });
+  expect((await holds()).address).not.toMatch(/anna/i);
+  await page.reload();
+  await expect(senderBox(page, "name")).toHaveValue(ANNA.name);
+
+  // Another school, added from outside the study, does not ask again.
+  await page.locator("[data-region=fill-back]").click();
+  await toStart(page);
+  await page.getByRole("button", { name: START.add }).click();
+  await box(page, "name").fill("Example Hill");
+  await box(page, "province").selectOption("North Province");
+  await box(page, "district").selectOption("North One");
+  await fillDetails(page);
+  await submit(page);
+  await sendButton(page).click();
+  for (const field of ["name", "email", "organisation"] as const)
+    await expect(senderBox(page, field)).toHaveValue(ANNA[field]);
+
+  await page.locator("[data-region=fill-back]").click();
+  await toStart(page);
+  const waiting = page.waitForEvent("download");
+  await page.getByRole("button", { name: RESULT.download }).click();
+  const rows = csvRows(readFileSync(await (await waiting).path(), "utf8"));
+  expect(rows[3].slice(-3)).toEqual(Object.values(ANNA));
+  await page.getByRole("button", { name: RESULT.removeAll }).click();
+  await expect(ownRows(page)).toHaveCount(0);
+  expect(await holds()).toMatchObject({ session: [], local: [] });
+});
+
+test("Back, Escape and the panel's own link each return from who is sending to the rank, on its button", async ({
+  page,
+}) => {
+  await openStart(page);
+  await complete21(page);
+  for (const leave of [
+    () => page.goBack(),
+    () => page.keyboard.press("Escape"),
+    () => page.locator("[data-region=fill-back]").click(),
+  ]) {
+    await sendButton(page).focus();
+    await page.keyboard.press("Enter");
+    await expect(senderStep(page).getByRole("heading", { name: SENDER.title })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(senderBox(page, "name")).toBeFocused();
+    await expect.poll(() => new URL(page.url()).searchParams.get("fill")).toBe("send");
+    await leave();
+    await expect(senderStep(page)).toHaveCount(0);
+    await expect(result(page, "Sample School 21")).toBeVisible();
+    await expect(sendButton(page)).toBeFocused();
+    await expect.poll(() => new URL(page.url()).searchParams.get("fill")).toBe("open");
+  }
+  // A link to the step, opened where the school has no rank, is the school's form.
+  await page.goto(`/screening?school=${K22}&fill=send`);
+  await expect(form(page).getByRole("heading", { name: "Sample School 22" })).toBeVisible();
+  await expect.poll(() => new URL(page.url()).searchParams.get("fill")).toBe("open");
 });
 
 /** Everything the study shows and gives away, as text. */
@@ -837,6 +970,12 @@ test("with storage blocked, the panel still gives a rank and says it is not kept
   await expect(page.getByText(RESULT.notKept)).toBeVisible();
   await complete21(page);
   await expect(mainRank(page)).toContainText("17th of 18 schools");
+  // Who is sending is remembered all the same, while the page is open.
+  await sendButton(page).click();
+  await typeSender(page);
+  await page.locator("[data-region=fill-back]").click();
+  await sendButton(page).click();
+  await expect(senderBox(page, "email")).toHaveValue(ANNA.email);
 });
 
 test("forced colours keep every button's edge, and nothing in the panel is rounded", async ({ page }) => {
@@ -846,7 +985,7 @@ test("forced colours keep every button's edge, and nothing in the panel is round
   for (const button of [opener(page), page.getByRole("button", { name: START.open })])
     expect(await edge(button)).toBeGreaterThan(0);
   await complete21(page);
-  expect(await edge(panel(page).getByRole("link", { name: RESULT.send }))).toBeGreaterThan(0);
+  expect(await edge(sendButton(page))).toBeGreaterThan(0);
   const round = await panel(page).evaluate((root) =>
     [...root.querySelectorAll<HTMLElement>("*")]
       .filter((el) => el.tagName !== "INPUT" && parseFloat(getComputedStyle(el).borderTopLeftRadius) > 0)

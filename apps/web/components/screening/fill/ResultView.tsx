@@ -1,9 +1,8 @@
 "use client";
 
-import { type RefObject, useState } from "react";
+import type { RefObject } from "react";
 
 import { RECORD_CHECK_TO } from "@/lib/screening/copy/card-actions";
-import { formatDay } from "@/lib/screening/copy/format";
 import { YOUR_SCHOOLS, whereText } from "@/lib/screening/copy/your-schools";
 import { FACILITY_FIELDS, NEED_PARTS } from "@/lib/your-schools/needs";
 import {
@@ -13,7 +12,7 @@ import {
   type Standing,
   type Study,
 } from "@/lib/your-schools/ranks";
-import { ownSchoolHref, whereOf } from "@/lib/your-schools/send";
+import { whereOf } from "@/lib/your-schools/send";
 
 import css from "./fill.module.css";
 
@@ -30,6 +29,8 @@ export function ResultView({
   study,
   own,
   standing,
+  sendButton,
+  onSend,
   onEdit,
   onRemove,
   onOpenCard,
@@ -40,12 +41,13 @@ export function ResultView({
   study: Study;
   own: readonly OwnSchool[];
   standing: Standing | Moved;
+  sendButton: RefObject<HTMLButtonElement | null>;
+  onSend: () => void;
   onEdit: () => void;
   onRemove: () => void;
   onOpenCard: (id: string) => void;
   onOpenOwn: (school: OwnSchool) => void;
 }) {
-  const [day] = useState(() => formatDay(new Date()));
   return (
     <article aria-labelledby="own-school-title" data-school={school.id}>
       <p className={css.kind}>{school.kind === "study" ? RESULT.completed : RESULT.added}</p>
@@ -74,9 +76,9 @@ export function ResultView({
         <button type="button" className={css.secondary} onClick={onEdit}>
           {RESULT.edit}
         </button>
-        <a className={css.secondary} href={ownSchoolHref(school, study, standing, day)}>
+        <button ref={sendButton} type="button" className={css.secondary} onClick={onSend}>
           {RESULT.send}
-        </a>
+        </button>
         <button type="button" className={css.quiet} onClick={onRemove}>
           {RESULT.remove}
         </button>

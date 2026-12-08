@@ -28,10 +28,10 @@ export type Pop = "layers" | "filter" | "pickA" | "pickB" | "rules";
 export type Pane = "list" | "map";
 /**
  * The panel that completes or adds a school, in the card's slot: `open` on the school chosen, a record to verify, or on
- * the choice of one when none is; `new` on a school from outside the study. The address names no more than that: what a
+ * the choice of one when none is; `new` on a school from outside the study; `send` on who is sending one of the two. The address names no more than that: what a
  * reader types stays out of it.
  */
-export type Fill = "open" | "new";
+export type Fill = "open" | "new" | "send";
 /** The map layers the method details can hide. */
 export type MapLayer = "ranked" | "numerals" | "range" | "queue" | "provinces" | "districts";
 const MAP_LAYERS: readonly MapLayer[] = ["ranked", "numerals", "range", "queue", "provinces", "districts"];
@@ -289,7 +289,7 @@ export const KEYS: { readonly [K in StateKey]: KeyDef<WorkspaceState[K]> } = {
   pack: flag,
   n: lengthKey<TopLength>(20, 10, 20, 30),
   school: schoolKey,
-  fill: { parse: oneOf<Fill>("open", "new"), write: (value) => value },
+  fill: { parse: oneOf<Fill>("open", "new", "send"), write: (value) => value },
   hover: schoolKey,
   // A popover is a passing state: a link never opens one.
   pop: { parse: oneOf<Pop>("layers", "filter", "pickA", "pickB", "rules"), write: () => null },

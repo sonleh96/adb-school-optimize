@@ -80,13 +80,14 @@ const covering = (s: WorkspaceState): Patch => ({
 });
 /**
  * How many covering views are open, one over the other. The panel's own form for a new school lies over its first view,
- * and its form for a school of the study over that school's card, or over the first view the school was chosen in.
+ * its form for a school of the study over that school's card, or over the first view the school was chosen in, and the
+ * step that asks who is sending over either school's ranks.
  */
 const level = (s: WorkspaceState) =>
   +(s.school !== null) +
   +(s.panel !== null) +
   +(s.pane === "map") +
-  (s.fill ? (s.fill === "new" ? 2 : 1) : 0);
+  (s.fill ? (s.fill === "open" ? 1 : s.fill === "send" && !s.school ? 3 : 2) : 0);
 
 /** What the page itself needs on top of the public controller. */
 export interface WorkspaceStore extends WorkspaceController {

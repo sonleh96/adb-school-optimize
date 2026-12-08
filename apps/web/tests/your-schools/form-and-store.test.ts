@@ -10,6 +10,8 @@
  *     kept                                                                 -> "storage..."
  *  5. Two tabs overwrite each other                                        -> "two tabs..."
  *     A draft does not come back after a reload, or a broken one breaks the form -> "what is typed..."
+ *     Who is sending gets through blank, as no address or with a line of its own; a real address is turned away; it
+ *     misses the email or the file, or runs in a spreadsheet; it outlives its clearing -> "who is sending..."
  *  6. A string breaks the writing rules: a banned word, a dash, "place" for a rank
  *                                                                          -> "every string..."
  *  7. The email for a long name passes the length some email programs cut a link at
@@ -18,13 +20,22 @@
 import { describe, expect, it } from "vitest";
 
 import { YOUR_SCHOOLS } from "@/lib/screening/copy/your-schools";
+import { csvRows } from "@/lib/screening/method/top-csv";
 import { parseWith } from "@/lib/screening/schema";
 import { inputsResponse, resultsResponse, rulesResponse } from "@/lib/screening/types";
 import { type Draft, type FormField, type FormSchool, checkDraft, draftFor } from "@/lib/your-schools/form";
 import { CHOICES, CHOICE_FIELDS, DETAIL_FIELDS, NEED_PARTS } from "@/lib/your-schools/needs";
 import { CONTEXT_PARTS, type OwnSchool, readStudy, standingsOf } from "@/lib/your-schools/ranks";
 import { DRAFTS_KEY, NEW_DRAFT, createDraftsStore } from "@/lib/your-schools/drafts";
-import { ownSchoolHref } from "@/lib/your-schools/send";
+import { ownSchoolHref, ownSchoolMail, ownSchoolsCsv } from "@/lib/your-schools/send";
+import {
+  NO_SENDER,
+  SENDER_FIELDS,
+  SENDER_KEY,
+  type Sender,
+  checkSender,
+  createSenderStore,
+} from "@/lib/your-schools/sender";
 import { OWN_SCHOOLS_KEY, createOwnSchoolsStore, parseOwnSchools } from "@/lib/your-schools/store";
 
 import { readFixture } from "../screening/fixtures";
@@ -257,6 +268,93 @@ describe("what is typed and not saved", () => {
   });
 });
 
+const ANNA: Sender = {
+  name: "Anna Example",
+  email: "anna@example.org",
+  organisation: "Example Education Office",
+};
+
+describe("who is sending", () => {
+  const wrong = (change: Partial<Sender>) => {
+    const got = checkSender({ ...ANNA, ...change });
+    return got.ok ? {} : Object.fromEntries(got.problems);
+  };
+
+  it.each([
+    ["no name", { name: " \u200b " }, { name: "missing" }],
+    ["no organisation", { organisation: "" }, { organisation: "missing" }],
+    ["a line of its own in a name", { name: "Anna\r\nBcc: x" }, { name: "characters" }],
+    ["a line separator", { organisation: "Office\u2028Teachers: 0" }, { organisation: "characters" }],
+    ["a tab", { name: "Anna\tExample" }, { name: "characters" }],
+    ["no @", { email: "anna.example.org" }, { email: "email" }],
+    ["two @", { email: "anna@office@example.org" }, { email: "email" }],
+    ["nothing before the @", { email: "@example.org" }, { email: "email" }],
+    ["no dot in the domain", { email: "anna.e@example" }, { email: "email" }],
+    ["a space inside", { email: "an na@example.org" }, { email: "email" }],
+    ["too long", { name: "x".repeat(101) }, { name: "long" }],
+    ["spaces around it", { email: " anna@example.org " }, {}],
+    ["plus, dots and an accented domain", { email: "a.b+c@b\u00fccher.example.org" }, {}],
+    ["quotes and an ampersand", { name: 'Anna "Ann" O\'Kane', organisation: "Smith & Co" }, {}],
+  ])("%s", (_what, change, problems) => {
+    expect(wrong(change)).toEqual(problems);
+  });
+
+  it("reaches the email and the file whole, guarded from a spreadsheet, and the file does without", () => {
+    const sender = { name: '=1+1 "Ann", O\'Kane', email: "+anna@example.org", organisation: "Smith & Co" };
+    const checked = checkSender(sender);
+    if (!checked.ok) throw new Error("the sender does not pass");
+    const school = example();
+    const standings = standingsOf(study, [school]);
+    const { body } = ownSchoolMail(
+      school,
+      study,
+      standings.get(school.id),
+      "8 December 2026",
+      checked.sender
+    );
+    expect(body.split("\r\n")).toEqual(
+      expect.arrayContaining([
+        "Sender's name: =1+1 \"Ann\", O'Kane",
+        "Sender's email: +anna@example.org",
+        "Sender's organisation: Smith & Co",
+      ])
+    );
+    const file = (who: Sender | null) =>
+      csvRows(ownSchoolsCsv([school], study, standings, "8 December 2026", who));
+    const [, , head, row] = file(checked.sender);
+    expect(head.slice(-3)).toEqual(["Sender's name", "Sender's email", "Sender's organisation"]);
+    expect(row.slice(-3)).toEqual(["'=1+1 \"Ann\", O'Kane", "'+anna@example.org", "Smith & Co"]);
+    expect(file(null)[2]).toEqual(head.slice(0, -3));
+  });
+
+  it("is kept for the tab until it is cleared, and storage that refuses it changes nothing on screen", () => {
+    const held = new Map<string, string>();
+    const tab = {
+      getItem: (key: string) => held.get(key) ?? null,
+      setItem: (key: string, value: string) => void held.set(key, value),
+      removeItem: (key: string) => void held.delete(key),
+    };
+    const store = createSenderStore(tab);
+    store.set(ANNA);
+    expect(createSenderStore(tab).snapshot()).toEqual(ANNA);
+    store.clear();
+    expect(store.snapshot()).toEqual(NO_SENDER);
+    expect(held.size).toBe(0);
+    for (const junk of ["x", "[]", JSON.stringify({ ...ANNA, email: 5 })]) {
+      held.set(SENDER_KEY, junk);
+      expect(createSenderStore(tab).snapshot(), junk).toEqual(NO_SENDER);
+    }
+    const refuse = () => {
+      throw new Error("refused");
+    };
+    const blocked = createSenderStore({ getItem: refuse, setItem: refuse, removeItem: refuse });
+    blocked.set(ANNA);
+    expect(blocked.snapshot()).toEqual(ANNA);
+    blocked.clear();
+    expect(blocked.snapshot()).toEqual(NO_SENDER);
+  });
+});
+
 describe("the page's words", () => {
   it("every string passes the workspace's writing rules", () => {
     const corpus = new Corpus();
@@ -266,13 +364,21 @@ describe("the page's words", () => {
         for (const [key, inner] of Object.entries(value)) walk(inner, `${at}.${key}`);
     };
     walk(YOUR_SCHOOLS, "YOUR_SCHOOLS");
-    const { start, kept, form, result, file, mail } = YOUR_SCHOOLS;
+    const { start, kept, form, result, sender, file, mail } = YOUR_SCHOOLS;
     const { details } = example();
     const said: [string, string, boolean][] = [
       ...[1, 2, 88].map((n): [string, string, boolean] => [`queue ${n}`, start.queue(n), true]),
       ["filled", start.filled("A School"), false],
       ["kept", kept.toast("A School"), true],
       ["kept, no name", kept.toast(" "), true],
+      ...[1, 3].map((n): [string, string, boolean] => [`sender errors ${n}`, sender.errors(n), false]),
+      ...SENDER_FIELDS.flatMap((field) =>
+        (["missing", "characters", "email", "long"] as const).map((p): [string, string, boolean] => [
+          `sender ${field} ${p}`,
+          sender.problem(field, p),
+          true,
+        ])
+      ),
       ...[
         [0, 0],
         [1, 0],
@@ -332,7 +438,13 @@ describe("the page's words", () => {
 
   it("an email about a school with a long name stays under 2,000 characters", () => {
     const school = { ...example(), name: "Saint Francis Memorial Secondary School of the Upper Valley" };
-    const href = ownSchoolHref(school, study, standingsOf(study, [school]).get(school.id), "8 December 2026");
+    const href = ownSchoolHref(
+      school,
+      study,
+      standingsOf(study, [school]).get(school.id),
+      "8 December 2026",
+      ANNA
+    );
     expect(href.length).toBeLessThan(2000);
   });
 });

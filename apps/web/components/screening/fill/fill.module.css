@@ -320,6 +320,7 @@ p.hint {
   font-size: 13px;
   font-weight: 600;
   color: var(--ink-3);
+  overflow-wrap: anywhere;
 }
 .ranks {
   display: grid;
