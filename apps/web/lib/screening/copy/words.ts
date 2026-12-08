@@ -3,7 +3,7 @@ import { countWord } from "./counts";
 import { formatCount, joinList, lowerFirst, plural } from "./format";
 import type { CopyRuleId } from "./model";
 import { RULE_IDS, rule } from "./rules";
-import { type Segments, nameSegment, seg } from "./segments";
+import { type Segments, nameSegment } from "./segments";
 import { sourcesOf } from "./sources";
 
 // How the files' first line says a version takes inputs from the location data: after the data version, in
@@ -13,9 +13,6 @@ const fromRelease = (release: string | null): string => {
   return sources ? ` (six inputs from ${sources})` : "";
 };
 
-/** The remove button's name for a saved view, with the name a person gave the view marked. */
-export const removeViewSegments = (name: string): Segments =>
-  seg`Remove the saved view ${nameSegment(name, "saved-view")}`;
 /** A saved view's own name as a heading: all of it is a name. */
 export const savedViewSegments = (name: string): Segments => [nameSegment(name, "saved-view")];
 
@@ -40,7 +37,6 @@ export interface FindWords {
 
 // Short interface words, so every variant names the same controls the same way.
 export const LAYOUT = Object.freeze({
-  otherRules: "Other rules",
   from: "From",
   to: "To",
   withUrgency: "With urgency",
@@ -52,10 +48,8 @@ export const LAYOUT = Object.freeze({
   ruleNowShort: (id: CopyRuleId) => rule(id).plainShort,
   help: "Help",
   helpAria: "Help and guides",
-  amongAll124: "Among all schools that can be put in order",
   orderedTab: "The list",
   incompleteTab: "Not in the list yet",
-  legendIncomplete: "Not in the list yet",
   workspaceHint: "Select a school to see why it is where it is in the list.",
   tooltipHint: "Select to see why",
   missingFilters: "What to verify",
@@ -72,7 +66,6 @@ export const LAYOUT = Object.freeze({
   paneList: "List",
   paneMap: "Map",
   rulePair: "How the list is ordered",
-  howBack: "Back to the map",
   // Under Change, after the statement that says why the main rule leaves urgency out: the link to the comparison with
   // the rule that puts the urgency rating back.
   seeWithUrgency: "Compare with the earlier method, which also counts an urgency rating",
@@ -138,7 +131,6 @@ export const LAYOUT = Object.freeze({
   findNoneHint: "Check the spelling, or choose another province or district.",
   /** The heading of the group of incomplete records whose province is blank. */
   provinceNotRecorded: "Province not recorded",
-  savedViews: "Saved views for meetings",
   // `release` is the release of the location data a version's sourced inputs came from; null for the study's own
   // files, whose line reads as it always has. The words give its year, never its ID.
   listMade: (name: string, label: string, day: string, version: string, release: string | null = null) =>
@@ -154,7 +146,6 @@ export const LAYOUT = Object.freeze({
   queueMade: (name: string, label: string, day: string, version: string, release: string | null = null) =>
     `Schools not in the list yet under ${name} (${label}), made on ${day} from data version ${version}${fromRelease(release)}.`,
   rankHead: "Rank",
-  shares: "How the rule adds up",
   // Round 6: product, landmarks and states.
   howTitle: "How this works",
   // The explore page's name, and the link to it from Help, method details and the homepage. It names what the page
@@ -207,7 +198,6 @@ export const LAYOUT = Object.freeze({
   linkNotCopied: "The link did not copy. Copy the address from your browser's address bar instead.",
   // The narrow layout.
   menu: "Menu",
-  keyLabel: "Key",
   // The compact key over the map: the control that opens the full key, and the words beside each mark.
   keyMore: "What the map shows",
   keyDot: "One rank",
@@ -275,14 +265,9 @@ export const HELP = Object.freeze({
   find: "Find a term",
   none: "No term matches.",
   adds: "What adds most to its score",
-  others: "Everything else",
-  inData: "In this data",
   keep: "Keep in mind",
   readMore: "Read more",
   readLess: "Show less",
-  inGlossary: "In the glossary",
-  showOnMap: "Show on map",
-  showWhere: "Show where",
   close: "Close",
   rules: `The ${countWord(RULE_IDS.length)} rules`,
 });

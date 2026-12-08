@@ -404,7 +404,7 @@ function HelpCard({
             </div>
           ))}
           <div className={styles.rest}>
-            <span>{HELP.others}</span>
+            <span>{SHEET.others}</span>
             <b>{model.receipt.rest.toFixed(3)}</b>
           </div>
           <div className={styles.total}>
@@ -415,7 +415,7 @@ function HelpCard({
       ) : null}
       {model.examples.length ? (
         <div className={styles.examples}>
-          <span className={styles.rule}>{HELP.inData}</span>
+          <span className={styles.rule}>{SHEET.inData}</span>
           {model.examples.map((example, i) => {
             // A name shows once above the examples about that school.
             const before = model.examples.slice(0, i).findLast((e) => e.who)?.who;
@@ -452,7 +452,7 @@ function HelpCard({
         ) : null}
         {canShow ? (
           <button type="button" className={styles.link} onClick={() => onShow(exampleSchool!)}>
-            {HELP.showOnMap}
+            {SHEET.showOnMap}
           </button>
         ) : null}
         <span className={styles.spacer} />
@@ -461,7 +461,7 @@ function HelpCard({
           className={`${styles.link} ${styles.quietLink}`}
           onClick={() => store.dispatch({ type: "gloss", open: true, q: "", x: model.gloss })}
         >
-          {HELP.inGlossary}
+          {SHEET.inGlossary}
         </button>
       </div>
     </section>

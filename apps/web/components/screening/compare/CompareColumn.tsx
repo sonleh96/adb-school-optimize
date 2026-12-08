@@ -100,7 +100,7 @@ function Picker({
         >
           <p className={base.eyebrow}>{words.compare.pickPrimary}</p>
           <ul className={base.popList}>{rules.filter((r) => r.inPair).map(item)}</ul>
-          <p className={base.eyebrow}>{LAYOUT.otherRules}</p>
+          <p className={base.eyebrow}>{SHEET.otherRules}</p>
           <ul className={base.popList}>{rules.filter((r) => !r.inPair).map(item)}</ul>
         </Popover>
       ) : null}

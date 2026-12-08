@@ -103,7 +103,7 @@ export default function HowPage({ data }: { data: GuideData }) {
           <nav className={styles.nav} aria-label={later.copy.GUIDE.sectionsAria}>
             <button type="button" className={`${styles.link} ${styles.back}`} onClick={close}>
               <ArrowLeft size={14} aria-hidden />
-              {copy.LAYOUT.howBack}
+              {SHEET.howBack}
             </button>
             <span className={styles.eyebrow}>{later.copy.GUIDE.howTitle}</span>
             <ol>
