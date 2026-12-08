@@ -2,7 +2,7 @@
 
 ## Goal
 
-A decision-support application for ADB staff to screen secondary schools in Papua New Guinea.
+A decision-support application, open to anyone, to screen secondary schools in Papua New Guinea.
 It shows a ranked list and a map, explains why a school sits where it does, and compares rules.
 The API also serves exports of the list.
 The application reads results that were computed and stored when a set of inputs was loaded.
@@ -27,7 +27,8 @@ flowchart LR
 - `packages/school_scoring` holds the screening engine.
   It runs inside the loader commands, not in a request.
 - Supabase Postgres/PostGIS stores the inputs, the runs and the results.
-- Sign-in uses a code Supabase emails to the reader (see `authentication.md`), and the API checks the token on every request (see `api-security.md`).
+- Sign-in is optional and meant to be off in production.
+  With it on, Supabase emails the reader a code (see `authentication.md`), and the API checks the token on every request (see `api-security.md`).
 
 ## Repository structure
 
