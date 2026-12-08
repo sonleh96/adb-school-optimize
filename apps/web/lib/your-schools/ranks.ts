@@ -24,9 +24,21 @@ export type ContextPart = Exclude<ScorePart, "N">;
 export const CONTEXT_PARTS = ["A", "R", "Q", "E", "L"] as const satisfies readonly ContextPart[];
 type Context = Readonly<Record<ContextPart, number | null>>;
 
+/** When a school was last sent to the research team, and whether the reader has changed it since. */
+export interface Sent {
+  readonly at: string;
+  readonly changed: boolean;
+}
+
 /** A reader's own school: a study school they completed, or one from outside the study. */
 export type OwnSchool =
-  | { readonly kind: "study"; readonly id: string; readonly name: string; readonly details: Details }
+  | {
+      readonly kind: "study";
+      readonly id: string;
+      readonly name: string;
+      readonly details: Details;
+      readonly sent?: Sent;
+    }
   | {
       readonly kind: "new";
       readonly id: string;
@@ -34,6 +46,7 @@ export type OwnSchool =
       readonly province: string;
       readonly district: string;
       readonly details: Details;
+      readonly sent?: Sent;
     };
 
 export interface QueueSchool {

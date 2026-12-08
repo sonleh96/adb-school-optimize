@@ -10,7 +10,7 @@
  */
 import { isBlank } from "@/lib/screening/copy/format";
 
-import { ABOVE_ZERO, CHOICES, CHOICE_FIELDS, COUNT_FIELDS, type Details } from "./needs";
+import { ABOVE_ZERO, CHOICES, CHOICE_FIELDS, COUNT_FIELDS, DETAIL_FIELDS, type Details } from "./needs";
 import type { OwnSchool } from "./ranks";
 
 export const OWN_SCHOOLS_KEY = "rise-your-schools-v1";
@@ -30,8 +30,10 @@ export interface OwnSchoolsStore {
   /** Stable between changes, as `useSyncExternalStore` needs. */
   snapshot(): OwnSchools;
   subscribe(listener: () => void): () => void;
-  /** Adds a school, or replaces the one with its id where it stands. */
+  /** Adds a school, or replaces the one with its id where it stands. One sent before and changed says so. */
   save(school: OwnSchool): void;
+  /** Marks the school sent, if the reader still has it; changed, if it is no longer what was sent. */
+  markSent(school: OwnSchool, at: string): void;
   remove(ids: readonly string[]): void;
 }
 
@@ -51,11 +53,26 @@ function isDetails(value: unknown): value is Details {
   );
 }
 
+const isSent = (value: unknown) =>
+  value === undefined ||
+  (isRecord(value) &&
+    typeof value.at === "string" &&
+    !Number.isNaN(Date.parse(value.at)) &&
+    typeof value.changed === "boolean");
+
+/** Whether two entries say the same of a school, whatever was sent. */
+const sameEntry = (a: OwnSchool, b: OwnSchool) =>
+  DETAIL_FIELDS.every((field) => a.details[field] === b.details[field]) &&
+  (a.kind === "new" && b.kind === "new"
+    ? a.name === b.name && a.province === b.province && a.district === b.district
+    : a.kind === b.kind);
+
 const isOwnSchool = (value: unknown): value is OwnSchool =>
   isRecord(value) &&
   isText(value.id) &&
   isText(value.name) &&
   isDetails(value.details) &&
+  isSent(value.sent) &&
   (value.kind === "study" || (value.kind === "new" && isText(value.province) && isText(value.district)));
 
 /**
@@ -124,10 +141,20 @@ export function createOwnSchoolsStore(
     },
     save(school) {
       const current = read();
+      const before = current.find((other) => other.id === school.id);
+      if (!before) return commit([...current, school]);
+      const sent = before.sent && {
+        ...before.sent,
+        changed: before.sent.changed || !sameEntry(before, school),
+      };
+      const next = { ...school, ...(sent ? { sent } : {}) };
+      commit(current.map((other) => (other === before ? next : other)));
+    },
+    markSent(school, at) {
       commit(
-        current.some((other) => other.id === school.id)
-          ? current.map((other) => (other.id === school.id ? school : other))
-          : [...current, school]
+        read().map((other) =>
+          other.id === school.id ? { ...other, sent: { at, changed: !sameEntry(other, school) } } : other
+        )
       );
     },
     remove: (ids) =>

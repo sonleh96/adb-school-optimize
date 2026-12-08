@@ -14,9 +14,13 @@
  *     misses the email or the file, or runs in a spreadsheet; it outlives its clearing -> "who is sending..."
  *  6. A string breaks the writing rules: a banned word, a dash, "place" for a rank
  *                                                                          -> "every string..."
- *  7. The email for a long name passes the length some email programs cut a link at
- *                                                                          -> "an email..."
+ *  7. An email longer than email programs take in a link is cut, and details are lost -> "an email..."
+ *  8. The body sent is not the one the API takes, or characters are counted another way; a change after sending looks
+ *     sent                                                                  -> "what is sent..."
  */
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import { YOUR_SCHOOLS } from "@/lib/screening/copy/your-schools";
@@ -27,7 +31,9 @@ import { type Draft, type FormField, type FormSchool, checkDraft, draftFor } fro
 import { CHOICES, CHOICE_FIELDS, DETAIL_FIELDS, NEED_PARTS } from "@/lib/your-schools/needs";
 import { CONTEXT_PARTS, type OwnSchool, readStudy, standingsOf } from "@/lib/your-schools/ranks";
 import { DRAFTS_KEY, NEW_DRAFT, createDraftsStore } from "@/lib/your-schools/drafts";
-import { ownSchoolHref, ownSchoolMail, ownSchoolsCsv } from "@/lib/your-schools/send";
+import { LIMITS } from "@/lib/your-schools/limits";
+import { MAIL_MAX, ownSchoolLink, ownSchoolMail, ownSchoolsCsv } from "@/lib/your-schools/send";
+import { submissionOf } from "@/lib/your-schools/submit";
 import {
   NO_SENDER,
   SENDER_FIELDS,
@@ -274,6 +280,54 @@ const ANNA: Sender = {
   organisation: "Example Education Office",
 };
 
+describe("what is sent", () => {
+  const SENT = JSON.parse(
+    readFileSync(path.resolve(__dirname, "../../e2e/fixtures/submissions.json"), "utf8")
+  ).requests;
+
+  it("is exactly the body the API's own tests store", () => {
+    const added = example();
+    const version = "synthetic-fixture-v1";
+    expect({ id: SENT.new.id, ...submissionOf(added, version, ANNA) }).toEqual(SENT.new);
+    const completed: OwnSchool = { kind: "study", id: "PNG-SEC-9001", name: "Any", details: added.details };
+    expect({ id: SENT.study.id, ...submissionOf(completed, version, ANNA) }).toEqual(SENT.study);
+    // The mark of an earlier Send is the browser's own.
+    const sent = { ...added, sent: { at: "2026-12-08T09:30:00Z", changed: true } };
+    expect(submissionOf(sent, version, ANNA)).toEqual(submissionOf(added, version, ANNA));
+  });
+
+  it("is marked on the school, and a change after it says so until it is sent again", () => {
+    const store = createOwnSchoolsStore(null);
+    const [school, edited] = [example(), example({ teachers: "13" })];
+    const sent = () => store.snapshot().schools[0]?.sent;
+    const at = "2026-12-08T09:30:00Z";
+    store.save(school);
+    store.markSent(school, at);
+    expect(sent()).toEqual({ at, changed: false });
+    store.save(example());
+    expect(sent()).toEqual({ at, changed: false });
+    store.save(edited);
+    expect(sent()).toEqual({ at, changed: true });
+    // Back to what was sent is still a change the team has not been told of twice: only sending clears it.
+    store.markSent(edited, at);
+    expect(sent()).toEqual({ at, changed: false });
+    // Changed while it was on its way: what arrived is not what the reader has now.
+    store.markSent(school, at);
+    expect(sent()).toEqual({ at, changed: true });
+    store.remove([school.id]);
+    store.markSent(school, at);
+    expect(store.snapshot().schools).toEqual([]);
+  });
+
+  it("counts characters as the API and the table do, not as JavaScript's length does", () => {
+    const wide = "\u{1f3eb}";
+    expect(problems({ name: wide.repeat(LIMITS.school) })).toEqual({});
+    expect(problems({ name: wide.repeat(LIMITS.school + 1) })).toEqual({ name: "long" });
+    const who = (n: number) => checkSender({ ...ANNA, name: wide.repeat(n) }).ok;
+    expect([who(LIMITS.name), who(LIMITS.name + 1)]).toEqual([true, false]);
+  });
+});
+
 describe("who is sending", () => {
   const wrong = (change: Partial<Sender>) => {
     const got = checkSender({ ...ANNA, ...change });
@@ -393,7 +447,8 @@ describe("the page's words", () => {
         [`errors ${n}`, form.errors(n), false],
         [`ranges ${n}`, result.ranges(n), true],
         [`shared ${n}`, result.needShared(n), true],
-        [`removed ${n}`, result.removedAll(n), true],
+        [`removed ${n}`, result.removedAll(n, false), true],
+        [`removed and sent ${n}`, result.removedAll(n, true), true],
       ]),
       ["shared 30", result.needShared(30), true],
       ...(
@@ -427,7 +482,13 @@ describe("the page's words", () => {
         [`entered ${p}`, result.entered(p, details, 1), false],
       ]),
       ["said", result.said("A School", { kind: "range", first: 3, last: 9, of: 125 }), true],
-      ["sendNote", result.sendNote("someone@example.org"), true],
+      ["sentOn", result.sentOn("8 December 2026"), true],
+      ["changed", result.changed("8 December 2026"), true],
+      ...(["offline", "timeout", "full", "down", "session", "listed", "moved"] as const).map(
+        (why): [string, string, boolean] => [`not sent ${why}`, sender.why({ why }), true]
+      ),
+      ["not sent details", sender.why({ why: "details", fields: ["teachers", "email"] }), true],
+      ["not sent unnamed", sender.why({ why: "details", fields: ["unheard_of"] }), true],
       ["made", file.made("8 December 2026", "v1"), true],
       ["mail rank", mail.rank({ kind: "range", first: 3, last: 3, of: 125 }), false],
     ];
@@ -436,15 +497,57 @@ describe("the page's words", () => {
     expect(corpus.checked).toBeGreaterThan(120);
   });
 
-  it("an email about a school with a long name stays under 2,000 characters", () => {
-    const school = { ...example(), name: "Saint Francis Memorial Secondary School of the Upper Valley" };
-    const href = ownSchoolHref(
-      school,
-      study,
-      standingsOf(study, [school]).get(school.id),
-      "8 December 2026",
-      ANNA
-    );
-    expect(href.length).toBeLessThan(2000);
+  /** The longest of everything, in one character: a letter, an accented one, and one outside the first plane. */
+  const longest = (character: string) => {
+    const of = (n: number) => character.repeat(n);
+    const school = {
+      ...example(),
+      name: of(LIMITS.school),
+      province: of(LIMITS.school),
+      district: of(LIMITS.school),
+    };
+    const sender = {
+      name: of(LIMITS.name),
+      email: `${of(LIMITS.email - 12)}@example.org`,
+      organisation: of(LIMITS.organisation),
+    };
+    expect(checkSender(sender).ok).toBe(true);
+    return { school, sender };
+  };
+
+  it("an email that fits its link holds every detail in it", () => {
+    const school = example();
+    const { href, copy } = ownSchoolLink(school, study, undefined, "8 December 2026", ANNA);
+    expect(copy).toBeNull();
+    expect(href.length).toBeLessThanOrEqual(MAIL_MAX);
+    expect(decodeURIComponent(href)).toContain("Sender's organisation: Example Education Office");
   });
+
+  it("an email with the longest values in plain letters is whole, in its link or in the text to paste", () => {
+    const { school, sender } = longest("a");
+    const standing = standingsOf(study, [school]).get(school.id);
+    const { href, copy } = ownSchoolLink(school, study, standing, "8 December 2026", sender);
+    expect(href.length).toBeLessThanOrEqual(MAIL_MAX);
+    for (const value of [school.name, school.province, school.district, ...Object.values(sender)])
+      expect(copy ?? decodeURIComponent(href)).toContain(value);
+  });
+
+  it.each([
+    ["signs a link must escape", "&"],
+    ["accented letters", "\u00e9"],
+    ["characters outside the first plane", "\u{1f3eb}"],
+  ])(
+    "an email with the longest values, in %s, is never cut: the link is short and the text is whole",
+    (_w, c) => {
+      const { school, sender } = longest(c);
+      const { href, copy } = ownSchoolLink(school, study, undefined, "8 December 2026", sender);
+      const { subject, body } = ownSchoolMail(school, study, undefined, "8 December 2026", sender);
+      const whole = encodeURIComponent(subject).length + encodeURIComponent(body).length;
+      expect(whole).toBeGreaterThan(MAIL_MAX);
+      expect(href.length).toBeLessThanOrEqual(MAIL_MAX);
+      expect(copy).toBe(body);
+      for (const value of [school.name, school.province, school.district, ...Object.values(sender)])
+        expect(copy).toContain(value);
+    }
+  );
 });

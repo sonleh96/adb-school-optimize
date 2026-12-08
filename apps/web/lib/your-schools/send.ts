@@ -1,4 +1,4 @@
-/** The two ways a reader's schools leave the page, both by the reader's own hand: a file, and their own email. */
+/** The reader's schools as a file, and as an email of their own for when sending does not work (`submit.ts`). */
 import { RECORD_CHECK_TO } from "@/lib/screening/copy/card-actions";
 import { YOUR_SCHOOLS } from "@/lib/screening/copy/your-schools";
 import { csvText } from "@/lib/screening/workspace/csv";
@@ -63,10 +63,7 @@ export function ownSchoolsCsv(
   );
 }
 
-/**
- * The email about one school, with every detail. One email holds one school: several would pass the length at which
- * some email programs cut a mailto address (about 2,000 characters).
- */
+/** The email about one school, with every detail, for a reader whose Send did not work. */
 export function ownSchoolMail(
   school: OwnSchool,
   study: Study,
@@ -100,15 +97,32 @@ export function ownSchoolMail(
   return { subject: MAIL.subject(school), body: lines.join("\r\n") };
 }
 
-export function ownSchoolHref(...args: Parameters<typeof ownSchoolMail>): string {
+/** Some email programs cut a mail link past about this many characters, and say nothing. */
+export const MAIL_MAX = 2000;
+
+const href = (subject: string, body: string) =>
+  `mailto:${RECORD_CHECK_TO}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+
+/**
+ * The link that opens the reader's own email. A link that holds every detail has nothing to copy. When that link would
+ * be long enough to be cut, as with long names or letters that take many characters in a link, it opens an email that
+ * asks for the details to be pasted, and `copy` is the whole text to paste.
+ */
+export function ownSchoolLink(...args: Parameters<typeof ownSchoolMail>): {
+  href: string;
+  copy: string | null;
+} {
   const { subject, body } = ownSchoolMail(...args);
-  return `mailto:${RECORD_CHECK_TO}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  const whole = href(subject, body);
+  if (whole.length <= MAIL_MAX) return { href: whole, copy: null };
+  const short = href(subject, MAIL.paste);
+  return { href: short.length <= MAIL_MAX ? short : href(MAIL.plainSubject, MAIL.paste), copy: body };
 }
 
-/** Opens the reader's own email with the school filled in. They read it and send it. */
-export function openOwnSchoolMail(...args: Parameters<typeof ownSchoolMail>): void {
+/** Opens the reader's own email. They read it and send it. */
+export function openMail(address: string): void {
   const link = document.createElement("a");
-  link.href = ownSchoolHref(...args);
+  link.href = address;
   document.body.append(link);
   link.click();
   link.remove();

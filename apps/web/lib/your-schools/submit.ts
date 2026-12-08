@@ -1,0 +1,189 @@
+/**
+ * Sends one of the reader's schools to the research team, when the reader presses Send and at no other time. The API
+ * stores it for the team to check (`POST /api/v1/submissions`); it never changes the study's list.
+ *
+ * The request goes to this site's own address, which passes it on, even where reads go straight to the API: the API lets
+ * no page of another origin write. Each attempt has an id. The same thing sent again keeps its id, so an answer lost on
+ * the way cannot store it twice; anything changed, the sender's name included, is another submission with its own.
+ */
+import { ApiRequestError, getApiAccessToken } from "@/lib/api";
+
+import type { OwnSchool } from "./ranks";
+import type { Sender } from "./sender";
+import { ownSchoolsStore } from "./store";
+
+const ATTEMPTS_KEY = "rise-your-schools-attempts-v1";
+/** A phone on a slow connection, and an API that has to start first, can take this long. */
+export const TIMEOUT_MS = 30_000;
+
+/** The body the API takes, less its id. */
+export function submissionOf(school: OwnSchool, version: string, sender: Sender) {
+  return {
+    ...(school.kind === "study"
+      ? // The API takes a study school's name and place from the record itself.
+        { kind: school.kind, school_id: school.id }
+      : {
+          kind: school.kind,
+          school_name: school.name,
+          province: school.province,
+          district: school.district,
+        }),
+    input_version: version,
+    details: school.details,
+    contributor: sender,
+  };
+}
+
+/** Why it was not sent, in the kinds the panel words differently. */
+export type NotSent =
+  /** No connection, so it never left. */
+  | { readonly why: "offline" }
+  /** No answer in time: it may have arrived. */
+  | { readonly why: "timeout" }
+  /** The API takes no more for now. */
+  | { readonly why: "full" }
+  /** Sending is off, the API is older than this page, or it is not working. */
+  | { readonly why: "down" }
+  /** The sign-in ended. */
+  | { readonly why: "session" }
+  /** The API did not accept something, by its own name for it when it gave one. */
+  | { readonly why: "details"; readonly fields: readonly string[] }
+  /** The list has the school now. */
+  | { readonly why: "listed" }
+  /** The study's data is no longer what the page shows. */
+  | { readonly why: "moved" };
+type Outcome = { readonly sentAt: string } | NotSent;
+
+interface Refusal {
+  error?: { code?: string; details?: { issues?: { field?: string | null }[] } };
+}
+
+async function refusalOf(response: Response): Promise<NotSent> {
+  const body = (await response.json().catch(() => null)) as Refusal | null;
+  const code = body?.error?.code;
+  switch (response.status) {
+    case 401:
+    case 403:
+      return { why: "session" };
+    case 409:
+      if (code === "school_in_list") return { why: "listed" };
+      if (code === "school_not_in_study" || code === "input_version_gone") return { why: "moved" };
+      return { why: "down" };
+    case 422: {
+      const fields = (body?.error?.details?.issues ?? []).flatMap((issue) => issue?.field ?? []);
+      return { why: "details", fields: [...new Set(fields)] };
+    }
+    case 429:
+      return { why: "full" };
+    default:
+      return { why: "down" };
+  }
+}
+
+async function post(body: object): Promise<Outcome> {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), TIMEOUT_MS);
+  try {
+    const token = await getApiAccessToken();
+    const response = await fetch("/api/v1/submissions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify(body),
+      cache: "no-store",
+      signal: stop.signal,
+    });
+    if (response.status !== 201) return await refusalOf(response);
+    const { received_at: at } = (await response.json()) as { received_at: string };
+    return { sentAt: Number.isNaN(Date.parse(at)) ? new Date().toISOString() : at };
+  } catch (error) {
+    if (stop.signal.aborted) return { why: "timeout" };
+    if (error instanceof ApiRequestError) return { why: "session" };
+    return { why: error instanceof TypeError ? "offline" : "down" };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** A version 4 UUID. `crypto.randomUUID` is missing on a plain http address; the random numbers are not. */
+function uuid(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  return hex.replace(/^(.{8})(.{4})(.{4})(.{4})/, "$1-$2-$3-$4-");
+}
+
+/* -------------------------------------------- what is on its way, by school */
+
+/** The id each unsent attempt used and exactly what it sent. Session storage, like the sender it holds. */
+type Attempts = Record<string, { id: string; sent: string }>;
+let attempts: Attempts | null = null;
+
+function readAttempts(): Attempts {
+  if (attempts) return attempts;
+  try {
+    const held = JSON.parse(window.sessionStorage.getItem(ATTEMPTS_KEY) ?? "{}") as Attempts;
+    return (attempts = held && typeof held === "object" ? held : {});
+  } catch {
+    return (attempts = {});
+  }
+}
+function writeAttempts(next: Attempts) {
+  attempts = next;
+  try {
+    if (Object.keys(next).length) window.sessionStorage.setItem(ATTEMPTS_KEY, JSON.stringify(next));
+    else window.sessionStorage.removeItem(ATTEMPTS_KEY);
+  } catch {
+    // Blocked or full: this page still holds them.
+  }
+}
+const withoutAttempt = (id: string) =>
+  Object.fromEntries(Object.entries(readAttempts()).filter(([school]) => school !== id));
+
+export type Sending = "sending" | NotSent;
+let states: ReadonlyMap<string, Sending> = new Map();
+const listeners = new Set<() => void>();
+function setState(id: string, state: Sending | null) {
+  const next = new Map(states);
+  if (state) next.set(id, state);
+  else next.delete(id);
+  states = next;
+  listeners.forEach((listener) => listener());
+}
+
+/** What each school's last Send came to, for `useSyncExternalStore`. A school sent, or not tried, has no entry. */
+export const sendings = {
+  snapshot: () => states,
+  subscribe(listener: () => void) {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  },
+  /** Forgets a school the reader removed, or one they changed, whose last answer was about something else. */
+  forget(id: string) {
+    writeAttempts(withoutAttempt(id));
+    if (states.has(id) && states.get(id) !== "sending") setState(id, null);
+  },
+};
+
+/**
+ * Sends the school once, however often it is pressed while that is under way, and marks it sent. It finishes even if the
+ * reader closes the panel. True when it was stored.
+ */
+export async function sendSchool(school: OwnSchool, version: string, sender: Sender): Promise<string | null> {
+  if (states.get(school.id) === "sending") return null;
+  const body = submissionOf(school, version, sender);
+  const sent = JSON.stringify(body);
+  const before = readAttempts()[school.id];
+  const id = before?.sent === sent ? before.id : uuid();
+  writeAttempts({ ...readAttempts(), [school.id]: { id, sent } });
+  setState(school.id, "sending");
+  const outcome = await post({ id, ...body });
+  if ("why" in outcome) {
+    setState(school.id, outcome);
+    return null;
+  }
+  writeAttempts(withoutAttempt(school.id));
+  ownSchoolsStore().markSent(school, outcome.sentAt);
+  setState(school.id, null);
+  return outcome.sentAt;
+}
