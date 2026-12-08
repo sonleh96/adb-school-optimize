@@ -16,7 +16,8 @@ Set these runtime variables or secrets:
 - `DATABASE_URL`, from the Secret Manager secret `rise-png-database-url`
 - `CORS_ORIGINS` with the exact Vercel production origin and any approved preview origins
 
-Sign-in is off in production: `AUTH_REQUIRED` is unset, so the API needs only `DATABASE_URL`.
+Production is meant to run with sign-in off, by the owner's decision of 2026-12-08: `AUTH_REQUIRED` is unset and anyone can read the API.
+[Turn sign-in off](../../docs/release-runbook.md#turn-sign-in-off) has the steps.
 
 To turn sign-in on, follow [Turn sign-in on](../../docs/release-runbook.md#turn-sign-in-on), which switches the web first.
 The API also needs:
@@ -37,7 +38,7 @@ Never provide the Supabase service-role key to the browser.
 1. `GET /` returns 200 with an `X-Request-ID` header.
    Check `/`, not `/healthz`: Cloud Run's front end answers some paths that end in `z`, `/healthz` among them, with its own 404, so they never reach the service.
    `/healthz` still answers locally and in Docker.
-2. `GET /api/v1/screening/rules` returns 200, with an allowlisted token when sign-in is on.
+2. With sign-in off, `GET /api/v1/screening/rules` without a token returns 200.
 3. With sign-in on, the same request without a token returns a structured 401, and with an allowlisted Supabase access token returns 200.
 4. A preflight from an origin not in `CORS_ORIGINS` has no allow-origin header.
 5. Cloud Run logs contain one JSON `http_request` record per request without tokens or request bodies.

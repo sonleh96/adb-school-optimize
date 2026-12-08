@@ -1,8 +1,9 @@
 # RISE-PNG release runbook
 
 This runbook covers local verification, production releases, rollback, and the first-hour performance check for RISE-PNG.
-Sign-in is on in production since 2026-12-01 (`AUTH_REQUIRED=true` on Cloud Run and Vercel; see [Turn sign-in on](#turn-sign-in-on)).
-The steps that apply only with sign-in on say so, and they apply to every release until sign-in is turned off.
+Production is meant to run with sign-in off: on 2026-12-08 the owner decided that the list, the charts and their data are open to everyone.
+Sign-in was on from 2026-12-01 until that change, and `AUTH_REQUIRED` on Cloud Run and Vercel still switches it.
+[Turn sign-in off](#turn-sign-in-off) and [Turn sign-in on](#turn-sign-in-on) have the steps, and the release steps that apply only with sign-in on say so.
 
 ## Release gates
 
@@ -29,7 +30,7 @@ The WebGL regression test must keep exactly one context alive across repeated vi
 4. Run `npm run bundle:check`, `npm run test:e2e`, and `npm run lighthouse`.
 5. Treat the browser commands as self-contained gates because each compiles a production build against the deterministic local fixture API before launching it.
 6. Run Ruff and both Python test suites using the commands in `.github/workflows/ci.yml`.
-7. Confirm no server remains on ports 3000, 3105, 4100, 8000, or 8001 after verification.
+7. Confirm no server remains on ports 3000, 3105, 3106, 4100, 8000, or 8001 after verification.
 
 The C5 browser launcher uses deterministic local API fixtures and never contacts production data services.
 Lighthouse blocks third-party basemap tiles and evaluates the median of three runs so the release gate measures application work without public tile-network variance.
@@ -60,12 +61,15 @@ The web app deploys to production from `main`: Vercel builds every push to `main
    A database whose versions predate `009_default_input_version.sql` gets its newest version marked as the default when the file is applied, so readers keep the list they had.
 4. Build the API image from the release commit and tag it `<yyyymmdd>-<short sha>`.
 5. Deploy it with no traffic under a release tag: `gcloud run deploy rise-png-api --project adb-sr --region asia-southeast1 --image <image> --no-traffic --tag rel-<yyyymmdd>`.
-   While sign-in is on, add `--update-env-vars AUTH_REQUIRED=true,AUTH_ALLOWED_EMAIL_DOMAINS=adb.org` to every deploy.
-   A new revision copies the service's template, not the serving revision, and a rehearsal or a rollback may have left the template with sign-in off.
-   On 2026-12-01 a release revision came up with sign-in off for that reason.
+   Add `--remove-env-vars AUTH_REQUIRED,AUTH_ALLOWED_EMAIL_DOMAINS` to every deploy while sign-in is off, and `--update-env-vars AUTH_REQUIRED=true,AUTH_ALLOWED_EMAIL_DOMAINS=adb.org` while it is on.
+   A new revision copies the service's template, not the serving revision, and a rehearsal or a rollback may have left the template the other way.
+   On 2026-12-01 a release revision came up with the wrong setting for that reason.
    `gcloud run services describe rise-png-api --project adb-sr --region asia-southeast1` prints the tag's URL.
 6. Check the tag's URL:
-   - While sign-in is on, check this first: `GET /api/v1/screening/rules` without a token returns the structured 401.
+   - While sign-in is off, check this first: `GET /api/v1/screening/rules` without a token returns 200.
+     A 401 means the template still has sign-in on, and moving traffic to the revision would break the list for everyone.
+     Deploy again with the `--remove-env-vars` of step 5.
+   - While sign-in is on, check this first: the same request returns the structured 401.
      A tag gives its revision a public address that bypasses the traffic split, so a revision with sign-in off serves the data to anyone from the moment it is tagged.
      If it returns 200, deploy again at once with the sign-in variables under the same tag; the tag then moves to the new revision and the open one has no address left.
    - `GET /` returns 200 with `X-Request-ID` and `X-Content-Type-Options: nosniff`.
@@ -156,15 +160,60 @@ If the database's crosswalk hashes differently in any way, even by a change of c
 9. Release first the side that works with the other's old version.
    That is usually the API, because its changes are additive; if neither side does, announce a short break.
    Move all traffic to the new revision: `gcloud run services update-traffic rise-png-api --project adb-sr --region asia-southeast1 --to-tags rel-<yyyymmdd>=100`.
-   Then list the tags with `gcloud run services describe rise-png-api --project adb-sr --region asia-southeast1 --format='yaml(status.traffic)'`, and remove every tag on a revision that runs with sign-in off: `--remove-tags <tag>`.
+   Then list the tags with `gcloud run services describe rise-png-api --project adb-sr --region asia-southeast1 --format='yaml(status.traffic)'`, and remove the tags the release no longer needs: `--remove-tags <tag>`.
+   While sign-in is on, that includes every tag on a revision that runs with sign-in off.
    An old release's tag keeps its revision reachable at its own address; on 2026-12-01 `rel-20261117` still served data anonymously after sign-in was turned on.
 10. Merge the release branch into `main` with a merge commit.
    Vercel builds the merge with the Production variables and moves the production domain to it.
-11. Check production: `/screening` and `/explore` load their data, every `/api/v1` call returns 200, and `check_exp21.py` passes against the production API.
+11. Check production: `/screening` and `/explore` load their data, in a private window with no sign-in while sign-in is off, every `/api/v1` call returns 200, and `check_exp21.py` passes against the production API.
 12. Record the new Cloud Run revision, image digest, Vercel deployment ID and applied migrations, and the rollback commands with the previous values from step 1.
 13. Monitor for one hour, as below, and keep the release owner available.
 
+### Turn sign-in off
+
+This opens `/screening`, `/explore` and every `/api/v1` read to anyone.
+The API switches first and the web second, the opposite of turning sign-in on.
+A web with sign-in on works against an open API, so signed-in readers notice nothing in between.
+An open web in front of an API with sign-in on shows an error to everyone.
+
+1. Record the Vercel production deployment ID, the serving Cloud Run revision and its image digest.
+2. Deploy the serving image with sign-in off and no traffic:
+
+   ```bash
+   gcloud run deploy rise-png-api --project adb-sr --region asia-southeast1 \
+     --image <serving image digest> --no-traffic --tag open-<yyyymmdd> \
+     --remove-env-vars AUTH_REQUIRED,AUTH_ALLOWED_EMAIL_DOMAINS
+   ```
+
+   This also clears the variables from the service's template, which the next deploy copies.
+   From here the data is public at the tag's address.
+
+3. Check the tag's URL without a token: `/api/v1/screening/rules`, `/inputs`, `/results` and `/exports/top.csv` under `/api/v1/screening` return 200.
+4. Move all traffic to it: `gcloud run services update-traffic rise-png-api --project adb-sr --region asia-southeast1 --to-tags open-<yyyymmdd>=100`.
+   Check that this prints `200`:
+
+   ```bash
+   curl -s -o /dev/null -w '%{http_code}\n' https://rise-png-api-73728254844.asia-southeast1.run.app/api/v1/screening/inputs
+   ```
+
+5. Remove the web's switch: `vercel env rm AUTH_REQUIRED production --scope sonleh96s-projects`.
+   The other sign-in variables can stay, since nothing reads them while the switch is off.
+6. Redeploy production so the change takes effect: `vercel redeploy <production deployment url> --environment production --scope sonleh96s-projects`.
+   A merge into `main` after step 5 does the same.
+   The build reads the homepage's counts from the open API, so they come back with it.
+7. Check the web in a private window: `/screening` and `/explore` load their data, and `/sign-in?next=%2Fexplore` goes to `/explore`.
+   Then open `/screening` in a browser that was signed in: the list loads and "Sign out" is gone.
+8. Check that the words match: the privacy page, "Who can see the list" on the about page, the note on the method page, What changed and the technical guide say the list is open.
+
+The accounts made while sign-in was on stay in Supabase.
+[Frontend authentication](authentication.md#while-sign-in-is-off) says what to do with them.
+
+To go back, follow [Turn sign-in on](#turn-sign-in-on), web first.
+
 ### Turn sign-in on
+
+The site's words say the list is open to everyone, so change them in the release that turns sign-in on.
+They are in `apps/web/lib/home/pages.ts` (the method note, "Who can see the list" and the privacy page), `apps/web/lib/home/changes.ts` and `docs/technical-guide/chapters`.
 
 Sign-in keeps `/screening`, `/explore` and every `/api/v1` read behind an allowlisted Supabase session.
 `/`, `/healthz` on the web and `GET /` on the API stay public.
@@ -249,15 +298,10 @@ Cut over:
 From the cutover on, the release checks that read the API need a token.
 A signed-in reader's `/auth/token` on the web returns one in `accessToken`, valid for an hour; `check_exp21.py` reads it from `API_TOKEN`.
 
-Roll back in the opposite order, API first:
-
-1. `gcloud run services update-traffic rise-png-api --project adb-sr --region asia-southeast1 --to-revisions <recorded revision>=100`.
-   Anonymous reads return 200 again.
-   The service's template still carries `AUTH_REQUIRED`, so the next `gcloud run deploy` would turn sign-in back on for the API alone and break every read.
-   Deploy the recorded revision's image again with `--no-traffic --remove-env-vars AUTH_REQUIRED,AUTH_ALLOWED_EMAIL_DOMAINS` to put the template back.
-2. Remove `AUTH_REQUIRED` from the web's Production variables with `vercel env rm AUTH_REQUIRED production --scope sonleh96s-projects`, then redeploy as in step 3.
-   `vercel rollback <recorded deployment id>` works too, but then a push to `main` no longer moves the production domain until a `vercel promote`.
-3. Check that an anonymous `/screening` loads its list.
+To roll back, follow [Turn sign-in off](#turn-sign-in-off), API first.
+In an emergency, moving traffic to the recorded revision opens the API at once: `gcloud run services update-traffic rise-png-api --project adb-sr --region asia-southeast1 --to-revisions <recorded revision>=100`.
+The service's template still carries `AUTH_REQUIRED` after that, so still do the deploy in step 2 there, or the next release would turn sign-in back on for the API alone and break every read.
+`vercel rollback <recorded deployment id>` works for the web too, but then a push to `main` no longer moves the production domain until a `vercel promote`.
 
 ## First-hour monitoring
 
