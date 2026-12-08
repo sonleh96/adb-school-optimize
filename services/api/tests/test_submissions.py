@@ -832,7 +832,14 @@ def test_a_flood_waits_in_a_short_queue_and_leaves_the_reads_alone(study, api, c
         at_once = [f.result() for f in itertools.islice(as_completed(flood), refused)]
         assert {answer for answer, _ in at_once} == {"submissions_busy"}
         # Two are at the database. The rest hold no connection and no thread, so a read does not wait for any of them.
-        assert scalar(connection, waiting) == AT_ONCE == 2
+        # The second can still be on its way there on a slow machine, so count for a while. The most seen must be two, so
+        # a third would fail this as well.
+        counts = []
+        started = time.monotonic()
+        while (took := time.monotonic() - started) < 0.5 or (max(counts) < AT_ONCE and took < 2):
+            counts.append(scalar(connection, waiting))
+            time.sleep(0.05)
+        assert max(counts) == AT_ONCE == 2
         assert api.get("/api/v1/screening/results").status_code == 200
         assert sum(f.done() for f in flood) == refused
         answers = [f.result() for f in flood]
