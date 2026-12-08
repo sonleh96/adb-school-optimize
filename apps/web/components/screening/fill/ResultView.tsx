@@ -29,6 +29,7 @@ export function ResultView({
   study,
   own,
   standing,
+  maybeSent,
   sendButton,
   onSend,
   onEdit,
@@ -41,6 +42,8 @@ export function ResultView({
   study: Study;
   own: readonly OwnSchool[];
   standing: Standing | Moved;
+  /** A Send of it got no answer. */
+  maybeSent: boolean;
   sendButton: RefObject<HTMLButtonElement | null>;
   onSend: () => void;
   onEdit: () => void;
@@ -58,6 +61,11 @@ export function ResultView({
       {school.sent ? (
         <p className={css.warning} data-region="sent">
           {(school.sent.changed ? RESULT.changed : RESULT.sentOn)(formatDay(new Date(school.sent.at)))}
+        </p>
+      ) : null}
+      {maybeSent ? (
+        <p className={css.warning} data-region="maybe-sent">
+          {RESULT.maybeSent}
         </p>
       ) : null}
       {typeof standing === "string" ? (

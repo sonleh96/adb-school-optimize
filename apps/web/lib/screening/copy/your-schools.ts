@@ -368,6 +368,9 @@ export const YOUR_SCHOOLS = Object.freeze({
     removedAll: (n: number, reached: Reached) => `Removed your ${schools(n)}.${stillSent(reached)}`,
     sentOn: (day: string) =>
       `Sent to the research team on ${day}. They check it first, and nothing in this tool changes until they do.`,
+    /** A Send with no answer, until one that has. */
+    maybeSent:
+      "You tried to send this school and no answer came back, so it may or may not have reached the research team.",
     changed: (day: string) =>
       `You sent this school on ${day} and changed it later. The changes have not been sent.`,
     sendChanges: "Send the changes",

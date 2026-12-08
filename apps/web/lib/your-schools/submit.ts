@@ -124,11 +124,13 @@ function uuid(): string {
 /* -------------------------------------------- what is on its way, by school */
 
 /**
- * The last attempt at each school that is not known to be stored: its id, a digest of what it sent, and whether that may
- * have arrived. The digest tells the same thing sent again from another, and holds none of what was typed, so nothing of
- * the sender stays here once their boxes are empty. It outlives the school, so one removed and put back keeps its id.
+ * The attempts at each school since it was last stored: the id, a digest of what it sent, whether that may have arrived,
+ * and whether the school has been changed or removed since. The digest tells the same thing sent again, at once or after
+ * another, and holds none of what was typed, so nothing of the sender stays here once their boxes are empty. They
+ * outlive a change and a removal: Undo puts the school back, and a removal has to say what may have arrived.
  */
-type Attempts = Record<string, { id: string; digest: string; unsure: boolean }>;
+type Attempt = { id: string; digest: string; unsure: boolean; past?: boolean };
+type Attempts = Record<string, readonly Attempt[]>;
 let attempts: Attempts | null = null;
 
 function readAttempts(): Attempts {
@@ -149,7 +151,8 @@ function writeAttempts(next: Attempts) {
     // Blocked or full: this page still holds them.
   }
 }
-const withoutAttempt = (id: string) =>
+const attemptsAt = (id: string): readonly Attempt[] => readAttempts()[id] ?? [];
+const withoutAttempts = (id: string) =>
   Object.fromEntries(Object.entries(readAttempts()).filter(([school]) => school !== id));
 
 /** 64 bits, mixed with the attempt's own random id. `crypto.subtle` is missing on a plain http address. */
@@ -184,9 +187,16 @@ export const sendings = {
     return () => listeners.delete(listener);
   },
   /** Whether the research team may have the school though no answer said so. */
-  mayHaveArrived: (id: string) => readAttempts()[id]?.unsure === true,
+  mayHaveArrived: (id: string) => attemptsAt(id).some((attempt) => attempt.unsure),
+  /** The same for the school as it is now, so that sending it again is the way to be sure. */
+  awaitsAnswer: (id: string) => attemptsAt(id).some((attempt) => attempt.unsure && !attempt.past),
   /** Forgets the last answer about a school the reader removed, or changed, so that it was about something else. */
   forget(id: string) {
+    if (attemptsAt(id).length)
+      writeAttempts({
+        ...readAttempts(),
+        [id]: attemptsAt(id).map((attempt) => ({ ...attempt, past: true })),
+      });
     if (states.has(id) && states.get(id) !== "sending") setState(id, null);
   },
 };
@@ -199,10 +209,13 @@ export async function sendSchool(school: OwnSchool, version: string, sender: Sen
   if (states.get(school.id) === "sending") return null;
   const body = submissionOf(school, version, sender);
   const sent = JSON.stringify(body);
-  const before = readAttempts()[school.id];
-  const id = before && before.digest === digestOf(before.id, sent) ? before.id : uuid();
-  const keep = (unsure: boolean) =>
-    writeAttempts({ ...readAttempts(), [school.id]: { id, digest: digestOf(id, sent), unsure } });
+  const before = attemptsAt(school.id).find((attempt) => attempt.digest === digestOf(attempt.id, sent));
+  const id = before?.id ?? uuid();
+  const keep = (unsure: boolean) => {
+    const others = attemptsAt(school.id).filter((attempt) => attempt.id !== id);
+    const attempt = { id, digest: digestOf(id, sent), unsure };
+    writeAttempts({ ...readAttempts(), [school.id]: [...others, attempt] });
+  };
   // Until there is an answer it may have arrived, and a page closed now never gets one.
   keep(true);
   setState(school.id, "sending");
@@ -212,7 +225,7 @@ export async function sendSchool(school: OwnSchool, version: string, sender: Sen
     setState(school.id, outcome);
     return null;
   }
-  writeAttempts(withoutAttempt(school.id));
+  writeAttempts(withoutAttempts(school.id));
   ownSchoolsStore().markSent(school, outcome.sentAt);
   setState(school.id, null);
   return outcome.sentAt;
