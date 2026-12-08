@@ -144,6 +144,9 @@ test("every other page and route under app/, and any address no page has, still 
     expect(to.pathname, address).toBe("/sign-in");
     expect(to.searchParams.get("next"), address).toBe(address);
   }
+  // The one write: refused here, before it reaches the API.
+  const sent = await request.post(`${ORIGIN}/api/v1/submissions`, { data: {}, maxRedirects: 0 });
+  expect(sent.status()).toBe(401);
 });
 
 test("the public pages load nothing that needs sign-in, and show no school's ID", async ({ page }) => {

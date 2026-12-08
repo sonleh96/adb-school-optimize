@@ -21,6 +21,9 @@
  * 11. An edit adds a second school; a removal has no way back; a reload loses the schools -> "keeps, edits, removes..."
  * 12. The file misses a field or runs a name as a formula; the email goes elsewhere or misses a detail; something is sent
  *                                                           -> "downloads..." and "asks who is sending..."
+ *     A press sends twice, a retry stores twice, a Send that did not work loses what was typed or leaves no way round, a
+ *     change after sending looks sent, a removal looks like a deletion, or a long email arrives cut
+ *             -> "pressing Send again...", "not sent...", "offline...", "a detail...", "a school changed..." and "details too long..."
  *     A reader is asked who they are to see a rank, or can send without saying; what they say is kept past the tab, in the
  *     address or after Remove all, or asked again for the next school; the step traps or drops the keyboard
  *                                     -> "asks who is sending...", "who is sending stays..." and "Back, Escape..."
@@ -497,7 +500,7 @@ test.describe("on a phone", () => {
     await expect(page).toHaveURL(/\/the-page-before$/);
   });
 
-  test("fits a 360 px phone at every step, with the longest names", async ({ page, context }) => {
+  test("fits a 360 px phone at every step, with the longest names", async ({ page, context, problems }) => {
     await page.setViewportSize({ width: 360, height: 740 });
     await useMockDataset(context, "worst-names");
     await page.goto("/screening");
@@ -527,8 +530,14 @@ test.describe("on a phone", () => {
     await panel(page).getByText(RESULT.parts).click();
     await fits("result");
     await sendButton(page).click();
-    await page.getByRole("button", { name: SENDER.send }).click();
+    await pressSend(page);
     await fits("who is sending, with every problem");
+    await typeSender(page, { ...ANNA, name: "W".repeat(100), organisation: "W".repeat(120) });
+    await answerWith(page, "off");
+    await pressSend(page);
+    await expect(notSent(page)).toBeVisible();
+    await page.getByRole("button", { name: SENDER.byEmail }).click();
+    await fits("not sent, by email");
     await page.goBack();
     await toStart(page);
     await expect(ownRows(page)).toHaveCount(1);
@@ -537,6 +546,7 @@ test.describe("on a phone", () => {
     await panel(page).getByRole("button", { name: RESULT.remove, exact: true }).click();
     await expect(page.getByRole("button", { name: RESULT.undo })).toBeVisible();
     await fits("removed");
+    problems.length = 0;
   });
 });
 
@@ -633,7 +643,7 @@ test("keeps, edits, removes and puts back the reader's schools", async ({ page }
   await ownRows(page).filter({ hasText: "Sample School 22" }).getByRole("button").click();
   await panel(page).getByRole("button", { name: RESULT.remove, exact: true }).click();
   await expect(ownRows(page)).toHaveCount(1);
-  await expect(panel(page).getByRole("status")).toHaveText(RESULT.removed("Sample School 22"));
+  await expect(panel(page).getByRole("status")).toHaveText(RESULT.removed("Sample School 22", false));
   await expect(page.getByRole("button", { name: RESULT.undo })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(ownRows(page)).toHaveCount(2);
@@ -724,22 +734,48 @@ function mailOf(href: string) {
   return { to, subject: parts.subject, lines: parts.body.split("\r\n") };
 }
 
-test("asks who is sending only when a reader sends, and opens no email until the three are right", async ({
+/** What the API is asked to answer a Send with; null for storing it, as it does unasked. */
+async function answerWith(page: Page, answer: string | null) {
+  await page.context().clearCookies({ name: "mock-submissions" });
+  if (answer) await page.context().addCookies([{ name: "mock-submissions", value: answer, url: APP_ORIGIN }]);
+}
+/** Every body the page has sent, and every address it wrote to. */
+function watchSends(page: Page) {
+  const bodies: Record<string, unknown>[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "GET") return;
+    expect(`${request.method()} ${request.url()}`).toBe(`POST ${APP_ORIGIN}/api/v1/submissions`);
+    bodies.push(request.postDataJSON());
+  });
+  return bodies;
+}
+const notSent = (page: Page) => senderStep(page).locator("[data-region=not-sent]");
+const sentNote = (page: Page) => panel(page).locator("[data-region=sent]");
+const pressSend = (page: Page, name: string = SENDER.send) =>
+  page.getByRole("button", { name, exact: true }).click();
+async function toSender(page: Page) {
+  await openStart(page);
+  await complete21(page, "12");
+  await sendButton(page).click();
+  await typeSender(page);
+}
+
+test("asks who is sending only when a reader sends, and sends nothing until the three are right", async ({
   page,
 }) => {
-  const sent: string[] = [];
-  page.on("request", (request) => {
-    if (request.method() !== "GET") sent.push(`${request.method()} ${request.url()}`);
-  });
-  const opened = await catchMail(page);
+  const bodies = watchSends(page);
   await openStart(page);
   // The rank comes first, with no question about the reader.
   await complete21(page, "12");
   await expect(mainRank(page)).toContainText("of 18 schools");
   await sendButton(page).click();
   await expect(senderStep(page).getByRole("heading", { name: SENDER.title })).toBeFocused();
-  await expect(senderStep(page)).toContainText(SENDER.why);
-  await page.getByRole("button", { name: SENDER.send }).click();
+  await expect(senderStep(page)).toContainText(SENDER.what);
+  await expect(senderStep(page).getByRole("link", { name: SENDER.privacy })).toHaveAttribute(
+    "href",
+    "/privacy#submissions"
+  );
+  await pressSend(page);
   const errors = senderStep(page).locator("[data-region=errors]");
   await expect(errors).toContainText(SENDER.errors(3));
   await expect(senderBox(page, "name")).toBeFocused();
@@ -747,44 +783,235 @@ test("asks who is sending only when a reader sends, and opens no email until the
   await expect(senderBox(page, "name")).toHaveAccessibleDescription(SENDER.problem("name", "missing"));
   await typeSender(page, { ...ANNA, email: "anna.example.org" });
   await expect(errors).toHaveCount(0);
-  await page.getByRole("button", { name: SENDER.send }).click();
+  await pressSend(page);
   await expect(senderBox(page, "email")).toBeFocused();
   await expect(errors.getByRole("link")).toHaveText([SENDER.problem("email", "email")]);
-  expect(opened).toEqual([]);
+  expect(bodies).toEqual([]);
 
   await senderBox(page, "email").fill(ANNA.email);
   await page.keyboard.press("Enter");
-  await expect.poll(() => opened.length).toBe(1);
-  const mail = mailOf(opened[0]);
-  expect(mail.to).toBe(RECORD_CHECK_TO);
-  expect(mail.subject).toBe(`Missing details: Sample School 21 (${K21})`);
-  expect(mail.lines).toEqual(
-    expect.arrayContaining([
-      "School name: Sample School 21",
-      `School ID: ${K21}`,
-      "Province: North Province",
-      "District: North One",
-      "Data version: synthetic-fixture-v1",
-      "All classrooms: 8",
-      "Permanent classrooms: 6",
-      "Teachers: 12 (record: blank)",
-      "Houses for teachers: 5",
-      "Libraries: 1",
-      "Workshops: 0",
-      "Practical-skills rooms: 0",
-      "Home-economics rooms: 0",
-      "Computer laboratories: 1",
-      "Special classrooms: 1",
-      "Power source: A generator",
-      "Water source: A tank, rainwater, a well or a bore",
-      "Remoteness: Remote",
-      "Sender's name: Anna Example",
-      "Sender's email: anna@example.org",
-      "Sender's organisation: Example Education Office",
-    ])
+  await expect(sentNote(page)).toHaveText(RESULT.sentOn("8 December 2026"));
+  await expect(panel(page).getByRole("status")).toHaveText(RESULT.sentOn("8 December 2026"));
+  await expect(result(page, "Sample School 21").getByRole("heading").first()).toBeFocused();
+  await expect(sendButton(page)).toHaveCount(0);
+  expect(bodies).toEqual([
+    {
+      id: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/),
+      kind: "study",
+      school_id: K21,
+      input_version: "synthetic-fixture-v1",
+      details: {
+        total_classrooms: 8,
+        permanent_classrooms: 6,
+        teachers: 12,
+        teacher_houses: 5,
+        libraries: 1,
+        workshops: 0,
+        practical_skills_buildings: 0,
+        home_economics_buildings: 0,
+        computer_labs: 1,
+        specialized_classrooms: 1,
+        power_source: "generator",
+        water_source: "tank",
+        locality: "remote",
+      },
+      contributor: ANNA,
+    },
+  ]);
+  // The mark stays with the school, and holds nothing about the sender.
+  await page.reload();
+  await expect(sentNote(page)).toHaveText(RESULT.sentOn("8 December 2026"));
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toMatch(/anna/i);
+});
+
+test("pressing Send again while it is on its way sends once, and closing the panel does not stop it", async ({
+  page,
+}) => {
+  const bodies = watchSends(page);
+  let answer = () => {};
+  await page.route("**/api/v1/submissions", async (route) => {
+    await new Promise<void>((resolve) => (answer = resolve));
+    await route.continue();
+  });
+  await toSender(page);
+  await page.getByRole("button", { name: SENDER.send, exact: true }).dblclick();
+  const button = page.getByRole("button", { name: SENDER.sending });
+  await expect(button).toHaveAttribute("aria-disabled", "true");
+  await button.click({ force: true });
+  await page.keyboard.press("Enter");
+  await page.getByTestId("close-fill").click();
+  await expect(panel(page)).toHaveCount(0);
+  answer();
+  await card(page).locator("[data-region=fill-record]").click();
+  await expect(sentNote(page)).toHaveText(RESULT.sentOn("8 December 2026"));
+  expect(bodies).toHaveLength(1);
+});
+
+for (const [answer, why] of [
+  ["404", "down"],
+  ["405", "down"],
+  ["off", "down"],
+  ["limit", "full"],
+  ["version_gone", "moved"],
+] as const)
+  test(`not sent (${answer}) says why, keeps everything typed, and the retry that works uses the same id`, async ({
+    page,
+    problems,
+  }) => {
+    const bodies = watchSends(page);
+    const opened = await catchMail(page);
+    await toSender(page);
+    await answerWith(page, answer);
+    await pressSend(page);
+    await expect(notSent(page)).toContainText(SENDER.why({ why }));
+    for (const field of ["name", "email", "organisation"] as const)
+      await expect(senderBox(page, field)).toHaveValue(ANNA[field]);
+    // The email is the way round it, with every detail.
+    await page.getByRole("button", { name: SENDER.byEmail }).click();
+    await expect.poll(() => opened.length).toBe(1);
+    const mail = mailOf(opened[0]);
+    expect(mail.to).toBe(RECORD_CHECK_TO);
+    expect(mail.subject).toBe(`Missing details: Sample School 21 (${K21})`);
+    expect(mail.lines).toEqual(
+      expect.arrayContaining([
+        `School ID: ${K21}`,
+        "Teachers: 12 (record: blank)",
+        "Remoteness: Remote",
+        "Sender's name: Anna Example",
+        "Sender's email: anna@example.org",
+        "Sender's organisation: Example Education Office",
+      ])
+    );
+    await answerWith(page, null);
+    await page.reload();
+    await pressSend(page);
+    await expect(sentNote(page)).toBeVisible();
+    expect(bodies).toHaveLength(2);
+    expect(bodies[1]).toEqual(bodies[0]);
+    expect(problems.length).toBeGreaterThan(0);
+    problems.length = 0;
+  });
+
+test("offline, no answer in time, and a changed sender after either", async ({ page, context, problems }) => {
+  await page.clock.install();
+  const bodies = watchSends(page);
+  await toSender(page);
+  await context.setOffline(true);
+  await pressSend(page);
+  await expect(notSent(page)).toContainText(SENDER.why({ why: "offline" }));
+  await context.setOffline(false);
+  await answerWith(page, "hang");
+  await pressSend(page, SENDER.again);
+  await expect(page.getByRole("button", { name: SENDER.sending })).toBeVisible();
+  await page.clock.fastForward(31_000);
+  await expect(notSent(page)).toContainText(SENDER.why({ why: "timeout" }));
+  // It may have arrived. The same again is the same submission; with another name on it, it is another.
+  await answerWith(page, null);
+  await senderBox(page, "name").fill("Anna B. Example");
+  await pressSend(page, SENDER.again);
+  await expect(sentNote(page)).toBeVisible();
+  const ids = bodies.map((b) => b.id);
+  expect(ids[1]).toBe(ids[0]);
+  expect(ids[2]).not.toBe(ids[0]);
+  problems.length = 0;
+});
+
+test("with sign-in on, a Send carries the reader's token, and an ended session says to sign in again", async ({
+  page,
+  problems,
+}) => {
+  // As on a server with sign-in required, whose proxy clears the cookie before the page's script reads it. The refusal
+  // of a signed-out Send by that proxy itself is in auth-gate.spec.ts.
+  await page.addInitScript(() => {
+    document.cookie = "rise-sign-in=; path=/; max-age=0";
+  });
+  let ended = false;
+  await page.route("**/auth/user", (route) => route.fulfill({ json: { required: true, email: null } }));
+  await page.route("**/auth/token", (route) =>
+    ended
+      ? route.fulfill({ status: 401, json: {} })
+      : route.fulfill({
+          json: { required: true, accessToken: "invented-token", expiresAt: Date.now() / 1000 + 5 },
+        })
   );
-  expect(mail.lines.join()).toContain("not checked");
-  expect(sent).toEqual([]);
+  await toSender(page);
+  ended = true;
+  await pressSend(page);
+  await expect(notSent(page)).toContainText(SENDER.why({ why: "session" }));
+  ended = false;
+  const asked = page.waitForRequest((request) => request.method() === "POST");
+  await pressSend(page, SENDER.again);
+  expect((await asked).headers()["authorization"]).toBe("Bearer invented-token");
+  await expect(sentNote(page)).toBeVisible();
+  problems.length = 0;
+});
+
+test("a detail the API refuses is named, and a school that has joined the list has nothing to send", async ({
+  page,
+  problems,
+}) => {
+  await toSender(page);
+  await answerWith(page, "invalid");
+  await pressSend(page);
+  await expect(notSent(page)).toContainText("The site did not accept this: Teachers.");
+  await answerWith(page, "in_list");
+  await pressSend(page, SENDER.again);
+  await expect(notSent(page)).toContainText(SENDER.why({ why: "listed" }));
+  await expect(page.getByRole("button", { name: SENDER.byEmail })).toHaveCount(0);
+  problems.length = 0;
+});
+
+test("a school changed after it was sent says so, and sends as a new one; removing it says what stays", async ({
+  page,
+}) => {
+  const bodies = watchSends(page);
+  await toSender(page);
+  await pressSend(page);
+  await expect(sentNote(page)).toBeVisible();
+  await panel(page).getByRole("button", { name: RESULT.edit }).click();
+  await box(page, "teachers").fill("14");
+  await submit(page);
+  await expect(sentNote(page)).toHaveText(RESULT.changed("8 December 2026"));
+  await page.getByRole("button", { name: RESULT.sendChanges }).click();
+  await pressSend(page);
+  await expect(sentNote(page)).toHaveText(RESULT.sentOn("8 December 2026"));
+  expect(bodies).toHaveLength(2);
+  expect(bodies[1].id).not.toBe(bodies[0].id);
+  expect(bodies[1].details).toMatchObject({ teachers: 14 });
+
+  await panel(page).getByRole("button", { name: RESULT.remove, exact: true }).click();
+  await expect(panel(page).getByRole("status")).toHaveText(RESULT.removed("Sample School 21", true));
+  await expect(panel(page).getByRole("status")).toContainText(RECORD_CHECK_TO);
+  expect(bodies).toHaveLength(2);
+});
+
+test("details too long for an email link are copied whole and pasted into a short email", async ({
+  page,
+  context,
+  problems,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: APP_ORIGIN });
+  const opened = await catchMail(page);
+  await toSender(page);
+  await answerWith(page, "off");
+  const long = "\u00e9".repeat(120);
+  await senderBox(page, "organisation").fill(long);
+  await senderBox(page, "name").fill(long.slice(0, 100));
+  await pressSend(page);
+  await expect(notSent(page)).toBeVisible();
+  await page.getByRole("button", { name: SENDER.byEmail }).click();
+  await expect(page.getByText(SENDER.copyFirst)).toBeVisible();
+  expect(opened).toEqual([]);
+  await page.getByRole("button", { name: SENDER.copy }).click();
+  await expect(page.getByText(SENDER.copied, { exact: true })).toBeVisible();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain(`Sender's organisation: ${long}`);
+  expect(copied).toContain("Teachers: 12 (record: blank)");
+  await page.getByRole("button", { name: SENDER.openEmail }).click();
+  await expect.poll(() => opened.length).toBe(1);
+  expect(opened[0].length).toBeLessThan(2000);
+  expect(mailOf(opened[0]).lines).toEqual([YOUR_SCHOOLS.mail.paste]);
+  problems.length = 0;
 });
 
 test("who is sending stays in this tab, is there for the next school, and goes with Remove all", async ({
