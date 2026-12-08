@@ -21,6 +21,7 @@ from .routers.screening import router as screening_router
 from .routers.submissions import router as submissions_router
 from .security import require_authenticated_user
 from .settings import get_settings
+from .submission_queue import SubmissionQueue
 
 
 class HealthResponse(BaseModel):
@@ -44,8 +45,9 @@ def _log_to_stdout() -> None:
 
 
 @asynccontextmanager
-async def lifespan(_app: FastAPI):
+async def lifespan(app: FastAPI):
     _log_to_stdout()
+    app.state.submission_queue = SubmissionQueue()
     settings = get_settings()
     settings.validate_auth()
     if settings.database_url:
