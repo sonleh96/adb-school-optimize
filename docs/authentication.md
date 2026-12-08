@@ -1,7 +1,25 @@
 # Frontend authentication
 
-RISE-PNG signs readers in with a 6-digit code that Supabase emails them, and checks the email allowlist before sending a code and again once the code is checked.
+Sign-in is optional, and production is meant to run without it: on 2026-12-08 the owner decided that the list, the charts and their data are open to everyone.
+`AUTH_REQUIRED` turns it on or off, on the web and the API; [the release runbook](release-runbook.md#turn-sign-in-off) has the steps.
+
+With sign-in on, RISE-PNG signs readers in with a 6-digit code that Supabase emails them, and checks the email allowlist before sending a code and again once the code is checked.
 The browser does not receive the Supabase key.
+
+## While sign-in is off
+
+The proxy (`apps/web/proxy.ts`) lets every page through and sets a cookie, `rise-sign-in=off`, so the pages' scripts skip asking for a token.
+`/sign-in` and `/auth/callback` send the reader on to the safe `next` path in their address, or to `/screening`, so an old bookmark or emailed link still leads somewhere.
+`/auth/token` and `/auth/user` answer that sign-in is not required.
+`/auth/sign-out` still ends a session, for a page opened before the switch.
+Session cookies from before do no harm: the proxy and the API answer without reading them.
+
+The app makes no sign-in call to Supabase, so "Allow new users to sign up" can be off.
+Turn it back on before turning sign-in on.
+
+Accounts from 2026-12-01 to 2026-12-08 stay in Supabase until someone deletes them.
+The privacy page says readers can ask for that.
+To do it, delete the user under Authentication, Users in the Supabase dashboard.
 
 ## Local development
 
@@ -9,7 +27,7 @@ Set `AUTH_REQUIRED=false` for the simplest local setup.
 To exercise protected-route behavior locally, set `AUTH_REQUIRED=true`, configure Supabase, and set `AUTH_BYPASS_LOCAL=false`.
 `AUTH_BYPASS_LOCAL=true` is ignored in production builds.
 
-## Configured deployment
+## A deployment with sign-in on
 
 Set the following server-side variables:
 
@@ -22,14 +40,14 @@ Set the following server-side variables:
 Do not expose the Supabase service-role key or use it for sign-in.
 
 Application routes redirect unauthenticated users to `/sign-in`.
-`/`, `/sign-in`, `/auth/callback`, `/healthz`, `/robots.txt`, the manifest, the root icons and static Next.js assets remain public.
+`/`, `/method`, `/guide`, `/technical-guide.pdf`, `/changes`, `/about`, `/privacy`, `/sign-in`, `/auth/callback`, `/healthz`, `/robots.txt`, the manifest, the root icons and static Next.js assets remain public.
 A request from a page's script, to `/auth/token`, `/auth/user` or `/api/v1/*` on this origin, gets a 401 with the API's error body instead of a redirect.
 A redirect would hand the script the sign-in page's HTML, and the workspace would report a broken answer instead of an ended session.
 
 The browser never talks to Supabase.
 The sign-in form posts to a server action, which asks Supabase to email a code, and a second form posts the code, which the server checks with Supabase.
 The address goes from the first step to the second in an HTTP-only cookie that only `/sign-in` reads, so it stays out of the address bar and the logs.
-The session lives in HTTP-only cookies.
+The session lives in cookies with the defaults of `@supabase/ssr`, which are not HTTP-only: a script on the page could read them.
 So the content security policy needs no Supabase origin in `connect-src`.
 
 ## Supabase project settings
@@ -42,7 +60,7 @@ Add `https://adb-school-optimize.vercel.app/auth/callback**` to the redirect URL
 The `**` keeps the `?next=` query the callback carries.
 When a redirect is not on the list, Supabase sends the link to the Site URL instead, and a new project's Site URL is `http://localhost:3000`.
 
-**Sign-ups stay on.**
+**Sign-ups stay on while sign-in is on.**
 The web calls `signInWithOtp` without `shouldCreateUser: false`, so a first sign-in creates the Supabase user.
 With "Allow new users to sign up" off, an allowlisted reader who was never invited gets a delivery error, and every reader would need an invite first.
 Leaving sign-ups on is safe only while "Confirm email" stays on.

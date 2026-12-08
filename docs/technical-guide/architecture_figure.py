@@ -43,10 +43,11 @@ def box(x, y, w, h, title, lines, dashed=False):
         ax.text(x + w / 2, top - 3.6 * i, line, ha="center", va="center", fontsize=7.3, color=MUTED, zorder=3)
 
 
-def arrow(a, b, number=None, both=False, at=0.5):
+def arrow(a, b, number=None, both=False, at=0.5, dashed=False):
     style = "<|-|>" if both else "-|>"
     ax.add_patch(
-        FancyArrowPatch(a, b, arrowstyle=style, mutation_scale=8, lw=1.1, color=NAVY, shrinkA=0, shrinkB=0, zorder=4)
+        FancyArrowPatch(a, b, arrowstyle=style, mutation_scale=8, lw=1.1, ls=(0, (3, 2)) if dashed else "-",
+                        color=EDGE if dashed else NAVY, shrinkA=0, shrinkB=0, zorder=4)
     )
     if number:
         x, y = a[0] + (b[0] - a[0]) * at, a[1] + (b[1] - a[1]) * at
@@ -66,17 +67,17 @@ box(3, 53, 29, 18, "Browser", ["list, map, charts,", "downloads"])
 box(45, 53, 29, 18, "Web app", ["Next.js on Vercel", "apps/web"])
 box(87, 53, 29, 18, "API", ["FastAPI on Cloud Run", "services/api"])
 box(129, 22, 28, 49, "Database", ["PostgreSQL, PostGIS", "on Supabase", "", "input versions,", "runs, results,", "school IDs"])
-box(45, 81, 71, 12, "Sign-in service", ["Supabase Auth: emails codes, signs tokens"])
+box(45, 81, 71, 12, "Sign-in service (optional, off)", ["Supabase Auth: emails codes, signs tokens"], dashed=True)
 
 box(45, 22, 29, 17, "Source tables", ["school data, kept", "outside the repo"], dashed=True)
 box(87, 22, 29, 17, "Loader commands", ["services/api/", "app/ingestion"])
 box(80, 3, 43, 11.5, "Scoring package", ["packages/school_scoring"])
 
 arrow((32, 62), (45, 62), "1", both=True)
-arrow((59.5, 71), (59.5, 81), "2", both=True)
-arrow((74, 62), (87, 62), "3", both=True)
-arrow((101.5, 81), (101.5, 71), "4")
-arrow((129, 62), (116, 62), "5")
+arrow((59.5, 71), (59.5, 81), both=True, dashed=True)
+arrow((74, 62), (87, 62), "2", both=True)
+arrow((101.5, 81), (101.5, 71), dashed=True)
+arrow((129, 62), (116, 62), "3")
 arrow((74, 30.5), (87, 30.5), "A")
 arrow((101.5, 14.5), (101.5, 22), "B", both=True)
 arrow((116, 30.5), (129, 30.5), "C")

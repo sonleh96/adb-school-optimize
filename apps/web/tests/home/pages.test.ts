@@ -1,5 +1,5 @@
 /**
- * The public pages beside the homepage: the method, about and privacy. A reader who has not signed in can open them.
+ * The public pages beside the homepage: the method, about and privacy. Anyone can open them, with sign-in on or off.
  *
  * Failure modes, each with the test that catches it:
  *  1. A string breaks the workspace's writing rules: a banned word, a rule letter without its name, a dash, a curly
@@ -40,7 +40,7 @@ function strings(value: unknown, at: string): [string, string][] {
 
 /** Keys whose strings are sentences. Every other string is a label or a heading. */
 const SENTENCE =
-  /\.(?:lead|body|note|line|description|text|statement|signInNote|who)$|\.(?:sentences|items|paragraphs)\[\d+\]$/;
+  /\.(?:lead|body|note|line|description|text|statement|listNote|who)$|\.(?:sentences|items|paragraphs)\[\d+\]$/;
 const isSentence = (at: string, text: string) =>
   (SENTENCE.test(at) || /[.?]$/.test(text)) && !/\.(?:title|term|label)$/.test(at);
 
@@ -54,7 +54,7 @@ const ALL = [
 describe("the public pages' words", () => {
   it("every string passes the workspace's writing rules", () => {
     const corpus = new Corpus();
-    // The privacy page talks about the sign-in code by its name, the one word of the banned list it needs: the list
+    // The privacy page talks about the sign-in code of 1 to 8 December by its name, the one word of the banned list it needs: the list
     // bars "code" because a scale the study set is not a code. Every other banned word stays barred there.
     const codeBan = BANNED.find((b) => b.pattern.test("code"));
     expect(codeBan).toBeDefined();

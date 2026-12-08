@@ -12,6 +12,8 @@
  *  - 1 December 2026, six inputs from 2025 sources: the same record, "M6 step 2", the default moved at 10:09Z.
  *  - 1 December 2026, research files: the same record, "API deploy for #78", live at 11:10Z.
  *  - 1 December 2026, one list: PR #80, merged into main (which Vercel serves) at 12:46Z.
+ *  - 8 December 2026, open to everyone: the owner's decision of that day; `AUTH_REQUIRED` off on the API and the web
+ *    (docs/release-runbook.md, "Turn sign-in off").
  *  - 4 December 2026, the reload: the release record of 4 December. The 2025 data was loaded again as
  *    `paper-2026-12-04` at 01:34Z, from the same body (same input SHA-256 3cbab4db…), with the top-20 test results of
  *    EXP-21 and EXP-22 v0.2.0, and made the default; its 1,484 results equal the 1 December version's row for row.
@@ -55,6 +57,12 @@ const SCHOOLS_2026_12 = 212;
 
 /** Newest first. A new entry goes at the top. */
 export const ENTRIES: readonly ChangeEntry[] = Object.freeze([
+  {
+    date: "2026-12-08",
+    moves: false,
+    title: "The list is open to everyone",
+    text: "Anyone can now open the list, the charts and the data behind them, with no sign-in. From 1 to 8 December they needed a work email that had access. No score or rank changed.",
+  },
   {
     date: "2026-12-04",
     moves: false,
@@ -101,8 +109,8 @@ export const ENTRIES: readonly ChangeEntry[] = Object.freeze([
   {
     date: "2026-12-01",
     moves: false,
-    title: "Sign in to see the list",
-    text: "The list, the charts of every school and the data behind them now open only to people who sign in with a work email that has access. The homepage and the public pages stay open to anyone.",
+    title: "Sign-in for the list, until 8 December",
+    text: "From this day to 8 December, the list, the charts of every school and the data behind them opened only to people who signed in with a work email that had access. The homepage and the public pages stayed open to anyone.",
   },
   {
     date: "2026-11-17",
