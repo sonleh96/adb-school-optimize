@@ -42,12 +42,12 @@ export interface WorkspaceController {
 
 /** The browser's address and history, as far as the workspace uses them. */
 export type BrowserLocation = Pick<Location, "search" | "pathname" | "hash">;
-export type BrowserHistory = Pick<History, "state" | "replaceState" | "pushState" | "back">;
+export type BrowserHistory = Pick<History, "state" | "replaceState" | "pushState" | "go">;
 
 /**
- * What the workspace keeps in each history entry it writes, beside the address. A school card, the export sheet and
- * the narrow layout's Map view cover the list, and on a phone Back is how a reader closes them, so opening one pushes an
- * entry and Back closes it. Nothing else does: stepping through schools, a rule or a tab only rewrites the entry.
+ * What the workspace keeps in each history entry it writes, beside the address. A school card, the panel that
+ * completes or adds a school, the export sheet and the narrow layout's Map view cover the list, and on a phone Back is how
+ * a reader closes them, so opening one pushes an entry and Back closes it. Nothing else does: stepping through schools, a rule or a tab only rewrites the entry.
  */
 interface Entry {
   /** How many entries the workspace has pushed up to and including this one: one per covering view opened. */
@@ -73,15 +73,20 @@ export const keepWorkspaceEntry = (data: unknown): Record<string, Entry> | null 
 /** The keys of the views that cover the list. */
 const covering = (s: WorkspaceState): Patch => ({
   school: s.school,
+  fill: s.fill,
   panel: s.panel,
   pack: s.pack,
   pane: s.pane,
 });
-const opens = (from: WorkspaceState, to: WorkspaceState) =>
-  (from.school === null && to.school !== null) ||
-  (from.panel === null && to.panel !== null) ||
-  (from.pane === "list" && to.pane === "map");
-const closes = (from: WorkspaceState, to: WorkspaceState) => opens(to, from) && !opens(from, to);
+/**
+ * How many covering views are open, one over the other. The panel's own form for a new school lies over its first view,
+ * and its form for a school of the study over that school's card, or over the first view the school was chosen in.
+ */
+const level = (s: WorkspaceState) =>
+  +(s.school !== null) +
+  +(s.panel !== null) +
+  +(s.pane === "map") +
+  (s.fill ? (s.fill === "new" ? 2 : 1) : 0);
 
 /** What the page itself needs on top of the public controller. */
 export interface WorkspaceStore extends WorkspaceController {
@@ -124,7 +129,8 @@ export function createWorkspaceStore(defaultRule: RuleId): WorkspaceStore {
 
   /**
    * Write the state into the URL if the URL says anything else. After a caller's change (`from`, the state before it),
-   * opening a covering view pushes an entry, and closing the one whose entry is on screen goes back past it.
+   * opening a covering view pushes an entry, closing some goes back past theirs, and one that takes another's place keeps
+   * its entry.
    */
   function writeUrl(from?: WorkspaceState) {
     if (!url || backFrom) return;
@@ -133,13 +139,14 @@ export function createWorkspaceStore(defaultRule: RuleId): WorkspaceStore {
     const href = `${location.pathname}${search}${location.hash}`;
     const here = entryOf(history.state);
     depth = here?.depth ?? 0;
-    if (from && opens(from, state)) {
+    const opened = from ? level(state) - level(from) : 0;
+    if (opened > 0) {
       depth += 1;
       history.pushState({ [ENTRY_KEY]: { depth, pane: state.pane } }, "", href);
-    } else if (from && closes(from, state) && depth > 0) {
+    } else if (opened < 0 && depth > 0) {
       // The entry goes with the view it opened, so a later Back never lands on a screen that looks the same.
       backFrom = state;
-      history.back();
+      history.go(Math.max(opened, -depth));
     } else if (search !== location.search || (here?.pane ?? "list") !== state.pane) {
       history.replaceState({ [ENTRY_KEY]: { depth, pane: state.pane } }, "", href);
     }
