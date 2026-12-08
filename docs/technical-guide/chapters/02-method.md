@@ -95,7 +95,15 @@ The score is the weighted sum of the six parts:
 $$S_0 = \frac{0.60N + 0.15A + 0.05(R + Q + E + L)}{0.95} = \frac{12N + 3A + R + Q + E + L}{19}.$$
 
 The division by 0.95 is there because an earlier version gave 5% to a supplied urgency value, $U$.
-Nobody has been able to trace how that value was made, so the primary score leaves it out and keeps the other weights in proportion.
+The primary score leaves it out, for two reasons, and keeps the other weights in proportion.
+Nobody has been able to trace how that value was made.
+The documented flood data that could replace it is low confidence.
+
+A comment in early project code links $U$ to flooding, so the team looked at the [Aqueduct Floods](https://www.wri.org/research/aqueduct-floods-methodology) hazard maps of the World Resources Institute.
+They come from a global model with pixels of about 1 km.
+The river maps describe the climate of 1960 to 1999 and have no value at 15 of the 124 ranked schools, and neither the river nor the coastal maps include flood protection.
+The team has not checked the maps against floods observed in Papua New Guinea.
+So flooding enters no score, and $U$ stays a sensitivity check until better flood data exists.
 
 The weights tell a reader what can move a school.
 An increase of 0.10 in school need adds 0.063 to the score.
