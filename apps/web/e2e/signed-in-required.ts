@@ -20,6 +20,16 @@ const freePort = () =>
     });
   });
 
+/** Values of `next` that hide another site's address. */
+export const CRAFTED_NEXT = [
+  "/\\evil.com",
+  "/\\/evil.com",
+  "//evil.com",
+  "/%5Cevil.com",
+  "/%2F%2Fevil.com",
+  "/\t/evil.com",
+];
+
 export interface SignedInRequired {
   readonly origin: string;
   stop(): void;

@@ -8,7 +8,7 @@ import { paragraphs } from "@/lib/paragraphs";
 
 import styles from "../pages.module.css";
 
-// Built once, from the copy alone: no request, no session and no API read, so a signed-out reader gets the same
+// Built once, from the copy alone: no request, no session and no API read, so every reader gets the same
 // file, and no school's data can reach it.
 export const dynamic = "force-static";
 
@@ -27,7 +27,7 @@ export default function MethodPage() {
       eyebrow={METHOD.eyebrow}
       title={METHOD.title}
       lead={METHOD.lead}
-      note={METHOD.signInNote}
+      note={METHOD.listNote}
       contents={{
         label: METHOD.contentsLabel,
         items: [

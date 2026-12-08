@@ -6,6 +6,8 @@
  */
 import { expect, test, type Page } from "@playwright/test";
 
+import { PUBLIC_PAGES } from "../lib/home/pages";
+
 test.use({ viewport: { width: 1600, height: 1000 } });
 test.describe.configure({ timeout: 90_000 });
 
@@ -39,17 +41,17 @@ test("route round trips do not leave WebGL contexts behind", async ({ page }) =>
   const first = await liveWebGlContexts(page);
   expect(first).toBe(1);
 
-  // The app router's own client-side navigation, so the page is never reloaded. The workspace has no link to
-  // the sign-in page, which is the app's only other page, so the test goes both ways through the router.
+  // The app router's own client-side navigation, so the page is never reloaded. The workspace's links
+  // load a page afresh, so the test goes both ways through the router. The other page has no map of its own.
   const push = (path: string) =>
     page.evaluate(
       (to) => (window as unknown as { next: { router: { push: (p: string) => void } } }).next.router.push(to),
       path
     );
   for (let cycle = 0; cycle < 6; cycle += 1) {
-    await push("/sign-in");
-    await expect(page).toHaveURL(/\/sign-in/);
-    await expect(page.getByRole("heading", { name: "Sign in to see the school screening" })).toBeVisible();
+    await push("/about");
+    await expect(page).toHaveURL(/\/about$/);
+    await expect(page.getByRole("heading", { level: 1, name: PUBLIC_PAGES.about.label })).toBeVisible();
     await expect(page.locator("[data-testid=screening-map]")).toHaveCount(0);
     await push("/screening");
     await expect(page).toHaveURL(/\/screening$/);
