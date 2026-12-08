@@ -17,7 +17,7 @@ Every test of `test_submissions.py` maps to a mode below, and runs on a real Pos
 | SUB10 | The Supabase Data API roles can read or write the table. |
 | SUB11 | A name, an email or an organisation reaches a log line, an error body or a validation message; or the table refuses a row the API let through, which the database then logs in full. |
 | SUB12 | A route reads, lists, changes or deletes submissions, another site's page can send one, or an answer is cached. |
-| SUB13 | A submission changes the study: its inputs, its results or what the API serves. |
+| SUB13 | A submission changes the study, before or after someone reviews it: its inputs, its results, any other table or what the API serves. |
 | SUB14 | Applying the migration again changes the table or loses a row. |
 | SUB15 | The web tests' mock answers something the real API does not. |
 | SUB16 | A flood of submissions, even refused ones, takes the connections or threads the reads need, or piles up in memory. |
@@ -33,6 +33,8 @@ Every test of `test_submissions.py` maps to a mode below, and runs on a real Pos
 | `test_the_api_refuses_what_the_form_refuses_and_names_only_the_field` | SUB1, SUB8, SUB11 |
 | `test_with_sign_in_on_only_an_allowed_account_can_send` | SUB3 |
 | `test_a_stored_submission_holds_what_was_sent_and_nothing_about_the_computer` | SUB7, SUB13 |
+| `test_a_submission_changes_no_other_table` | SUB13 |
+| `test_no_status_of_a_submission_changes_what_any_reader_gets` | SUB13 |
 | `test_the_same_submission_again_gets_the_same_answer_and_one_row` | SUB4 |
 | `test_an_id_used_for_something_else_is_refused_and_the_first_row_stays` | SUB4 |
 | `test_one_address_is_capped_by_the_hour_whatever_its_case` | SUB5 |
