@@ -83,11 +83,11 @@ const covering = (s: WorkspaceState): Patch => ({
  * its form for a school of the study over that school's card, or over the first view the school was chosen in, and the
  * step that asks who is sending over either school's ranks.
  */
-const level = (s: WorkspaceState) =>
+const covers = (s: WorkspaceState) =>
   +(s.school !== null) +
   +(s.panel !== null) +
-  +(s.pane === "map") +
   (s.fill ? (s.fill === "open" ? 1 : s.fill === "send" && !s.school ? 3 : 2) : 0);
+const level = (s: WorkspaceState) => covers(s) + +(s.pane === "map");
 
 /** What the page itself needs on top of the public controller. */
 export interface WorkspaceStore extends WorkspaceController {
@@ -140,14 +140,17 @@ export function createWorkspaceStore(defaultRule: RuleId): WorkspaceStore {
     const href = `${location.pathname}${search}${location.hash}`;
     const here = entryOf(history.state);
     depth = here?.depth ?? 0;
-    const opened = from ? level(state) - level(from) : 0;
+    // List and Map switched under something that covers them changes the entry on screen and no other, so Back still
+    // closes what is open in the order it was opened.
+    const turned = from && covers(from) > 0 && covers(from) === covers(state);
+    const opened = from && !turned ? level(state) - level(from) : 0;
     if (opened > 0) {
       depth += 1;
       history.pushState({ [ENTRY_KEY]: { depth, pane: state.pane } }, "", href);
-    } else if (opened < 0 && depth > 0) {
+    } else if (opened < 0 && depth > level(state)) {
       // The entry goes with the view it opened, so a later Back never lands on a screen that looks the same.
       backFrom = state;
-      history.go(Math.max(opened, -depth));
+      history.go(level(state) - depth);
     } else if (search !== location.search || (here?.pane ?? "list") !== state.pane) {
       history.replaceState({ [ENTRY_KEY]: { depth, pane: state.pane } }, "", href);
     }
