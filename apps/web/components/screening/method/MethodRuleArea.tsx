@@ -3,6 +3,7 @@
 import { ArrowLeftRight, ChartColumn } from "lucide-react";
 import { useState } from "react";
 
+import { SHEET } from "@/lib/screening/copy/sheet-words";
 import type { BoundCopy, CopyRuleId } from "@/lib/screening/copy";
 import type { Method } from "@/lib/screening/copy/method";
 import type { Rule } from "@/lib/screening/types";
@@ -125,7 +126,7 @@ export function MethodRuleArea({
           ))}
         </div>
         {other.length > 0 ? (
-          <div className={styles.others} role="group" aria-label={LAYOUT.otherRules}>
+          <div className={styles.others} role="group" aria-label={SHEET.otherRules}>
             <button
               type="button"
               className={base.linkButton}

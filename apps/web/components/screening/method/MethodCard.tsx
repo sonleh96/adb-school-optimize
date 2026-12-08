@@ -2,6 +2,7 @@
 
 import { ChevronRight } from "lucide-react";
 
+import { SHEET } from "@/lib/screening/copy/sheet-words";
 import type { BoundCopy, CopyRuleId, CopySchool, InputKey } from "@/lib/screening/copy";
 import type { Method } from "@/lib/screening/copy/method";
 import { type ComparedSchool, type MoveEdges, topStatus } from "@/lib/screening/method/compare";
@@ -607,7 +608,7 @@ export function MethodCard({
             <dd>{score !== null ? f3(score) : ""}</dd>
           </div>
           <div>
-            <dt>{LAYOUT.amongAll124}</dt>
+            <dt>{SHEET.amongAll124}</dt>
             <dd>
               {bounds.best !== null && bounds.worst !== null
                 ? bounds.best === bounds.worst

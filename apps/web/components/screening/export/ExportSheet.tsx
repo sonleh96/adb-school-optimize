@@ -111,7 +111,7 @@ export function ExportSheet(props: ExportSheetProps) {
         [
           [TERMS.rule.label, copy.ruleLabel(rule)],
           [TERMS.rule_roles.label, copy.ruleRoleLine(rule)],
-          [LAYOUT.shares, copy.ruleExplanation(rule)],
+          [SHEET.shares, copy.ruleExplanation(rule)],
           [bare(TERMS.urgency.label), copy.urgencyNote(rule)],
           [TERMS.rank.label, copy.groupsSentence(rule)],
           [bare(TERMS.queue.label), STRINGS.queueIntro],
@@ -337,7 +337,7 @@ export function ExportSheet(props: ExportSheetProps) {
         <dd>{copy.ruleRoleLine(rule)}</dd>
         {plain ? (
           <>
-            <dt>{LAYOUT.shares}</dt>
+            <dt>{SHEET.shares}</dt>
             <dd>{copy.ruleExplanation(rule)}</dd>
           </>
         ) : (

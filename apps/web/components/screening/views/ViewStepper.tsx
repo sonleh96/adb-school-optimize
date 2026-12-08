@@ -125,7 +125,7 @@ export function ViewStepper({
       </p>
       <div className={styles.railHead}>
         <div className={styles.headRow}>
-          <span className={styles.guideName}>{LAYOUT.savedViews}</span>
+          <span className={styles.guideName}>{SHEET.savedViews}</span>
           <button
             type="button"
             className={`${styles.link} ${styles.headSkip}`}

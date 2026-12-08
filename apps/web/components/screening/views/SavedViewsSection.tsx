@@ -25,7 +25,7 @@ export function SavedViewsSection({ data, later }: { data: GuideData; later: Lat
   const layers = useLayerStore();
   const workspace = useWorkspaceStore();
   const { views, store } = useSavedViews(data.copy, data.shown?.schools ?? null);
-  const { LAYOUT, TERMS } = data.copy;
+  const { TERMS } = data.copy;
   const [name, setName] = useState("");
   // What the status line under the form says: that a view was saved, or that the starting views are back.
   const [status, setStatus] = useState<string | null>(null);
@@ -89,7 +89,7 @@ export function SavedViewsSection({ data, later }: { data: GuideData; later: Lat
     <section className={styles.section} aria-labelledby="saved-views-heading" data-region="saved-views">
       <div className={styles.head}>
         <h3 id="saved-views-heading" className={styles.heading}>
-          {LAYOUT.savedViews}
+          {SHEET.savedViews}
         </h3>
         {ready && views.length > 0 && canPresent(data.width) ? (
           <button
@@ -105,7 +105,7 @@ export function SavedViewsSection({ data, later }: { data: GuideData; later: Lat
       <p className={styles.note}>
         {TERMS.briefing_stops.line} {TERMS.briefing_stops.help}
       </p>
-      <ol ref={list} className={styles.list} aria-label={LAYOUT.savedViews} aria-busy={!ready}>
+      <ol ref={list} className={styles.list} aria-label={SHEET.savedViews} aria-busy={!ready}>
         {(views ?? []).map((view, index) => {
           const title = viewTitle(later, view);
           return (

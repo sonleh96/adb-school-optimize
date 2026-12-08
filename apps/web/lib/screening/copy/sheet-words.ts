@@ -3,8 +3,12 @@
  * with those parts: nothing in the entry `./index` imports this file, so the first screen does not carry words it never shows.
  */
 import { formatCount, joinList, plural, slug } from "./format";
-import { textOf } from "./segments";
-import { LOST, removeViewSegments } from "./words";
+import { type Segments, nameSegment, seg, textOf } from "./segments";
+import { LOST } from "./words";
+
+/** The remove button's name for a saved view, with the name a person gave the view marked. */
+export const removeViewSegments = (name: string): Segments =>
+  seg`Remove the saved view ${nameSegment(name, "saved-view")}`;
 
 export const SHEET = Object.freeze({
   // The plain download: the list on screen, by the day it is made and, when the screen shows one province or
@@ -111,4 +115,18 @@ export const SHEET = Object.freeze({
   liveOn: (n: number) =>
     `Explaining this screen. ${n} ${plural(n, "item", "items")} can be explained. Press Escape to leave.`,
   liveOff: "Stopped explaining.",
+  // Headings and buttons of How this works, the saved views, the method sheet, and help and the glossary.
+  howBack: "Back to the map",
+  savedViews: "Saved views for meetings",
+  shares: "How the rule adds up",
+  others: "Everything else",
+  inData: "In this data",
+  inGlossary: "In the glossary",
+  showOnMap: "Show on map",
+  showWhere: "Show where",
+  // The method details' list, card, key and choice of rule.
+  amongAll124: "Among all schools that can be put in order",
+  legendIncomplete: "Not in the list yet",
+  otherRules: "Other rules",
+  keyLabel: "Key",
 });

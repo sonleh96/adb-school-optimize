@@ -107,7 +107,7 @@ export { dataSources, sourceSentence, sourcesOf, type DataSources, type SourcedI
 export { inList, partFigure, partOwnSentence, partStanding } from "./standing";
 export { buildScope, buildStrings, STRINGS } from "./strings";
 export { buildTerms, term, TERMS, type TermKey } from "./terms";
-export { HELP, KEYS, LAYOUT, removeViewSegments, savedViewSegments } from "./words";
+export { HELP, KEYS, LAYOUT, savedViewSegments } from "./words";
 export {
   isName,
   joinSegments,
