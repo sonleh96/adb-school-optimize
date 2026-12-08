@@ -61,7 +61,7 @@ const isSent = (value: unknown) =>
     typeof value.changed === "boolean");
 
 /** Whether two entries say the same of a school, whatever was sent. */
-const sameEntry = (a: OwnSchool, b: OwnSchool) =>
+export const sameEntry = (a: OwnSchool, b: OwnSchool) =>
   DETAIL_FIELDS.every((field) => a.details[field] === b.details[field]) &&
   (a.kind === "new" && b.kind === "new"
     ? a.name === b.name && a.province === b.province && a.district === b.district

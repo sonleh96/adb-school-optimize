@@ -2,9 +2,9 @@
  * The form that completes or adds a school, as data: what each box holds when it opens, and what is wrong with it when the reader
  * asks for a rank. Every box is text until then, so nothing a reader types is changed under them.
  */
-import { cleanName, isBlank } from "@/lib/screening/copy/format";
+import { cleanName } from "@/lib/screening/copy/format";
 
-import { LIMITS, charactersIn } from "./limits";
+import { LIMITS, charactersIn, holdsRefused, showsNothing } from "./limits";
 import {
   ABOVE_ZERO,
   CHOICES,
@@ -35,6 +35,7 @@ export type FormSchool =
 export type Problem =
   | "name-missing"
   | "long"
+  | "characters"
   | "name-in-study"
   | "name-in-queue"
   | "name-yours"
@@ -79,7 +80,9 @@ export function openDetails(
 
 /** A name as kept: one line, and no half of an emoji, which a full box can leave and which breaks the email. */
 const whole = (text: string) => cleanName(text.replace(/\p{Surrogate}/gu, "").replace(/\p{Cc}/gu, " "));
-const tooLong = (text: string) => charactersIn(whole(text)) > LIMITS.school;
+/** What the API and the table would refuse in a name as kept, beyond a blank one. */
+const textProblem = (text: string): Problem | null =>
+  holdsRefused(whole(text)) ? "characters" : charactersIn(whole(text)) > LIMITS.school ? "long" : null;
 
 /** A count as typed: spaces around it are dropped, and anything but digits is not a count. */
 const countOf = (text: string): number | null => (/^\d+$/.test(text.trim()) ? Number(text.trim()) : null);
@@ -97,8 +100,9 @@ function nameProblem(
   study: Study,
   own: readonly OwnSchool[]
 ): Problem | null {
-  if (isBlank(whole(name))) return "name-missing";
-  if (tooLong(name)) return "long";
+  if (showsNothing(whole(name))) return "name-missing";
+  const problem = textProblem(name);
+  if (problem) return problem;
   // The engine keys a school by its name and breaks ties by it, so two schools of one run never share one.
   const taken = studySchoolNamed(study, whole(name));
   if (taken) return study.queue.has(taken) ? "name-in-queue" : "name-in-study";
@@ -126,11 +130,11 @@ export function checkDraft(
   };
   if (school.kind === "new") {
     add("name", nameProblem(draft.name, school, study, own));
-    if (isBlank(whole(draft.province))) add("province", "province-missing");
-    else if (tooLong(draft.province)) add("province", "long");
+    const province = showsNothing(whole(draft.province)) ? "province-missing" : textProblem(draft.province);
+    add("province", province);
     // The districts to choose from come with the province, so a missing province is the one thing to fix first.
-    else if (isBlank(whole(draft.district))) add("district", "district-missing");
-    if (tooLong(draft.district)) add("district", "long");
+    if (!showsNothing(whole(draft.district))) add("district", textProblem(draft.district));
+    else if (!province) add("district", "district-missing");
   }
   for (const field of COUNT_FIELDS) add(field, countProblem(field, draft[field]));
   // The engine would read a share above the whole as the whole. No school has more permanent classrooms than

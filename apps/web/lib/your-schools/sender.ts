@@ -6,9 +6,7 @@
  * office computers are shared. They are no part of a school's entry, a draft, the address or a saved view. Storage that
  * refuses them leaves them in memory, where they last as long as the page.
  */
-import { isBlank } from "@/lib/screening/copy/format";
-
-import { LIMITS, charactersIn } from "./limits";
+import { LIMITS, charactersIn, holdsRefused, showsNothing } from "./limits";
 
 export const SENDER_KEY = "rise-your-schools-sender-v1";
 export const SENDER_FIELDS = ["name", "email", "organisation"] as const;
@@ -18,21 +16,15 @@ export type SenderProblem = "missing" | "characters" | "email" | "long";
 
 export const NO_SENDER: Sender = Object.freeze({ name: "", email: "", organisation: "" });
 
-/** A line break or another control character, which could add a line of its own to a message or a file. */
-const CONTROL = /[\p{Cc}\p{Zl}\p{Zp}]/u;
-
-/** Spaces tidied, and half a character gone, which a box that is full can leave of an emoji. */
-const tidy = (text: string) =>
-  text
-    .replace(/\p{Surrogate}/gu, "")
-    .replace(/\s+/g, " ")
-    .trim();
+/** Half a character, which a box that is full can leave of an emoji. */
+const withoutHalves = (text: string) => text.replace(/\p{Surrogate}/gu, "");
+const tidy = (text: string) => withoutHalves(text).replace(/\s+/g, " ").trim();
 
 function problemOf(field: SenderField, text: string): SenderProblem | null {
   // Looked for before the spaces are tidied, which would turn a line break into a space and let it through.
-  if (CONTROL.test(text)) return "characters";
+  if (holdsRefused(withoutHalves(text))) return "characters";
   const value = tidy(text);
-  if (isBlank(value)) return "missing";
+  if (showsNothing(value)) return "missing";
   if (charactersIn(value) > LIMITS[field]) return "long";
   // One @ with text on both sides, a dot after it and no spaces. Anything stricter turns real addresses away.
   if (field === "email" && !/^[^\s@]+@[^\s@]*\.[^\s@]*$/.test(value)) return "email";

@@ -112,6 +112,12 @@ describe("the form's checks", () => {
     for (const nothing of ["\u0001", "\ud83c", " \u0007 \ud83c"])
       for (const field of ["name", "province", "district"] as const)
         expect(problems({ [field]: nothing })).toEqual({ [field]: `${field}-missing` });
+    // Characters that show nothing are no name; one that turns the text round is refused; a joiner inside a word stays.
+    for (const field of ["name", "province", "district"] as const) {
+      expect(problems({ [field]: "\u3164\u2800" })).toEqual({ [field]: `${field}-missing` });
+      expect(problems({ [field]: "Example \u202elliH" })).toEqual({ [field]: "characters" });
+      expect(problems({ [field]: "\u0646\u0645\u06cc\u200c\u0634\u0648\u062f" })).toEqual({});
+    }
     expect(problems({ name: "sample  school 08 " })).toEqual({ name: "name-in-study" });
     expect(problems({ name: "SAMPLE SCHOOL 21" })).toEqual({ name: "name-in-queue" });
     const saved = example();
@@ -344,6 +350,8 @@ describe("who is sending", () => {
     ["a line of its own in a name", { name: "Anna\r\nBcc: x" }, { name: "characters" }],
     ["a line separator", { organisation: "Office\u2028Teachers: 0" }, { organisation: "characters" }],
     ["a tab", { name: "Anna\tExample" }, { name: "characters" }],
+    ["text turned round", { name: "Anna \u202eelpmaxE" }, { name: "characters" }],
+    ["nothing that shows", { name: "\u200b\u3164" }, { name: "missing" }],
     ["no @", { email: "anna.example.org" }, { email: "email" }],
     ["two @", { email: "anna@office@example.org" }, { email: "email" }],
     ["nothing before the @", { email: "@example.org" }, { email: "email" }],
@@ -453,13 +461,17 @@ describe("the page's words", () => {
         [`errors ${n}`, form.errors(n), false],
         [`ranges ${n}`, result.ranges(n), true],
         [`shared ${n}`, result.needShared(n), true],
-        [`removed ${n}`, result.removedAll(n, false), true],
-        [`removed and sent ${n}`, result.removedAll(n, true), true],
+        ...(["yes", "maybe", "no"] as const).map((reached): [string, string, boolean] => [
+          `removed ${n} ${reached}`,
+          result.removedAll(n, reached),
+          true,
+        ]),
       ]),
       ["shared 30", result.needShared(30), true],
       ...(
         [
           "name-missing",
+          "characters",
           "name-in-study",
           "name-in-queue",
           "name-yours",
@@ -490,9 +502,14 @@ describe("the page's words", () => {
       ["said", result.said("A School", { kind: "range", first: 3, last: 9, of: 125 }), true],
       ["sentOn", result.sentOn("8 December 2026"), true],
       ["changed", result.changed("8 December 2026"), true],
-      ...(["offline", "timeout", "full", "down", "session", "listed", "moved"] as const).map(
+      ...(["offline", "unsure", "full", "down", "session", "listed", "moved"] as const).map(
         (why): [string, string, boolean] => [`not sent ${why}`, sender.why({ why }), true]
       ),
+      ...(["unsure", "down"] as const).map((why): [string, string, boolean] => [
+        `title ${why}`,
+        sender.notSent({ why }),
+        false,
+      ]),
       ["not sent details", sender.why({ why: "details", fields: ["teachers", "email"] }), true],
       ["not sent unnamed", sender.why({ why: "details", fields: ["unheard_of"] }), true],
       ["made", file.made("8 December 2026", "v1"), true],
