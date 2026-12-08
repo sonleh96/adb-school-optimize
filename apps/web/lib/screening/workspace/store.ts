@@ -46,12 +46,21 @@ export type BrowserHistory = Pick<History, "state" | "replaceState" | "pushState
 
 /**
  * What the workspace keeps in each history entry it writes, beside the address. A school card, the panel that
- * completes or adds a school, the export sheet and the narrow layout's Map view cover the list, and on a phone Back is how
- * a reader closes them, so opening one pushes an entry and Back closes it. Nothing else does: stepping through schools, a rule or a tab only rewrites the entry.
+ * completes or adds a school, the export sheet and the narrow layout's Map view cover the list, and on a phone Back is
+ * how a reader closes them. Nothing else has an entry: stepping through schools, a rule or a tab only rewrites the one on
+ * screen.
+ *
+ * The rule: opening a covering view pushes one entry, and closing views goes back until the pushed entries are as many
+ * as the views open beyond those the page was opened with, which have none. While the panel stays open, Back has to pass
+ * its earlier views in order, so a close goes back to the entry that shows the screen it leaves, or else only past the
+ * entries of what it closed; List with no such entry rewrites the one on screen. What is left over goes with the panel.
  */
 interface Entry {
-  /** How many entries the workspace has pushed up to and including this one: one per covering view opened. */
-  readonly depth: number;
+  /**
+   * What each of the workspace's entries under this one shows: the one the page was opened on first, with the views a
+   * link opened, and then one for each entry pushed before this.
+   */
+  readonly under: readonly Covering[];
   /** The narrow layout's view, which the address never keeps, so Back from a card opened on the map returns there. */
   readonly pane: Pane;
 }
@@ -59,8 +68,8 @@ const ENTRY_KEY = "riseWorkspace";
 
 function entryOf(data: unknown): Entry | null {
   const entry = (data as Record<string, unknown> | null)?.[ENTRY_KEY] as Partial<Entry> | undefined;
-  return entry && typeof entry.depth === "number" && (entry.pane === "list" || entry.pane === "map")
-    ? { depth: entry.depth, pane: entry.pane }
+  return entry && Array.isArray(entry.under) && (entry.pane === "list" || entry.pane === "map")
+    ? { under: entry.under, pane: entry.pane }
     : null;
 }
 
@@ -71,23 +80,25 @@ export const keepWorkspaceEntry = (data: unknown): Record<string, Entry> | null 
 };
 
 /** The keys of the views that cover the list. */
-const covering = (s: WorkspaceState): Patch => ({
+type Covering = Pick<WorkspaceState, "school" | "fill" | "panel" | "pack" | "pane">;
+const covering = (s: Covering): Covering => ({
   school: s.school,
   fill: s.fill,
   panel: s.panel,
   pack: s.pack,
   pane: s.pane,
 });
+const shows = (s: Covering) => JSON.stringify(covering(s));
 /**
  * How many covering views are open, one over the other. The panel's own form for a new school lies over its first view,
  * its form for a school of the study over that school's card, or over the first view the school was chosen in, and the
  * step that asks who is sending over either school's ranks.
  */
-const covers = (s: WorkspaceState) =>
+const level = (s: Covering) =>
   +(s.school !== null) +
   +(s.panel !== null) +
+  +(s.pane === "map") +
   (s.fill ? (s.fill === "open" ? 1 : s.fill === "send" && !s.school ? 3 : 2) : 0);
-const level = (s: WorkspaceState) => covers(s) + +(s.pane === "map");
 
 /** What the page itself needs on top of the public controller. */
 export interface WorkspaceStore extends WorkspaceController {
@@ -116,7 +127,7 @@ export function createWorkspaceStore(defaultRule: RuleId): WorkspaceStore {
   const raw = new Set<() => void>();
   const listeners = new Set<(state: ResolvedState, previous: ResolvedState) => void>();
   let url: { location: BrowserLocation; history: BrowserHistory } | null = null;
-  /** The depth of the history entry on screen, as last read or written. */
+  /** How many entries the workspace has under the one on screen, as last read or written. */
   let depth = 0;
   /**
    * The state on screen when the store went back past the entry of a covering view it closed, while that Back is under
@@ -130,29 +141,36 @@ export function createWorkspaceStore(defaultRule: RuleId): WorkspaceStore {
 
   /**
    * Write the state into the URL if the URL says anything else. After a caller's change (`from`, the state before it),
-   * opening a covering view pushes an entry, closing some goes back past theirs, and one that takes another's place keeps
-   * its entry.
+   * push or go back as the rule above says (`Entry`).
    */
-  function writeUrl(from?: WorkspaceState) {
+  function writeUrl(from: WorkspaceState = state) {
     if (!url || backFrom) return;
     const { location, history } = url;
     const search = searchWithState(location.search, state);
     const href = `${location.pathname}${search}${location.hash}`;
     const here = entryOf(history.state);
-    depth = here?.depth ?? 0;
-    // List and Map switched under something that covers them changes the entry on screen and no other, so Back still
-    // closes what is open in the order it was opened.
-    const turned = from && covers(from) > 0 && covers(from) === covers(state);
-    const opened = from && !turned ? level(state) - level(from) : 0;
+    const under = here?.under ?? [];
+    depth = under.length;
+    const write = (entry: Entry) => ({ [ENTRY_KEY]: entry });
+    const opened = level(state) - level(from);
+    let keep = depth;
+    if (opened < 0) {
+      if (state.fill) {
+        const same = under.map(shows).lastIndexOf(shows(state));
+        const toList = sameState({ ...from, pane: "list" }, state);
+        keep = same >= 0 ? same : toList ? depth : depth + opened;
+      } else keep = level(state) - level(under[0] ?? from);
+      keep = Math.min(depth, Math.max(0, keep));
+    }
     if (opened > 0) {
       depth += 1;
-      history.pushState({ [ENTRY_KEY]: { depth, pane: state.pane } }, "", href);
-    } else if (opened < 0 && depth > level(state)) {
-      // The entry goes with the view it opened, so a later Back never lands on a screen that looks the same.
+      history.pushState(write({ under: [...under, covering(from)], pane: state.pane }), "", href);
+    } else if (keep < depth) {
+      // The entries go with the views they opened, so a later Back never lands on a screen that looks the same.
       backFrom = state;
-      history.go(level(state) - depth);
+      history.go(keep - depth);
     } else if (search !== location.search || (here?.pane ?? "list") !== state.pane) {
-      history.replaceState({ [ENTRY_KEY]: { depth, pane: state.pane } }, "", href);
+      history.replaceState(write({ under, pane: state.pane }), "", href);
     }
   }
 
@@ -170,7 +188,7 @@ export function createWorkspaceStore(defaultRule: RuleId): WorkspaceStore {
   function readUrl() {
     if (!url) return;
     const entry = entryOf(url.history.state);
-    const landed = entry?.depth ?? 0;
+    const landed = entry?.under.length ?? 0;
     const read = stateFromSearch(url.location.search, known);
     const there = entry ? applyPatch(read, { pane: entry.pane }, known) : read;
     // The store's own Back has nothing to follow: the close is already on screen. Back past an entry the workspace
