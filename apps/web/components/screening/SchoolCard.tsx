@@ -225,7 +225,7 @@ export function SchoolCard(props: CardProps) {
     />
   ) : (
     // Holds the buttons' room while they load, so the card does not shift when they arrive.
-    <div className={`${actionStyles.actions} ${actionStyles.pending}`} aria-hidden="true" />
+    <div className={`${actionStyles.actions} ${actionStyles.pending}`} data-queue={queued} aria-hidden />
   );
 
   return (

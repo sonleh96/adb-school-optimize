@@ -1,0 +1,424 @@
+/*
+ * The panel that completes or adds a school, in the school card's slot (screening.module.css, .card), with the
+ * workspace's colours. It is one column 360 to 392 px wide, and the window's width on a narrow screen. Nothing moves, and
+ * nothing shows only on hover.
+ */
+.body {
+  --error: #a3161a;
+  padding: 6px 20px 20px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.heading {
+  font: 600 20px/26px var(--sans);
+  letter-spacing: var(--track-title);
+  overflow-wrap: anywhere;
+}
+.heading:focus {
+  outline: none;
+}
+.lead {
+  margin-top: 6px;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.where {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.label {
+  display: block;
+  font-weight: 600;
+  font-size: 13px;
+}
+.select {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--field-edge);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 15px;
+}
+
+/* Buttons and the links that look like them. The workspace sets every button's ink and font, so these outrank it. */
+.body .primary,
+.body .secondary,
+.body .quiet,
+.body .link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--navy);
+  cursor: pointer;
+}
+.body .primary {
+  width: 100%;
+  padding: 8px 20px;
+  border: 1px solid var(--navy);
+  background: var(--navy);
+  color: #fff;
+}
+.body .secondary {
+  padding: 8px 14px;
+  border: 1px solid var(--field-edge);
+  background: var(--panel);
+  text-decoration: none;
+}
+.body .quiet,
+.body .link {
+  padding: 0;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--navy) 35%, transparent);
+  text-underline-offset: 3px;
+}
+.body .link {
+  min-height: 28px;
+  justify-content: start;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.body :is(button, a, input, select, summary):focus-visible {
+  outline: 2px solid var(--navy);
+  outline-offset: 2px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 16px;
+}
+
+.pick {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+}
+.group > p + .secondary {
+  margin-top: 8px;
+}
+/* The reader's own schools, and the ones not finished: a row each, pressed to open it. */
+.rows {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.rows > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  border-bottom: 1px solid var(--hair-2);
+}
+.body .row {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 60%;
+  min-height: 44px;
+  margin: 0;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  text-align: left;
+}
+.body button.row {
+  color: var(--navy);
+  cursor: pointer;
+}
+.row > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.row small {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--ink-2);
+}
+.row svg {
+  flex: none;
+}
+
+/* What the panel has to say: a removal, with its way back, and what the reader should know first. */
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 14px;
+  min-height: 44px;
+  margin-top: 20px;
+  padding: 8px 14px;
+  border: 1px solid var(--edge);
+  border-left: 4px solid var(--navy);
+  background: var(--panel);
+}
+.notice p,
+.warning {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.warning {
+  margin-top: 20px;
+  padding: 10px 14px;
+  border: 1px solid var(--edge);
+  border-left: 4px solid var(--navy);
+  background: var(--panel);
+}
+
+/* The form. */
+.group {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--hair);
+}
+.groupTitle {
+  font-size: 15px;
+  font-weight: 600;
+}
+.hint,
+.mark,
+.error {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 400;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.hint {
+  color: var(--ink-3);
+}
+p.hint {
+  margin-top: 4px;
+}
+/* What the record leaves open. The words say it; the navy only helps the eye find them. */
+.mark {
+  color: var(--navy);
+  font-weight: 600;
+}
+.error {
+  color: var(--error);
+  font-weight: 600;
+}
+.count {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 84px;
+  gap: 4px 16px;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--hair-2);
+}
+.count:last-child {
+  border-bottom: 0;
+}
+.words label,
+.field > label,
+.choices legend {
+  font-weight: 600;
+}
+.number,
+.text {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--field-edge);
+  background: var(--panel);
+  /* 16 px, so a phone does not zoom in on the box. */
+  font-size: 16px;
+}
+.number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.text {
+  max-width: 420px;
+}
+.field {
+  margin-top: 14px;
+}
+.field > label {
+  display: block;
+  font-size: 14px;
+}
+.field > .text {
+  margin-top: 6px;
+}
+.field > select + label {
+  margin-top: 12px;
+}
+.count[data-invalid] .number,
+.field[data-invalid] > :is(.text, select) {
+  border: 2px solid var(--error);
+}
+.choices {
+  min-width: 0;
+  margin-top: 16px;
+}
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--hair-2);
+  cursor: pointer;
+}
+.choice:last-child {
+  border-bottom: 0;
+}
+.choice input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--navy);
+}
+.submit {
+  margin-top: 20px;
+}
+.summary {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border: 2px solid var(--error);
+}
+.summary p {
+  font-weight: 600;
+}
+.summary li {
+  margin-top: 6px;
+  font-size: 14px;
+}
+.body .summary a {
+  color: var(--error);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* A result. */
+.kind {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.ranks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 16px 24px;
+  margin-top: 16px;
+}
+.ranks dt {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.ranks b {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: var(--track-title);
+  font-variant-numeric: tabular-nums;
+}
+.why {
+  margin-top: 4px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ink-3);
+  text-wrap: pretty;
+}
+.own {
+  margin-top: 16px;
+  padding: 8px 12px;
+  border-left: 4px solid var(--navy);
+  background: color-mix(in srgb, var(--navy) 5%, transparent);
+  font-size: 14px;
+  text-wrap: pretty;
+}
+.between {
+  margin-top: 16px;
+}
+.between h3 {
+  font-size: 14px;
+  font-weight: 600;
+}
+.between dl > div {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-top: 4px;
+}
+.between dt {
+  flex: none;
+  width: 84px;
+  color: var(--ink-3);
+}
+.between dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.parts {
+  margin-top: 12px;
+}
+.parts summary {
+  display: list-item;
+  padding: 10px 0;
+  font-weight: 600;
+  color: var(--navy);
+  cursor: pointer;
+}
+.parts table {
+  width: 100%;
+  font-size: 14px;
+}
+.parts :is(th, td) {
+  padding: 7px 10px 7px 0;
+  border-bottom: 1px solid var(--hair-2);
+  text-align: left;
+  vertical-align: top;
+  font-weight: 400;
+}
+.parts thead th {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.parts tr > :last-child {
+  padding-right: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.parts tfoot :is(th, td) {
+  border-bottom: 0;
+  font-weight: 600;
+}
+
+/* The fills go in forced colours, so the edges carry the buttons and the notes. */
+@media (forced-colors: active) {
+  .body .primary {
+    border: 2px solid ButtonText;
+  }
+  .own {
+    border: 1px solid CanvasText;
+    border-left-width: 4px;
+  }
+}

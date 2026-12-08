@@ -9,6 +9,10 @@
 .pending {
   min-height: 46px;
 }
+/* A record to verify has the fill button's row above them. */
+.pending[data-queue="true"] {
+  min-height: 94px;
+}
 .action {
   display: inline-flex;
   align-items: center;
@@ -25,6 +29,16 @@
     transform 160ms var(--ease-out),
     background-color 150ms ease;
 }
+/* The one thing a reader can do about a record to verify, so it comes first and filled. */
+.action.fill {
+  flex: 1 0 100%;
+  justify-content: center;
+  min-height: 40px;
+  border-color: var(--navy);
+  background: var(--navy);
+  color: #fff;
+  font-weight: 600;
+}
 .action svg {
   flex: none;
 }
@@ -36,7 +50,7 @@
   cursor: default;
 }
 @media (hover: hover) and (pointer: fine) {
-  .action:not(:disabled):hover {
+  .action:not(:disabled):not(.fill):hover {
     background: var(--navy-wash);
   }
 }
@@ -46,6 +60,9 @@
   }
   .pending {
     min-height: 58px;
+  }
+  .pending[data-queue="true"] {
+    min-height: 110px;
   }
 }
 

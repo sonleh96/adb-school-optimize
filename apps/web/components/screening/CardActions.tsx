@@ -1,13 +1,16 @@
 "use client";
 
-import { Flag, Printer } from "lucide-react";
+import { Flag, PencilLine, Printer } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 
 import type { BoundCopy, CopyRuleId, CopySchool, ListedSchool } from "@/lib/screening/copy";
 import { CARD_ACTION_LABELS } from "@/lib/screening/copy/card-action-labels";
+import { FILL_LABELS } from "@/lib/screening/copy/fill-labels";
+import { isNeedGate } from "@/lib/screening/copy/gates";
 import type { Band } from "@/lib/screening/workspace/bands";
 
+import { useWorkspaceStore } from "./WorkspaceProvider";
 import css from "./card-actions.module.css";
 
 /** Loads a chunk once; a failed load is tried again on the next call. */
@@ -57,9 +60,16 @@ export interface CardActionsProps {
   layer: HTMLElement | null;
 }
 
-/** The card's two actions: print the school on one page, and say its record is wrong in the reader's own email. */
+/**
+ * The card's actions: print the school on one page, and say its record is wrong in the reader's own email. A record to
+ * verify that is held back by a detail of school need has one before them: fill the details in, and see the rank.
+ */
 export function CardActions(props: CardActionsProps) {
   const { copy, record, data } = props;
+  const store = useWorkspaceStore();
+  const fillable =
+    record?.cohort === "queue" &&
+    record.gate_failures.some((gate) => isNeedGate(gate) || gate === "negative_stock_value");
   const [printing, setPrinting] = useState(false);
   const [page, setPage] = useState<PageComponent | null>(null);
   const [sheet, setSheet] = useState<SheetComponent | null>(null);
@@ -154,6 +164,17 @@ export function CardActions(props: CardActionsProps) {
   const Sheet = sheet;
   return (
     <div className={css.actions} data-region="card-actions">
+      {fillable ? (
+        <button
+          type="button"
+          className={`${css.action} ${css.fill}`}
+          onClick={() => store.setState({ fill: "open" })}
+          data-region="fill-record"
+        >
+          <PencilLine size={15} aria-hidden />
+          {FILL_LABELS.record}
+        </button>
+      ) : null}
       <button
         type="button"
         className={css.action}

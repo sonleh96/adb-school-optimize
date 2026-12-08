@@ -1,0 +1,67 @@
+/* The button that opens the panel: solid navy, the one filled control on the map, so a first-time reader finds it. */
+.open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+:global([data-testid="screening-workspace"]) .open {
+  height: 36px;
+  margin-bottom: 12px;
+  padding: 0 14px;
+  border: 1px solid var(--navy);
+  background: var(--navy);
+  color: #fff;
+  font: 600 13px/1 var(--sans);
+}
+:global([data-testid="screening-workspace"]) .open:disabled {
+  border-color: var(--control-edge);
+  background: var(--panel);
+  color: var(--ink-3);
+  cursor: default;
+}
+:global([data-testid="screening-workspace"]) .open:focus-visible {
+  outline: 2px solid var(--navy);
+  outline-offset: 2px;
+}
+.open svg {
+  flex: none;
+}
+/* At the panel's foot at every width, outside the part that scrolls: whose eyes see what is typed. */
+.foot {
+  flex: none;
+  margin: 0;
+  padding: 8px 20px 10px;
+  border-top: 1px solid var(--hair-2);
+  font-size: 12.5px;
+  line-height: 17px;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+/* Holds nothing of its own: the frame in it takes the card's slot on the stage. */
+.slot {
+  display: contents;
+}
+/* Beside List and Map: as tall as they are, in the room the switch leaves it (screening.module.css, --fill-w). */
+@media (max-width: 1023px) {
+  :global([data-testid="screening-workspace"]) .open {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0 6px;
+    gap: 5px;
+    font-size: 12.5px;
+  }
+}
+@media (max-width: 479px) {
+  .open svg {
+    display: none;
+  }
+}
+@media (forced-colors: active) {
+  :global([data-testid="screening-workspace"]) .open {
+    border: 2px solid ButtonText;
+  }
+}
