@@ -10,7 +10,7 @@
  * sentence here reads true without them.
  */
 // Relative imports, as the workspace's copy uses, so the browser tests can read the same words.
-import { FLOOD_DATA_REASON } from "../screening/copy/counts";
+import { FLOOD_DATA_REASON } from "../screening/copy/terms";
 import { formatCount, plural } from "../screening/copy/format";
 import { LAYOUT } from "../screening/copy/words";
 
