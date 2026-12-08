@@ -43,6 +43,9 @@ export function isAllowedEmail(email: string | null | undefined): boolean {
 // A backslash (a browser reads `/\evil.com` as `//evil.com`) and the control characters the URL parser strips
 // (a tab or line feed turns `/<tab>/evil.com` into `//evil.com`) can all hide a second slash.
 const HIDES_A_HOST = /[\\\u0000-\u001f\u007f]/;
+// The URL parser also removes dot segments, so `/.//evil.com` becomes the path `//evil.com`. A redirect that carries
+// only the path then names another host.
+const pathNamesAHost = (path: string) => new URL(path, "http://origin.invalid").pathname.startsWith("//");
 // A `%` not followed by two hex digits starts no escape, so no decoding turns it into anything else. `50%25`
 // decodes to `50%`, and that `%` stays a `%` however many times the value is decoded again. The legacy `%u005C`
 // form is not lone: `unescape` reads it as a backslash, so it is left to fail the decoding and be refused.
@@ -64,6 +67,7 @@ export function safeNextPath(value: string | null | undefined): string {
   let settled = false;
   for (let pass = 0; pass < 5 && !settled; pass += 1) {
     if (!form.startsWith("/") || form.startsWith("//") || HIDES_A_HOST.test(form)) return AFTER_SIGN_IN;
+    if (pathNamesAHost(form)) return AFTER_SIGN_IN;
     let decoded: string;
     try {
       decoded = decodeURIComponent(form.replace(LONE_PERCENT, "%25"));

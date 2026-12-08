@@ -34,6 +34,10 @@ describe("safeNextPath", () => {
     ["an encoded form that does not decode", "/%E0%A4%A"],
     ["a lone percent sign before an encoded backslash", "/%%35Cevil.com"],
     ["an encoded percent sign before an encoded backslash", "/50%25%5Cevil.com"],
+    ["a dot segment that the URL parser removes, leaving two slashes", "/.//evil.com"],
+    ["a step up that leaves two slashes", "/screening/..//evil.com/a?b"],
+    ["an encoded step up", "/%2e%2e//evil.com"],
+    ["a dot segment behind an encoded slash", "/.%2F/evil.com"],
     ["nothing", ""],
   ])("refuses %s", (_name, value) => {
     expect(safeNextPath(value)).toBe("/screening");

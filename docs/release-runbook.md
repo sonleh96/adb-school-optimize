@@ -196,7 +196,7 @@ An open web in front of an API with sign-in on shows an error to everyone.
    curl -s -o /dev/null -w '%{http_code}\n' https://rise-png-api-73728254844.asia-southeast1.run.app/api/v1/screening/inputs
    ```
 
-5. Remove the web's switch: `vercel env rm AUTH_REQUIRED production --scope sonleh96s-projects`.
+5. Remove the web's switch: `vercel env rm AUTH_REQUIRED --environment production --scope sonleh96s-projects`.
    The other sign-in variables can stay, since nothing reads them while the switch is off.
 6. Redeploy production so the change takes effect: `vercel redeploy <production deployment url> --environment production --scope sonleh96s-projects`.
    A merge into `main` after step 5 does the same.
@@ -329,7 +329,10 @@ API rollback target is the previously recorded healthy Cloud Run revision and im
 1. Restore 100 percent API traffic to the previous healthy Cloud Run revision: `gcloud run services update-traffic rise-png-api --project adb-sr --region asia-southeast1 --to-revisions <revision>=100`.
 2. Roll the web back to the previous healthy Vercel deployment: `vercel rollback <deployment id>`.
    After a rollback, a push to `main` no longer moves the production domain; `vercel promote <deployment id>` of the fixed deployment turns that back on.
-3. Leave `AUTH_REQUIRED` as it is during rollback.
+3. Keep sign-in the same on the API and the web.
+   Each Cloud Run revision keeps its own variables, and the revisions from 1 December 2026 up to the switch on 8 December have `AUTH_REQUIRED=true`.
+   Behind the open web they refuse every read.
+   To go back to one of them, deploy its image again with `--remove-env-vars AUTH_REQUIRED,AUTH_ALLOWED_EMAIL_DOMAINS` instead of step 1.
 4. Do not reverse a migration during an application rollback: the previous release runs on the new schema.
    Restore the backup only for a data-integrity problem.
 5. Recheck `GET /` on the API, the screening data, the workspace and exports.
