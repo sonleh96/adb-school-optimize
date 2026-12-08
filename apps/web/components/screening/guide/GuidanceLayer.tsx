@@ -17,7 +17,7 @@ import { type BoundCopy, LAYOUT } from "@/lib/screening/copy";
 import { isStepping, seenCount } from "@/lib/screening/guide/machine";
 import { catalogOf, planOf, rolesOf } from "@/lib/screening/guide/roles";
 
-import { useWorkspaceState } from "../WorkspaceProvider";
+import { useWorkspaceState, useWorkspaceStore } from "../WorkspaceProvider";
 import { reducedMotion } from "./dom";
 import { useActed, useGuidanceFrame, useKeyboardRef, useLayerStore, useLayers } from "./GuidanceProvider";
 import { LazyLayer } from "./GuidanceBoundary";
@@ -424,7 +424,26 @@ function PopMenu({
  * which a first visit opens on its own; Explain this screen, the glossary and How this works follow, then the link to
  * the explore page's charts of every school. "?" and "g" still open help mode and the glossary from the keyboard.
  */
-export function HelpMenu({ copy, ready }: { copy: BoundCopy; ready: boolean }) {
+/**
+ * Whether the guides are on screen, and the button that shows or hides them. On a narrow screen the panel that completes a
+ * school folds them away, so there the button closes the panel, which keeps what was typed, and shows them.
+ */
+export function useGuidesToggle(narrow: boolean): { shown: boolean; toggle: () => void } {
+  const store = useLayerStore();
+  const workspace = useWorkspaceStore();
+  const open = useLayers().state.rail.kind !== "off";
+  const folded = useWorkspaceState().fill !== null && narrow;
+  return {
+    shown: open && !folded,
+    toggle() {
+      if (folded) workspace.setState({ fill: null });
+      if (!folded || !open) store.dispatch({ type: "toggleGuides" });
+    },
+  };
+}
+
+export function HelpMenu({ copy, ready, narrow }: { copy: BoundCopy; ready: boolean; narrow: boolean }) {
+  const guides = useGuidesToggle(narrow);
   const store = useLayerStore();
   const { state, memory, catalog } = useLayers();
   const { LAYOUT, HELP } = copy;
@@ -454,8 +473,8 @@ export function HelpMenu({ copy, ready }: { copy: BoundCopy; ready: boolean }) {
             type="button"
             data-region="guides"
             disabled={!ready}
-            aria-pressed={state.rail.kind !== "off"}
-            onClick={act(() => store.dispatch({ type: "toggleGuides" }))}
+            aria-pressed={guides.shown}
+            onClick={act(guides.toggle)}
           >
             <ListChecks size={14} aria-hidden />
             {LAYOUT.guides}

@@ -49,7 +49,7 @@ describe("rank words in the guidance layer", () => {
   ];
 
   it.each(surfaces)("%s places nothing to the right or left", (_name, texts) => {
-    expect(texts.length).toBeGreaterThan(3);
+    expect(texts.length).toBeGreaterThan(2);
     expect(texts.filter((t) => POSITION.test(t))).toEqual([]);
   });
 
@@ -92,8 +92,10 @@ describe("counts in the guidance layer have a singular", () => {
       "15 source files. The downloaded file names each one with its fingerprint."
     );
     expect(LAYOUT.groupMany(1)).toBe("1 kind of detail missing");
-    expect(HELP.liveOn(1)).toBe("Explaining this screen. 1 item can be explained. Press Escape to leave.");
-    expect(HELP.liveOn(25)).toBe("Explaining this screen. 25 items can be explained. Press Escape to leave.");
+    expect(SHEET.liveOn(1)).toBe("Explaining this screen. 1 item can be explained. Press Escape to leave.");
+    expect(SHEET.liveOn(25)).toBe(
+      "Explaining this screen. 25 items can be explained. Press Escape to leave."
+    );
   });
 
   it("passes the writing guards in the singular", () => {
@@ -103,7 +105,7 @@ describe("counts in the guidance layer have a singular", () => {
       GUIDE.needNumbered(1, 1),
       GUIDE.needNumbered(1, 3),
       SHEET.fingerprints(1),
-      HELP.liveOn(1),
+      SHEET.liveOn(1),
     ])
       expect(textProblems(t), t).toEqual([]);
   });

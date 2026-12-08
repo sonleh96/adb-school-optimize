@@ -107,4 +107,8 @@ export const SHEET = Object.freeze({
   // The map's keyboard route, a background that did not load, a list that did not refresh, and an ended session.
   mapKeyboard: "To choose a school with the keyboard, use the list.",
   basemapUnavailable: "The map's background did not load. The schools and the list still work.",
+  // Said to a screen reader when Explain this screen starts and stops.
+  liveOn: (n: number) =>
+    `Explaining this screen. ${n} ${plural(n, "item", "items")} can be explained. Press Escape to leave.`,
+  liveOff: "Stopped explaining.",
 });
