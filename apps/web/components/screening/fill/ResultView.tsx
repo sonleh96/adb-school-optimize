@@ -2,7 +2,7 @@
 
 import type { RefObject } from "react";
 
-import { RECORD_CHECK_TO } from "@/lib/screening/copy/card-actions";
+import { formatDay } from "@/lib/screening/copy/format";
 import { YOUR_SCHOOLS, whereText } from "@/lib/screening/copy/your-schools";
 import { FACILITY_FIELDS, NEED_PARTS } from "@/lib/your-schools/needs";
 import {
@@ -55,6 +55,11 @@ export function ResultView({
         {school.name}
       </h2>
       <p className={css.where}>{whereText(whereOf(school, study))}</p>
+      {school.sent ? (
+        <p className={css.warning} data-region="sent">
+          {(school.sent.changed ? RESULT.changed : RESULT.sentOn)(formatDay(new Date(school.sent.at)))}
+        </p>
+      ) : null}
       {typeof standing === "string" ? (
         <p className={css.warning} data-region="moved">
           {RESULT.moved[standing]}
@@ -76,14 +81,15 @@ export function ResultView({
         <button type="button" className={css.secondary} onClick={onEdit}>
           {RESULT.edit}
         </button>
-        <button ref={sendButton} type="button" className={css.secondary} onClick={onSend}>
-          {RESULT.send}
-        </button>
+        {typeof standing === "string" || (school.sent && !school.sent.changed) ? null : (
+          <button ref={sendButton} type="button" className={css.secondary} onClick={onSend}>
+            {school.sent ? RESULT.sendChanges : RESULT.send}
+          </button>
+        )}
         <button type="button" className={css.quiet} onClick={onRemove}>
           {RESULT.remove}
         </button>
       </div>
-      <p className={css.why}>{RESULT.sendNote(RECORD_CHECK_TO)}</p>
     </article>
   );
 }

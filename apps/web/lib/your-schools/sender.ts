@@ -8,14 +8,14 @@
  */
 import { isBlank } from "@/lib/screening/copy/format";
 
+import { LIMITS, charactersIn } from "./limits";
+
 export const SENDER_KEY = "rise-your-schools-sender-v1";
 export const SENDER_FIELDS = ["name", "email", "organisation"] as const;
 export type SenderField = (typeof SENDER_FIELDS)[number];
 export type Sender = Readonly<Record<SenderField, string>>;
 export type SenderProblem = "missing" | "characters" | "email" | "long";
 
-/** The most characters each takes. 254 is the longest address email itself allows. */
-export const SENDER_MAX: Readonly<Record<SenderField, number>> = { name: 100, email: 254, organisation: 120 };
 export const NO_SENDER: Sender = Object.freeze({ name: "", email: "", organisation: "" });
 
 /** A line break or another control character, which could add a line of its own to a message or a file. */
@@ -33,7 +33,7 @@ function problemOf(field: SenderField, text: string): SenderProblem | null {
   if (CONTROL.test(text)) return "characters";
   const value = tidy(text);
   if (isBlank(value)) return "missing";
-  if (value.length > SENDER_MAX[field]) return "long";
+  if (charactersIn(value) > LIMITS[field]) return "long";
   // One @ with text on both sides, a dot after it and no spaces. Anything stricter turns real addresses away.
   if (field === "email" && !/^[^\s@]+@[^\s@]*\.[^\s@]*$/.test(value)) return "email";
   return null;
@@ -70,7 +70,7 @@ function parse(text: string | null): Sender {
     const held = JSON.parse(text ?? "null") as Record<string, unknown> | null;
     const whole = SENDER_FIELDS.every((field) => {
       const value = held?.[field];
-      return typeof value === "string" && value.length <= SENDER_MAX[field];
+      return typeof value === "string" && value.length <= 2 * LIMITS[field];
     });
     if (!whole) return NO_SENDER;
     const { name, email, organisation } = held as unknown as Sender;

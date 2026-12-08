@@ -13,9 +13,10 @@ import { isoDay } from "@/lib/screening/workspace/csv";
 import { NEW_DRAFT, draftsStore } from "@/lib/your-schools/drafts";
 import { type Draft, FORM_FIELDS, type FormSchool, draftFor } from "@/lib/your-schools/form";
 import { type OwnSchool, type Study, readStudy, standingsOf } from "@/lib/your-schools/ranks";
-import { openOwnSchoolMail, ownSchoolsCsv } from "@/lib/your-schools/send";
+import { ownSchoolLink, ownSchoolsCsv } from "@/lib/your-schools/send";
 import { checkSender, senderStore } from "@/lib/your-schools/sender";
 import { ownSchoolsStore } from "@/lib/your-schools/store";
+import { sendSchool, sendings } from "@/lib/your-schools/submit";
 
 import { useActed } from "../guide/GuidanceProvider";
 import base from "../screening.module.css";
@@ -120,13 +121,17 @@ function StudyPanel({ copy, docked, onNotify, study }: PanelProps & { study: Stu
   const save = (school: OwnSchool, draft: string) => {
     const got = standingsOf(study, [...own.filter((s) => s.id !== school.id), school]).get(school.id);
     ownStore.save(school);
+    sendings.forget(school.id);
     drafts.drop(draft);
     if (school.kind === "new") drafts.showAdded(school.id);
     setNotice(typeof got === "object" ? { text: RESULT.said(school.name, got.rank), undo: [] } : null);
   };
   const remove = (gone: readonly OwnSchool[], text: string) => {
     ownStore.remove(gone.map((s) => s.id));
-    gone.forEach((s) => drafts.drop(s.id));
+    gone.forEach((s) => {
+      drafts.drop(s.id);
+      sendings.forget(s.id);
+    });
     // With no school left there is nothing to send, so who would have sent it goes too.
     if (own.every((s) => gone.includes(s))) senderStore().clear();
     setNotice({ text, undo: gone });
@@ -197,7 +202,8 @@ function StudyPanel({ copy, docked, onNotify, study }: PanelProps & { study: Stu
             sending={fill === "send"}
             onSending={setSending}
             onSave={(school) => save(school, onId)}
-            onRemove={(school) => remove([school], RESULT.removed(school.name))}
+            onRemove={(school) => remove([school], RESULT.removed(school.name, !!school.sent))}
+            onSent={(at) => setNotice({ text: RESULT.sentOn(formatDay(new Date(at))), undo: [] })}
             onOpenCard={openCard}
             onOpenOwn={(school) => (school.kind === "study" ? openStudy(school.id) : openAdded(school.id))}
             onNotify={onNotify}
@@ -218,8 +224,16 @@ function StudyPanel({ copy, docked, onNotify, study }: PanelProps & { study: Stu
             onOpenAdded={openAdded}
             onOpenCard={openCard}
             onDiscard={drafts.drop}
-            onRemove={(school) => remove([school], RESULT.removed(school.name))}
-            onRemoveAll={() => remove(own, RESULT.removedAll(own.length))}
+            onRemove={(school) => remove([school], RESULT.removed(school.name, !!school.sent))}
+            onRemoveAll={() =>
+              remove(
+                own,
+                RESULT.removedAll(
+                  own.length,
+                  own.some((s) => s.sent)
+                )
+              )
+            }
             onDownload={download}
           />
         )}
@@ -244,6 +258,7 @@ function OneSchool({
   onSending,
   onSave,
   onRemove,
+  onSent,
   onOpenCard,
   onOpenOwn,
   onNotify,
@@ -258,6 +273,7 @@ function OneSchool({
   onSending: (sending: boolean) => void;
   onSave: (school: OwnSchool) => void;
   onRemove: (school: OwnSchool) => void;
+  onSent: (at: string) => void;
   onOpenCard: (id: string) => void;
   onOpenOwn: (school: OwnSchool) => void;
   onNotify: (message: string) => void;
@@ -282,8 +298,11 @@ function OneSchool({
     if (acted()) heading.current?.focus();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once for each view that appears.
   }, [view]);
-  // A link, or a reload after the school was removed, can ask who is sending a school that has no ranks to send.
-  const ranked = view === "result" && school.saved !== null;
+  // The step leaves once the school is sent. A link, or a reload after the school was removed, can ask for it where
+  // there is nothing to send.
+  const sends = useSyncExternalStore(sendings.subscribe, sendings.snapshot);
+  const ranked =
+    view === "result" && school.saved !== null && (!school.saved.sent || school.saved.sent.changed);
   useEffect(() => {
     if (sending && !ranked) onSending(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- when the address and the view stop agreeing.
@@ -294,7 +313,8 @@ function OneSchool({
   useEffect(() => {
     if (wasSending.current === sending) return;
     wasSending.current = sending;
-    (sending ? heading : sendButton).current?.focus();
+    // A school just sent has no such button, so its name takes the keyboard.
+    ((sending ? null : sendButton.current) ?? heading.current)?.focus();
   }, [sending]);
   // Leaving a form that is not finished says that it is kept, whatever the way out.
   const leaving = useRef(() => {});
@@ -336,14 +356,13 @@ function OneSchool({
       <SenderStep
         heading={heading}
         school={school.saved!.name}
-        onSend={(sender) =>
-          openOwnSchoolMail(
-            school.saved!,
-            study,
-            standings.get(school.saved!.id),
-            formatDay(new Date()),
-            sender
-          )
+        state={sends.get(id) ?? null}
+        onSend={async (sender) => {
+          const at = await sendSchool(school.saved!, study.version, sender);
+          if (at) onSent(at);
+        }}
+        mailFor={(sender) =>
+          ownSchoolLink(school.saved!, study, standings.get(id), formatDay(new Date()), sender)
         }
       />
     );

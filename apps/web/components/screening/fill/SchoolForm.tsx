@@ -8,11 +8,11 @@ import {
   FORM_FIELDS,
   type FormField,
   type FormSchool,
-  NAME_MAX,
   type Problems,
   checkDraft,
   openDetails,
 } from "@/lib/your-schools/form";
+import { LIMITS } from "@/lib/your-schools/limits";
 import {
   CHOICES,
   type ChoiceField,
@@ -221,7 +221,7 @@ export function SchoolForm({
               id={boxId(field)}
               className={css.text}
               type="text"
-              maxLength={NAME_MAX}
+              maxLength={2 * LIMITS.school}
               autoComplete="off"
               value={draft[field]}
               aria-required
@@ -304,7 +304,7 @@ export function SchoolForm({
                   id={boxId("name")}
                   className={css.text}
                   type="text"
-                  maxLength={NAME_MAX}
+                  maxLength={2 * LIMITS.school}
                   autoComplete="off"
                   value={draft.name}
                   aria-required

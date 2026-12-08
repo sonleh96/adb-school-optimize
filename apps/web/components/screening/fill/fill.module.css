@@ -297,6 +297,25 @@ p.hint {
 .submit {
   margin-top: 20px;
 }
+.what {
+  margin-top: 14px;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.what a {
+  color: var(--navy);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.body .wide {
+  width: 100%;
+  margin-top: 8px;
+}
+.body [aria-disabled] {
+  opacity: 0.6;
+  cursor: default;
+}
 .summary {
   margin-top: 16px;
   padding: 12px 14px;

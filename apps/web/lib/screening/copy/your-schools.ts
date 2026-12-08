@@ -17,8 +17,10 @@ import type {
   Water,
 } from "@/lib/your-schools/needs";
 import type { SenderField, SenderProblem } from "@/lib/your-schools/sender";
+import type { NotSent } from "@/lib/your-schools/submit";
 import type { FormField, Problem } from "@/lib/your-schools/form";
 
+import { RECORD_CHECK_TO } from "./card-actions";
 import { FILL_LABELS } from "./fill-labels";
 import { SMALL, capitalise, formatCount, joinList, ordinal, plural } from "./format";
 import { TERMS } from "./terms";
@@ -108,6 +110,8 @@ const problemText = (
   switch (problem) {
     case "name-missing":
       return "Enter the school's name.";
+    case "long":
+      return `${LABELS[field]}: this is too long. Shorten it.`;
     case "name-in-study":
       return "A school with this name is already in the study's list. If yours is a different school, add its town or district to the name.";
     case "name-in-queue":
@@ -150,10 +154,42 @@ const senderProblem = (field: SenderField, problem: SenderProblem): string => {
   }
 };
 
+const STILL_SENT = ` What you sent stays with the research team. To have it deleted, write to ${RECORD_CHECK_TO}.`;
+
+/** The API's names for what it can refuse, as the boxes name them. */
+const SENT_LABELS: Readonly<Record<string, string>> = {
+  ...LABELS,
+  school_name: LABELS.name,
+  ...SENDER_LABELS,
+};
+
+const notSentText = (not: NotSent): string => {
+  switch (not.why) {
+    case "offline":
+      return "This browser could not reach the site. Check your connection, then try again.";
+    case "timeout":
+      return "The site did not answer in time, so it may or may not have arrived. You can try again: it is stored only once.";
+    case "full":
+      return "The site takes a limited number of schools at a time and has no room now. Try again later, or send it by email.";
+    case "down":
+      return "Sending is not working now. Try again later, or send it by email.";
+    case "session":
+      return "Your sign-in has ended. Sign in again in another tab, then try again.";
+    case "details": {
+      const named = not.fields.flatMap((field) => SENT_LABELS[field] ?? []);
+      return `The site did not accept ${named.length ? `this: ${named.join(", ")}` : "one of the details"}. Check it, then try again, or send it by email.`;
+    }
+    case "listed":
+      return "This school has joined the list since you opened the page, so there is nothing to send. Reload the page to see its rank.";
+    case "moved":
+      return "The study's data has changed since you opened the page. Reload the page, check the details and send them again.";
+  }
+};
+
 export const YOUR_SCHOOLS = Object.freeze({
   title: FILL_LABELS.open,
   /** At the panel's foot, in every view. */
-  caveat: "What you enter stays in this browser. The study's list and map do not change.",
+  caveat: "What you enter stays in this browser unless you send it. The study's list and map do not change.",
 
   start: {
     back: "All your schools",
@@ -309,12 +345,16 @@ export const YOUR_SCHOOLS = Object.freeze({
     send: "Send to the research team",
     /** A button's name for a screen reader, where several schools each have one. */
     forSchool: (action: string, name: string) => `${action}: ${name}`,
-    sendNote: (to: string) =>
-      `"Send to the research team" asks who you are, then opens your own email to ${to} with the details filled in. You read it and send it yourself. Nothing is sent for you.`,
     download: "Download as a spreadsheet",
     removeAll: "Remove all",
-    removed: (name: string) => `Removed ${name}.`,
-    removedAll: (n: number) => `Removed your ${schools(n)}.`,
+    /** After a removal: what was already sent is not the browser's to delete. */
+    removed: (name: string, sent: boolean) => `Removed ${name}.${sent ? STILL_SENT : ""}`,
+    removedAll: (n: number, sent: boolean) => `Removed your ${schools(n)}.${sent ? STILL_SENT : ""}`,
+    sentOn: (day: string) =>
+      `Sent to the research team on ${day}. The list does not change until someone has checked the details.`,
+    changed: (day: string) =>
+      `You sent this school on ${day} and changed it later. The changes have not been sent.`,
+    sendChanges: "Send the changes",
     undo: "Undo",
     restored: "Put back.",
     downloaded: "Downloaded your schools.",
@@ -328,13 +368,28 @@ export const YOUR_SCHOOLS = Object.freeze({
   sender: {
     back: "Back to the rank",
     title: "Who is sending this?",
-    why: "The research team uses this to check the details with you.",
+    lead: "The research team uses this to check the details with you.",
     labels: SENDER_LABELS,
+    /** Before the button: what leaves, where it goes and why. The link goes to the privacy page. */
+    what: "Send shares these three and the school's details with the research team, who store them to check them.",
+    privacy: "How your details are kept",
     kept: "This tab remembers these for your next school, until you close it or remove your schools.",
     errors: (n: number) =>
       n === 1 ? "1 thing to fix before you can send" : `${formatCount(n)} things to fix before you can send`,
     problem: senderProblem,
-    send: "Open my email",
+    send: "Send",
+    sending: "Sending",
+    again: "Try again",
+    byEmail: "Send by email instead",
+    notSent: "Not sent",
+    /** What happened and what to do. Everything typed is still there, whatever the reason. */
+    why: notSentText,
+    copyFirst: "These details are too long for an email link. Copy them, open the email and paste them in.",
+    details: "The details to paste",
+    copy: "Copy the details",
+    copied: "Copied",
+    copyByHand: "That did not copy. Select the text above and copy it by hand.",
+    openEmail: "Open the email",
   },
 
   file: {
@@ -378,6 +433,9 @@ export const YOUR_SCHOOLS = Object.freeze({
     was: (value: string, said: string | null) => `${value} (record: ${said ?? "blank"})`,
     rank: (rank: Rank) => `Rank the tool showed: ${rankText(rank)} of ${schools(rank.of)}, not checked`,
     know: "How I know: ",
+    /** When the details do not fit in the link. */
+    paste: "Paste the details you copied here: ",
+    plainSubject: "Details of a school",
   },
 });
 

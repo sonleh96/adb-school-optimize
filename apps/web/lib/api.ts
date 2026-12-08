@@ -33,7 +33,7 @@ async function fetchAccessToken(): Promise<string | null> {
   return data.accessToken;
 }
 
-async function getApiAccessToken(): Promise<string | null> {
+export async function getApiAccessToken(): Promise<string | null> {
   const now = Math.floor(Date.now() / 1000);
   // With sign-in off the proxy says so in a cookie, so the first reads go out at once (lib/signInOff.ts).
   if (cachedAuthState?.required === false || signInIsOff()) return null;
