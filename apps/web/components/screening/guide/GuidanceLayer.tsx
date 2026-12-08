@@ -116,10 +116,10 @@ export function GuidanceLayer({
   // On a phone the start list sits at the top of the list region and scrolls with it, so it covers nothing and
   // nothing covers it. A guide's steps keep the map band, where they point at the map and the list below.
   // On a narrow screen Start here is a short card at the head of the list region, whichever of List and Map shows. A
-  // school's card takes the list region's place, so with a card open Start here takes the band, where it can still be
-  // reached (as All guides does from a guide that opened a card).
-  const school = useWorkspaceState().school;
-  const inflow = data.mode === "narrow" && state.rail.kind === "start" && school === null;
+  // school's card, or the panel that completes one, takes the list region's place, so with either open Start here takes
+  // the band, where it can still be reached (as All guides does from a guide that opened a card).
+  const { school, fill } = useWorkspaceState();
+  const inflow = data.mode === "narrow" && state.rail.kind === "start" && !school && !fill;
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => {
     setSlot(inflow ? (root?.querySelector<HTMLElement>('[data-slot="start-slot"]') ?? null) : null);
@@ -285,7 +285,7 @@ function MapBar({
   // and title. The hint under the actions steps below the bar when the bar would touch it. Where the bar and the hint
   // sit goes on the root (`--bar-top`, `--hint-top`), so the zoom buttons follow the bar.
   const full = useRef(0);
-  const school = useWorkspaceState().school;
+  const { school, fill } = useWorkspaceState();
   const more = items !== null;
   useLayoutEffect(() => {
     const element = bar.current;
@@ -351,7 +351,7 @@ function MapBar({
       cancelAnimationFrame(frame);
       observer.disconnect();
     };
-  }, [root, data.mode, data.ready, state.rail.kind, state.gloss.open, school, more]);
+  }, [root, data.mode, data.ready, state.rail.kind, state.gloss.open, school, fill, more]);
   // The bar marks the root while it shows; without it (no method details, or the narrow layout) its marks go.
   useEffect(() => {
     root?.setAttribute("data-mapbar", "");

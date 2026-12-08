@@ -1505,12 +1505,24 @@ li:has(> .row[aria-pressed="true"]) + li > .row::before {
   font-variant-numeric: tabular-nums;
 }
 
+/* The room of the button under the key while its chunk loads (fill/mount.module.css), so the key does not move. */
+.fillPending {
+  display: block;
+  height: 48px;
+}
+/* The same button beside List and Map, in the narrow layout only. */
+.fillBar {
+  display: none;
+}
 /* The key hangs above the caveat, so arriving after the caveat it moves nothing on screen. */
 .legend {
   position: absolute;
   left: 0;
   bottom: 100%;
   margin-bottom: 18px;
+  /* Open, the key stops under the actions and scrolls inside: 170 px is the button, the caveat at its tallest and their
+     margins, which sit below it. */
+  max-height: calc(100vh - var(--actions-under, 64px) - 170px);
   max-width: min(760px, 100%);
   padding: 10px 14px 11px;
   display: flex;
@@ -1607,6 +1619,12 @@ li:has(> .row[aria-pressed="true"]) + li > .row::before {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.legendBody > * {
+  flex: none;
 }
 .ramp {
   display: grid;
@@ -2528,6 +2546,7 @@ li:has(> .row[aria-pressed="true"]) + li > .row::before {
   }
   .root[data-pane] {
     --switch-h: 44px;
+    --fill-w: 216px;
   }
   .root[data-pane="map"],
   .root[data-rail-band] {
@@ -2544,7 +2563,7 @@ li:has(> .row[aria-pressed="true"]) + li > .row::before {
     right: 0;
     z-index: 4;
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1fr 1fr var(--fill-w);
     height: var(--switch-h);
     padding: 6px 12px;
     background: var(--panel);
@@ -2554,9 +2573,22 @@ li:has(> .row[aria-pressed="true"]) + li > .row::before {
   .root[data-pane] .paneSwitch::before {
     content: "";
     position: absolute;
-    inset: 6px 12px;
+    inset: 6px calc(12px + var(--fill-w)) 6px 12px;
     border-radius: var(--r-box);
     background: var(--track);
+  }
+  /* "Add or complete a school" sits in the row's third part, over the row and outside its choice of two. */
+  .root[data-pane] .fillBar {
+    position: absolute;
+    top: 62px;
+    right: 12px;
+    z-index: 4;
+    display: block;
+    width: calc(var(--fill-w) - 8px);
+    height: calc(var(--switch-h) - 12px);
+  }
+  .root[data-rail-band] .fillBar {
+    display: none;
   }
   .root[data-rail-band] .paneSwitch {
     display: none;
@@ -2758,6 +2790,7 @@ li:has(> .row[aria-pressed="true"]) + li > .row::before {
   .foot .legend {
     position: static;
     margin-bottom: 0;
+    max-height: none;
     width: max-content;
     max-width: 100%;
     min-height: 0;
@@ -2766,11 +2799,6 @@ li:has(> .row[aria-pressed="true"]) + li > .row::before {
      key share the second, so the key stays two short rows over the map. */
   .foot .keysShort {
     order: -1;
-  }
-  .foot .legendBody {
-    min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
   }
   .root[data-has-insp] .foot,
   .root[data-card-docked] .foot {
@@ -2824,6 +2852,10 @@ li:has(> .row[aria-pressed="true"]) + li > .row::before {
   .root[data-pane] .paneSwitch {
     padding-top: 4px;
     padding-bottom: 4px;
+  }
+  .root[data-pane] .fillBar {
+    top: 60px;
+    height: calc(var(--switch-h) - 8px);
   }
   .narrowHead {
     padding-top: 8px;
@@ -2883,6 +2915,13 @@ li:has(> .row[aria-pressed="true"]) + li > .row::before {
 /* Below 400 px, side by side, "Combined factors," would have too little room to keep to one line on every platform.
    The two rules stack instead, the main rule first, each label on a line of its own. */
 @media (max-width: 399px) {
+  /* List and Map give up their icons, so both words fit beside the button on a 320 px phone too. */
+  .paneSwitch svg {
+    display: none;
+  }
+  .root[data-pane] {
+    --fill-w: 204px;
+  }
   .ruleSeg {
     grid-template-columns: minmax(0, 1fr);
   }
