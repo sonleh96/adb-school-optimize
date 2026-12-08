@@ -1,0 +1,882 @@
+/**
+ * "Add or complete a school" on the map screen: a panel in the school card's slot. The ranks themselves are held to the
+ * scoring engine in tests/your-schools/parity.test.ts; this file checks that the panel shows them, and what a reader can
+ * do. Failure modes, each with the test that catches it:
+ *  1. The button on the map is missing, cut off, or covers or is covered by something at some width, guides open or
+ *     closed, or needs the menu on a phone                  -> "the button is in view and covers nothing..."
+ *  2. A completed school shows another rank than the engine gives, or the wrong neighbours; or the form hides what the
+ *     record lacks                                          -> "completes a school chosen on the first view..."
+ *  3. A waiting school's card leads nowhere, or a school with nothing to fill in offers it; its mark loses the ring, the
+ *     card and the panel show together                      -> "a waiting school's card leads to its form..."
+ *  4. On the first view, a hollow mark or a waiting row does not pick its school; with a form open, choosing another
+ *     school loses what was typed, or says nothing          -> "the map and the list pick the school..."
+ *  5. A record that gives 0 classrooms opens with a 0 the reader can leave -> "a record with 0 classrooms..."
+ *  6. A new school shows one rank though parts are unknown, hides which, or does not take its district's figure; a
+ *     district no box shows still counts                    -> "adds a school from outside the study..." and "a district..."
+ *  7. Bad input gives a rank, or the reader is not taken to it, or a choice does not tell a screen reader it is needed
+ *                                                           -> "lists what is wrong..."
+ *  8. Back leaves the screen instead of closing what is open, or a close leaves an entry behind -> "Back closes..."
+ *  9. A reload loses what was typed, or brings it back unasked -> "what was typed survives a reload..."
+ * 10. A read that does not work, or brings a new data version, takes the form away -> "a reconnect..."
+ * 11. An edit adds a second school; a removal has no way back; a reload loses the schools -> "keeps, edits, removes..."
+ * 12. The file misses a field or runs a name as a formula; the email goes elsewhere or misses a detail; something is sent
+ *                                                           -> "downloads..." and "fills in an email..."
+ * 13. The study's list, counts, marks, printout or file change once a reader has schools of their own, or the address or
+ *     a saved view carries what they typed                  -> "the study's list, counts..." and "a link and a saved view..."
+ * 14. A keyboard cannot finish the task, or is dropped when the panel opens or closes -> "a keyboard alone..."
+ * 15. A browser that blocks storage shows a broken panel, or says the schools are kept -> "with storage blocked..."
+ * 16. On a phone the panel scrolls sideways with the longest names; forced colours hide a button; a corner is round
+ *                                                           -> "fits a 360 px phone..." and "forced colours..."
+ * 17. A guide, the method details or another rule stops working with the panel open -> "a guide, another rule..."
+ */
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
+import type { Locator, Page } from "@playwright/test";
+
+import { RECORD_CHECK_TO } from "../lib/screening/copy/card-actions";
+import { FILL_LABELS } from "../lib/screening/copy/fill-labels";
+import { LAYOUT } from "../lib/screening/copy/words";
+import { YOUR_SCHOOLS } from "../lib/screening/copy/your-schools";
+import { csvRows } from "../lib/screening/method/top-csv";
+
+import {
+  APP_ORIGIN,
+  INCOMPLETE,
+  MAIN_RULE,
+  expect,
+  keyOf,
+  listCount,
+  listNames,
+  mapLocator,
+  markAt,
+  openWorkspace,
+  orderedRow,
+  queuedRow,
+  settledMark,
+  test,
+  useMockDataset,
+  waitForMap,
+} from "./screening-helpers";
+
+test.describe.configure({ timeout: 60_000 });
+
+const { start: START, form: FORM, result: RESULT, kept: KEPT } = YOUR_SCHOOLS;
+/** What the engine gives, from the same file the unit test reads. */
+const ENGINE = JSON.parse(readFileSync(path.resolve(__dirname, "fixtures/your-schools.json"), "utf8")) as {
+  cases: {
+    name: string;
+    own: { expected: { rank: Record<string, number>; byNeed: Record<string, number> } }[];
+  }[];
+};
+const engine = (name: string) => ENGINE.cases.find((c) => c.name === name)!.own[0].expected;
+
+const K21 = keyOf(MAIN_RULE, "Sample School 21");
+const K22 = keyOf(MAIN_RULE, "Sample School 22");
+const panel = (page: Page) => page.locator("[data-slot=fill-panel]");
+const card = (page: Page) => page.locator("[data-slot=school-card]");
+const start = (page: Page) => page.locator("[data-region=fill-start]");
+const form = (page: Page) => page.locator("[data-region=school-form]");
+const opener = (page: Page) => page.locator("[data-region=fill-open]");
+const box = (page: Page, field: keyof typeof FORM.labels) => page.locator(`#own-${field}`);
+const result = (page: Page, name: string) => panel(page).getByRole("article", { name });
+const mainRank = (page: Page) => panel(page).locator("[data-region=main-rank]");
+const needRank = (page: Page) => panel(page).locator("[data-region=need-rank]");
+const ownRows = (page: Page) => panel(page).locator("[data-region=own-schools] li");
+const submit = (page: Page) => page.getByRole("button", { name: FORM.submit }).click();
+const toStart = (page: Page) => page.locator("[data-region=fill-back]").click();
+const search = (page: Page) => new URL(page.url()).search;
+
+async function openStart(page: Page) {
+  await openWorkspace(page);
+  await opener(page).click();
+  await expect(start(page)).toBeVisible();
+}
+async function choose(page: Page, school: string) {
+  await start(page).getByLabel(START.school, { exact: true }).selectOption({ label: school });
+  await page.getByRole("button", { name: START.open }).click();
+  await expect(form(page).getByRole("heading", { name: school })).toBeFocused();
+}
+async function complete21(page: Page, teachers = "10") {
+  await choose(page, "Sample School 21");
+  await box(page, "teachers").fill(teachers);
+  await submit(page);
+  await expect(result(page, "Sample School 21")).toBeVisible();
+}
+/** The details of the engine's own cases for a new school: 1 of 8 classrooms permanent. */
+async function fillDetails(page: Page) {
+  const counts = {
+    total_classrooms: 8,
+    permanent_classrooms: 1,
+    teachers: 10,
+    teacher_houses: 5,
+    libraries: 1,
+    workshops: 0,
+    practical_skills_buildings: 0,
+    home_economics_buildings: 0,
+    computer_labs: 1,
+    specialized_classrooms: 1,
+  } as const;
+  for (const [field, count] of Object.entries(counts))
+    await box(page, field as keyof typeof counts).fill(String(count));
+  for (const [field, key] of [
+    ["power_source", "generator"],
+    ["water_source", "tank"],
+    ["locality", "remote"],
+  ] as const)
+    await panel(page)
+      .getByRole("radio", { name: FORM.choice(field, key), exact: true })
+      .check();
+}
+
+for (const [width, height] of [
+  [360, 740],
+  [390, 844],
+  [768, 1024],
+  [1024, 768],
+  [1280, 800],
+  [1440, 900],
+] as const)
+  for (const guides of ["open", "closed"] as const)
+    test.describe(`at ${width} px, guides ${guides}`, () => {
+      test.use({ viewport: { width, height }, firstVisit: guides === "open" });
+      test("the button is in view and covers nothing, and nothing covers it", async ({ page }) => {
+        await page.goto("/screening");
+        await expect(listCount(page)).not.toBeEmpty();
+        await expect(page.getByTestId("guide-rail")).toHaveCount(guides === "open" ? 1 : 0);
+        const check = async (where: string) => {
+          await expect(opener(page)).toBeInViewport({ ratio: 1 });
+          await expect(opener(page)).toHaveText(FILL_LABELS.open);
+          const found = await opener(page).evaluate((button) => {
+            const a = button.getBoundingClientRect();
+            const hits = [
+              [a.left + 2, a.top + 2],
+              [a.right - 2, a.top + 2],
+              [a.left + 2, a.bottom - 2],
+              [a.right - 2, a.bottom - 2],
+            ].filter(([x, y]) => !button.contains(document.elementFromPoint(x, y)));
+            const others =
+              '[data-region="actions"], [data-region="slot-hint"], [data-slot="legend"], [data-region="caveat"], ' +
+              '[data-testid="guide-rail"], [data-slot="column"], [data-region="pane-switch"] button, ' +
+              ".maplibregl-ctrl-group, [data-testid=attribution]";
+            const over = [...document.querySelectorAll(others)]
+              .filter((el) => getComputedStyle(el).visibility !== "hidden")
+              .filter((el) => {
+                const b = el.getBoundingClientRect();
+                return (
+                  b.width > 0 && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+                );
+              })
+              .map((el) => el.className || el.tagName);
+            // Linux sets the text about 20 px wider than a Mac, so the words need that much to spare.
+            const words = document.createRange();
+            words.selectNodeContents(button);
+            const spare = a.width - words.getBoundingClientRect().width;
+            return { hits, over, spare };
+          });
+          expect(found.hits, `${where}: covered at`).toEqual([]);
+          expect(found.over, `${where}: meets`).toEqual([]);
+          if (width < 1024) expect(found.spare, `${where}: room to spare`).toBeGreaterThanOrEqual(20);
+          expect(
+            await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+            where
+          ).toBe(true);
+        };
+        if (width >= 1024) {
+          await waitForMap(page);
+          await expect(page.locator("[data-slot=legend]")).toBeVisible();
+          await check("map");
+          // No school's mark is under it: the map keeps its marks above the foot.
+          const b = (await opener(page).boundingBox())!;
+          for (const name of await listNames(page)) {
+            const at = await markAt(page, keyOf(MAIN_RULE, name));
+            if (at) expect(at.y < b.y || at.x > b.x + b.width || at.x < b.x, name).toBe(true);
+          }
+          // The whole key, opened above the button, stays clear of the actions.
+          await page.getByRole("button", { name: LAYOUT.keyMore }).click();
+          const key = (await page.locator("[data-slot=legend]").boundingBox())!;
+          const actions = (await page.locator("[data-region=actions]").boundingBox())!;
+          expect(key.y).toBeGreaterThanOrEqual(actions.y + actions.height);
+          await check("the key open");
+          return;
+        }
+        await check("List");
+        await page
+          .locator("[data-region=pane-switch]")
+          .getByRole("button", { name: "Map", exact: true })
+          .click();
+        await waitForMap(page);
+        await check("Map");
+      });
+    });
+
+test("completes a school chosen on the first view, and shows the rank a real run would give it", async ({
+  page,
+}) => {
+  await openStart(page);
+  // Choosing a province leaves its schools alone; the button without a school says what to do.
+  await start(page).getByLabel(START.province, { exact: true }).selectOption("South Province");
+  await expect(start(page).locator("option", { hasText: "Sample School" })).toHaveText(["Sample School 24"]);
+  await page.getByRole("button", { name: START.open }).click();
+  await expect(start(page).getByLabel(START.school, { exact: true })).toBeFocused();
+  await expect(page.getByText(START.chooseFirst)).toBeVisible();
+  await start(page).getByLabel(START.province, { exact: true }).selectOption("");
+
+  await choose(page, "Sample School 21");
+  await expect(form(page)).toContainText(FORM.lead(1, 0, 13));
+  await expect(panel(page).getByText(FORM.missing)).toHaveCount(1);
+  await expect(box(page, "teachers")).toHaveAccessibleDescription(FORM.missing);
+  await expect(box(page, "teachers")).toHaveValue("");
+  await expect(box(page, "total_classrooms")).toHaveValue("8");
+  await expect(
+    panel(page).getByRole("radio", { name: FORM.choice("power_source", "generator") })
+  ).toBeChecked();
+  await box(page, "teachers").fill("10");
+  await submit(page);
+
+  const { rank, byNeed } = engine("one completed school");
+  const got = result(page, "Sample School 21");
+  await expect(got.getByRole("heading", { name: "Sample School 21" })).toBeFocused();
+  await expect(panel(page).getByRole("status")).toHaveText(
+    RESULT.said("Sample School 21", {
+      kind: "one",
+      rank: rank.rank,
+      of: rank.of,
+      ranges: 0,
+      above: null,
+      below: null,
+    })
+  );
+  await expect(mainRank(page)).toContainText(`${rank.rank}th of ${rank.of} schools`);
+  await expect(mainRank(page)).toContainText(RESULT.ranges(5));
+  await expect(needRank(page)).toContainText(`Equal ${byNeed.rank}th of ${byNeed.of} schools`);
+  await expect(got).toContainText(RESULT.own);
+  await got.getByText(RESULT.parts).click();
+  await expect(got.getByRole("row", { name: /3 of 6|5 houses for 10 teachers/ })).toHaveCount(2);
+
+  // A neighbour opens as its card, and the study's own rank is there.
+  await expect(got.locator("[data-region=neighbours] button")).toHaveText([
+    "16th, Sample School 04",
+    "18th, Sample School 23",
+  ]);
+  await got.getByRole("button", { name: "18th, Sample School 23" }).click();
+  await expect(card(page)).toContainText("Sample School 23");
+  await expect(card(page).getByTestId("card-place")).toHaveText("17th");
+  await expect(panel(page)).toHaveCount(0);
+});
+
+test("a waiting school's card leads to its form, with the ring on its mark, and closing it returns to the card", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openWorkspace(page);
+  await queuedRow(page, "Sample School 21").click();
+  const fill = card(page).locator("[data-region=fill-record]");
+  await expect(fill).toHaveText(FILL_LABELS.record);
+  await fill.click();
+  await expect(form(page).getByRole("heading", { name: "Sample School 21" })).toBeFocused();
+  await expect(card(page)).toHaveCount(0);
+  await expect(mapLocator(page)).toHaveAttribute("data-selected-key", K21);
+  await expect(orderedRow(page, "Sample School 08")).toBeVisible();
+  // The panel takes the card's own slot.
+  const slot = (await panel(page).boundingBox())!;
+  expect(slot.width).toBe(392);
+
+  await page.getByTestId("close-fill").click();
+  await expect(card(page)).toContainText("Sample School 21");
+  await expect(fill).toBeFocused();
+
+  // A school in order has nothing to fill in. Nor has one that only the map's data holds back.
+  await orderedRow(page, "Sample School 08").click();
+  await expect(card(page).getByTestId("print-school")).toBeEnabled();
+  await expect(fill).toHaveCount(0);
+});
+
+test("a school held back by something other than its own details has no button to fill them in", async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await useMockDataset(context, "ties-and-ranges");
+  await page.goto("/screening");
+  for (const [name, count] of [
+    ["Queue Reach", 0],
+    ["Queue Area Context", 0],
+    ["Queue Negative Stock", 1],
+    ["Queue Zero Denominator", 1],
+  ] as const) {
+    await page.locator(`${INCOMPLETE} button`, { hasText: name }).click();
+    await expect(card(page)).toContainText(name);
+    await expect(card(page).getByTestId("print-school")).toBeEnabled();
+    await expect(card(page).locator("[data-region=fill-record]"), name).toHaveCount(count);
+  }
+});
+
+test("the map and the list pick the school, and another choice keeps what was typed", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openStart(page);
+  const at = await settledMark(page, K21);
+  await page.mouse.click(at.x, at.y);
+  await expect(form(page).getByRole("heading", { name: "Sample School 21" })).toBeVisible();
+  await box(page, "teachers").fill("37");
+
+  // Another waiting school: its own form, and a line that says the first is kept.
+  await queuedRow(page, "Sample School 22").click();
+  await expect(form(page).getByRole("heading", { name: "Sample School 22" })).toBeVisible();
+  await expect(page.getByText(KEPT.toast("Sample School 21"))).toBeVisible();
+  // A school in order: its card, as ever.
+  await orderedRow(page, "Sample School 08").click();
+  await expect(card(page)).toContainText("Sample School 08");
+  await expect(panel(page)).toHaveCount(0);
+
+  await opener(page).click();
+  await expect(panel(page).locator("[data-region=unfinished] li")).toHaveCount(1);
+  await panel(page)
+    .getByRole("button", { name: RESULT.forSchool(KEPT.go, "Sample School 21") })
+    .click();
+  await panel(page).getByRole("button", { name: KEPT.go }).click();
+  await expect(box(page, "teachers")).toHaveValue("37");
+});
+
+test("a record with 0 classrooms opens with both classroom boxes empty and says what it gives", async ({
+  page,
+  context,
+}) => {
+  await useMockDataset(context, "provinces");
+  await page.goto("/screening");
+  await opener(page).click();
+  await choose(page, "South Zero Classrooms");
+  await expect(form(page)).toContainText(FORM.lead(0, 2, 13));
+  for (const field of ["total_classrooms", "permanent_classrooms"] as const) {
+    await expect(box(page, field)).toHaveValue("");
+    await expect(box(page, field)).toHaveAccessibleDescription(/The record gives \d+\. Check it\./);
+  }
+  await box(page, "total_classrooms").fill("0");
+  await submit(page);
+  await expect(box(page, "total_classrooms")).toBeFocused();
+  await expect(box(page, "total_classrooms")).toHaveAccessibleDescription(/enter at least 1/);
+  await expect(box(page, "permanent_classrooms")).toHaveAttribute("aria-invalid", "true");
+});
+
+test("adds a school from outside the study, with a range for what is unknown and one rank by need", async ({
+  page,
+  context,
+}) => {
+  await useMockDataset(context, "province-map");
+  await page.goto("/screening");
+  await opener(page).click();
+  await page.getByRole("button", { name: START.add }).click();
+  await box(page, "name").fill("New School");
+  await box(page, "province").selectOption("Milne Bay");
+  await box(page, "district").selectOption("Milne Bay Sample District");
+  await fillDetails(page);
+  await submit(page);
+
+  const known = engine("a school outside the study, in a district of the study");
+  await expect(result(page, "New School")).toBeVisible();
+  await expect(mainRank(page)).toContainText(
+    `${known.rank.first}nd to ${known.rank.last}th of ${known.rank.of} schools`
+  );
+  await expect(mainRank(page)).toContainText(RESULT.unknown(["R", "Q", "E", "L"]));
+  await expect(mainRank(page)).toContainText(RESULT.district("Milne Bay Sample District"));
+  await expect(needRank(page)).toContainText(`${known.byNeed.rank}th of ${known.byNeed.of} schools`);
+  await expect(panel(page).locator("[data-region=neighbours]")).toHaveCount(0);
+
+  // The same school in a district the study does not have: its district context is unknown too.
+  await panel(page).getByRole("button", { name: RESULT.edit }).click();
+  await box(page, "province").selectOption({ label: FORM.otherProvince });
+  await expect(page.getByText(FORM.unlisted)).toBeVisible();
+  await panel(page).getByLabel(FORM.typeProvince).fill("Oro");
+  await panel(page).getByLabel(FORM.typeDistrict).fill("Elsewhere");
+  await submit(page);
+  const unlisted = engine("a school outside the study, in no district of the study");
+  await expect(mainRank(page)).toContainText(
+    `${unlisted.rank.first}st to ${unlisted.rank.last}th of ${unlisted.rank.of} schools`
+  );
+  await expect(mainRank(page)).toContainText(RESULT.unknown(["A", "R", "Q", "E", "L"]));
+  await toStart(page);
+  await expect(ownRows(page)).toHaveCount(1);
+});
+
+test("a district picked under a typed province does not stay when the province changes", async ({ page }) => {
+  await openStart(page);
+  await page.getByRole("button", { name: START.add }).click();
+  await box(page, "name").fill("Example Hill");
+  await box(page, "province").selectOption({ label: FORM.otherProvince });
+  await panel(page).getByLabel(FORM.typeProvince).fill("North Province");
+  await page.locator("#own-district-list").selectOption("North One");
+  await panel(page).getByLabel(FORM.typeProvince).fill("Elsewhere");
+  await expect(panel(page).getByLabel(FORM.typeDistrict)).toHaveValue("");
+  await fillDetails(page);
+  await submit(page);
+  await expect(page.locator("[data-region=errors]").getByRole("link")).toHaveText([/district/]);
+});
+
+test("lists what is wrong, goes to the first box, and gives no rank until it is right", async ({ page }) => {
+  await openStart(page);
+  await page.getByRole("button", { name: START.add }).click();
+  await submit(page);
+  const errors = page.locator("[data-region=errors]");
+  await expect(errors).toContainText(FORM.errors(15));
+  await expect(box(page, "name")).toBeFocused();
+  await expect(box(page, "name")).toHaveAttribute("aria-invalid", "true");
+  const power = panel(page).getByRole("radiogroup", { name: FORM.labels.power_source });
+  await expect(power).toHaveAttribute("aria-required", "true");
+  await expect(power).toHaveAttribute("aria-invalid", "true");
+
+  // A line of the summary leads to its box, and a box that changes leaves the summary.
+  await errors.getByRole("link", { name: /^Teachers/ }).click();
+  await expect(box(page, "teachers")).toBeFocused();
+  await page.keyboard.type("12");
+  await expect(errors).toContainText(FORM.errors(14));
+
+  await box(page, "name").fill("Sample School 08");
+  await box(page, "province").selectOption("North Province");
+  await box(page, "district").selectOption("North One");
+  await fillDetails(page);
+  await box(page, "permanent_classrooms").fill("9");
+  await submit(page);
+  await expect(errors.getByRole("link")).toHaveText([
+    /already in the study's list/,
+    /9 permanent classrooms but 8 classrooms in all/,
+  ]);
+  await box(page, "name").fill("Example Hill");
+  // Either classroom count can be the wrong one, so changing the total answers for both.
+  await box(page, "total_classrooms").fill("10");
+  await expect(errors).toHaveCount(0);
+  await submit(page);
+  await expect(result(page, "Example Hill")).toBeVisible();
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+
+  test("Back closes what is open, one thing at a time, and leaves nothing behind", async ({ page }) => {
+    await page.route("**/the-page-before", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: '<!doctype html><title>The page before</title><link rel="icon" href="data:,">',
+      })
+    );
+    await page.goto("/the-page-before");
+    await page.goto("/screening");
+    await opener(page).tap();
+    await expect(start(page)).toBeVisible();
+    expect(search(page)).toBe("?fill=open");
+    await choose(page, "Sample School 21");
+    await expect.poll(() => search(page)).toBe(`?view=queue&school=${K21}&fill=open`);
+    await page.goBack();
+    await expect(start(page)).toBeVisible();
+    await page.getByRole("button", { name: START.add }).tap();
+    await expect(form(page)).toBeVisible();
+    await page.goBack();
+    await expect(start(page)).toBeVisible();
+    await page.goBack();
+    await expect(panel(page)).toHaveCount(0);
+    await expect(orderedRow(page, "Sample School 08")).toBeVisible();
+
+    // From a card: Back from the form is the card, then the list.
+    await queuedRow(page, "Sample School 21").tap();
+    await card(page).locator("[data-region=fill-record]").tap();
+    await expect(form(page)).toBeVisible();
+    await page.goBack();
+    await expect(card(page)).toContainText("Sample School 21");
+    await page.goBack();
+    await expect(card(page)).toHaveCount(0);
+
+    // Closed from two deep, by its own button, both entries go: the next Back leaves the tool.
+    await opener(page).tap();
+    await page.getByRole("button", { name: START.add }).tap();
+    await page.getByTestId("close-fill").tap();
+    await expect(panel(page)).toHaveCount(0);
+    await expect.poll(() => new URL(page.url()).searchParams.has("fill")).toBe(false);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/the-page-before$/);
+  });
+
+  test("fits a 360 px phone at every step, with the longest names", async ({ page, context }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await useMockDataset(context, "worst-names");
+    await page.goto("/screening");
+    const fits = async (step: string) => {
+      const wide = await panel(page).evaluate((root) => {
+        const scroll = [...root.children].find((el) => getComputedStyle(el).overflowY === "auto")!;
+        return [
+          scroll.scrollWidth - scroll.clientWidth,
+          document.documentElement.scrollWidth - window.innerWidth,
+        ];
+      });
+      expect(wide, step).toEqual([0, 0]);
+    };
+    await opener(page).tap();
+    await expect(start(page)).toContainText(START.none);
+    await fits("first view");
+    await page.getByRole("button", { name: START.add }).tap();
+    await submit(page);
+    await fits("form with every problem");
+    await box(page, "name").fill("W".repeat(120));
+    await box(page, "province").selectOption("Province of the Far Eastern Isles");
+    await box(page, "district").selectOption({ index: 1 });
+    await fillDetails(page);
+    await fits("form filled in");
+    await submit(page);
+    await expect(panel(page).getByRole("article")).toBeVisible();
+    await panel(page).getByText(RESULT.parts).click();
+    await fits("result");
+    await toStart(page);
+    await expect(ownRows(page)).toHaveCount(1);
+    await fits("own schools");
+    await ownRows(page).getByRole("button").first().click();
+    await panel(page).getByRole("button", { name: RESULT.remove, exact: true }).click();
+    await expect(page.getByRole("button", { name: RESULT.undo })).toBeVisible();
+    await fits("removed");
+  });
+});
+
+test("what was typed survives a reload and a closed panel, and is offered, not forced", async ({ page }) => {
+  await openStart(page);
+  await choose(page, "Sample School 21");
+  await box(page, "teachers").fill("37");
+  await page.reload();
+  const offer = page.locator("[data-region=draft-offer]");
+  await expect(offer).toContainText(KEPT.ask);
+  await offer.getByRole("button", { name: KEPT.go }).click();
+  await expect(box(page, "teachers")).toHaveValue("37");
+
+  await page.getByTestId("close-fill").click();
+  await expect(page.getByText(KEPT.toast("Sample School 21"))).toBeVisible();
+  await card(page).locator("[data-region=fill-record]").click();
+  await offer.getByRole("button", { name: KEPT.again }).click();
+  await expect(box(page, "teachers")).toHaveValue("");
+  await toStart(page);
+  await expect(panel(page).locator("[data-region=unfinished]")).toHaveCount(0);
+
+  // A new school's draft too, and a saved one leaves no draft behind.
+  await page.getByRole("button", { name: START.add }).click();
+  await box(page, "name").fill("Example Hill");
+  await page.reload();
+  await offer.getByRole("button", { name: KEPT.go }).click();
+  await expect(box(page, "name")).toHaveValue("Example Hill");
+  await box(page, "province").selectOption("North Province");
+  await box(page, "district").selectOption("North One");
+  await fillDetails(page);
+  await submit(page);
+  await expect(result(page, "Example Hill")).toBeVisible();
+  await page.reload();
+  await expect(result(page, "Example Hill")).toBeVisible();
+  await toStart(page);
+  await expect(panel(page).locator("[data-region=unfinished]")).toHaveCount(0);
+});
+
+for (const [what, cookie] of [
+  ["reads that do not work", ["mock-screening-fail", encodeURIComponent("rules:503|results:503|inputs:503")]],
+  ["a new data version", ["mock-screening-release", "synthetic-fixture-v2"]],
+] as const)
+  test(`a reconnect that brings ${what} leaves the open form and what was typed`, async ({
+    page,
+    context,
+    problems,
+  }) => {
+    await page.clock.install();
+    await openStart(page);
+    await choose(page, "Sample School 21");
+    await box(page, "teachers").fill("37");
+    await context.addCookies([{ name: cookie[0], value: cookie[1], url: APP_ORIGIN }]);
+    const asked: number[] = [];
+    page.on("response", (r) => {
+      if (r.url().includes("/screening/results")) asked.push(r.status());
+    });
+    // Past the time the reads count as fresh, a connection that comes back asks for them again.
+    await page.clock.fastForward(6 * 60 * 1000);
+    await context.setOffline(true);
+    await context.setOffline(false);
+    await expect
+      .poll(async () => {
+        await page.clock.runFor(500);
+        return asked.length;
+      })
+      .toBeGreaterThan(1);
+    await page.clock.runFor(3000);
+    await expect(box(page, "teachers")).toHaveValue("37");
+    await expect(page.locator("[data-region=draft-offer]")).toHaveCount(0);
+    await submit(page);
+    await expect(result(page, "Sample School 21")).toBeVisible();
+    problems.length = 0;
+  });
+
+test("keeps, edits, removes and puts back the reader's schools", async ({ page }) => {
+  await openStart(page);
+  await complete21(page);
+  await page.reload();
+  await expect(mainRank(page)).toContainText("17th of 18 schools");
+  await panel(page).getByRole("button", { name: RESULT.edit }).click();
+  await expect(box(page, "teachers")).toHaveValue("10");
+  await box(page, "teacher_houses").fill("0");
+  await submit(page);
+  await expect(result(page, "Sample School 21")).toContainText("0 houses for 10 teachers");
+  await toStart(page);
+  await choose(page, "Sample School 22");
+  await panel(page)
+    .getByRole("radio", { name: FORM.choice("locality", "remote"), exact: true })
+    .check();
+  await submit(page);
+  await toStart(page);
+  await expect(ownRows(page)).toHaveCount(2);
+
+  await ownRows(page).filter({ hasText: "Sample School 22" }).getByRole("button").click();
+  await panel(page).getByRole("button", { name: RESULT.remove, exact: true }).click();
+  await expect(ownRows(page)).toHaveCount(1);
+  await expect(panel(page).getByRole("status")).toHaveText(RESULT.removed("Sample School 22"));
+  await expect(page.getByRole("button", { name: RESULT.undo })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(ownRows(page)).toHaveCount(2);
+  await expect(start(page).getByRole("heading", { name: YOUR_SCHOOLS.title })).toBeFocused();
+  await page.getByRole("button", { name: RESULT.removeAll }).click();
+  await expect(ownRows(page)).toHaveCount(0);
+  await page.reload();
+  await expect(start(page)).toBeVisible();
+  await expect(ownRows(page)).toHaveCount(0);
+});
+
+test("downloads the reader's schools, with every detail and no name a spreadsheet would run", async ({
+  page,
+}) => {
+  await openStart(page);
+  await page.getByRole("button", { name: START.add }).click();
+  await box(page, "name").fill("=SUM(1,2) School");
+  await box(page, "province").selectOption("North Province");
+  await box(page, "district").selectOption({ label: FORM.otherDistrict });
+  await panel(page).getByLabel(FORM.typeDistrict).fill("@Elsewhere");
+  await fillDetails(page);
+  await submit(page);
+  await toStart(page);
+  const waiting = page.waitForEvent("download");
+  await page.getByRole("button", { name: RESULT.download }).click();
+  const download = await waiting;
+  expect(download.suggestedFilename()).toMatch(/^rise-png-your-schools-\d{4}-\d\d-\d\d\.csv$/);
+  const rows = csvRows(readFileSync(await download.path(), "utf8"));
+  expect(rows[1]).toEqual([YOUR_SCHOOLS.file.own]);
+  const [head, school] = rows.slice(2);
+  const cells = Object.fromEntries(head.map((name, i) => [name, school[i]]));
+  expect(cells).toMatchObject({
+    School: "'=SUM(1,2) School",
+    "School ID": "",
+    Province: "North Province",
+    District: "'@Elsewhere",
+    "How it was entered": YOUR_SCHOOLS.file.added,
+    "All classrooms": "8",
+    "Permanent classrooms": "1",
+    Teachers: "10",
+    "Houses for teachers": "5",
+    Libraries: "1",
+    Workshops: "0",
+    "Practical-skills rooms": "0",
+    "Home-economics rooms": "0",
+    "Computer laboratories": "1",
+    "Special classrooms": "1",
+    "Power source": "A generator",
+    "Water source": "A tank, rainwater, a well or a bore",
+    Remoteness: "Remote",
+    "Schools counted": "23",
+  });
+  expect(cells["Rank under the main method"]).toMatch(/^\d+\w\w to \d+\w\w$/);
+  expect(rows).toHaveLength(4);
+});
+
+test("fills in an email to the research team with every detail, and sends nothing itself", async ({
+  page,
+}) => {
+  const sent: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() !== "GET") sent.push(`${request.method()} ${request.url()}`);
+  });
+  await openStart(page);
+  await complete21(page, "12");
+  const href = (await panel(page).getByRole("link", { name: RESULT.send }).getAttribute("href"))!;
+  const [to, query] = href.replace("mailto:", "").split("?");
+  expect(to).toBe(RECORD_CHECK_TO);
+  // Read as RFC 6068 says, where a plus sign is a plus sign.
+  const parts = Object.fromEntries(query.split("&").map((p) => p.split("=").map(decodeURIComponent)));
+  expect(parts.subject).toBe(`Missing details: Sample School 21 (${K21})`);
+  expect(parts.body.split("\r\n")).toEqual(
+    expect.arrayContaining([
+      "School name: Sample School 21",
+      `School ID: ${K21}`,
+      "Province: North Province",
+      "District: North One",
+      "Data version: synthetic-fixture-v1",
+      "All classrooms: 8",
+      "Permanent classrooms: 6",
+      "Teachers: 12 (record: blank)",
+      "Houses for teachers: 5",
+      "Libraries: 1",
+      "Workshops: 0",
+      "Practical-skills rooms: 0",
+      "Home-economics rooms: 0",
+      "Computer laboratories: 1",
+      "Special classrooms: 1",
+      "Power source: A generator",
+      "Water source: A tank, rainwater, a well or a bore",
+      "Remoteness: Remote",
+    ])
+  );
+  expect(parts.body).toContain("not checked");
+  expect(sent).toEqual([]);
+});
+
+/** Everything the study shows and gives away, as text. */
+async function studyOnScreen(page: Page) {
+  await expect(page.locator("[data-region=print]")).toHaveCount(2);
+  const marks = [];
+  for (const name of await listNames(page)) marks.push(await markAt(page, keyOf(MAIN_RULE, name)));
+  return {
+    rows: await page.locator("#screening-list [data-school-key]").allInnerTexts(),
+    count: await listCount(page).textContent(),
+    key: await page.locator("[data-slot=legend]").innerText(),
+    print: await page.locator("[data-region=print]").evaluateAll((parts) => parts.map((p) => p.textContent)),
+    marks: marks.length,
+  };
+}
+
+test("the study's list, counts, key and printout are the same once a reader has schools of their own", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openWorkspace(page);
+  const before = await studyOnScreen(page);
+  await opener(page).click();
+  await complete21(page);
+  await toStart(page);
+  await page.getByRole("button", { name: START.add }).click();
+  await box(page, "name").fill("Example Hill");
+  await box(page, "province").selectOption("North Province");
+  await box(page, "district").selectOption("North One");
+  await fillDetails(page);
+  await submit(page);
+  await expect(result(page, "Example Hill")).toBeVisible();
+  // With the panel open beside the list, and again on a fresh page.
+  expect((await studyOnScreen(page)).rows).toEqual(before.rows);
+  expect((await studyOnScreen(page)).print).toEqual(before.print);
+  await openWorkspace(page);
+  expect(await studyOnScreen(page)).toEqual(before);
+  // The completed school's own card still says what the study says.
+  await queuedRow(page, "Sample School 21").click();
+  await expect(card(page).getByTestId("card-place")).toHaveText("Cannot be put in order yet");
+});
+
+test("a link and a saved view carry none of what was typed", async ({ page, browser }) => {
+  await openWorkspace(page, `?school=${K22}&fill=open`);
+  await expect(form(page).getByRole("heading", { name: "Sample School 22" })).toBeVisible();
+  await expect(page.getByText(FORM.check("Nowhere"))).toBeVisible();
+  await box(page, "teachers").fill("41");
+  const href = page.url();
+  expect(new URL(href).searchParams.toString()).toBe(`view=queue&school=${K22}&fill=open`);
+  const other = await (await browser.newContext()).newPage();
+  await other.goto(href);
+  await expect(box(other, "teachers")).toHaveValue("10");
+  // A link to a school in order opens its card, with nothing to fill in.
+  await other.goto(`/screening?school=${keyOf(MAIN_RULE, "Sample School 08")}&fill=open`);
+  await expect(card(other)).toContainText("Sample School 08");
+  await expect(panel(other)).toHaveCount(0);
+  await expect.poll(() => new URL(other.url()).searchParams.has("fill")).toBe(false);
+  await other.context().close();
+});
+
+test("a keyboard alone completes a school, and each close hands it back to what opened the panel", async ({
+  page,
+}) => {
+  await openWorkspace(page);
+  await opener(page).focus();
+  await page.keyboard.press("Enter");
+  await expect(start(page).getByRole("heading", { name: YOUR_SCHOOLS.title })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(panel(page)).toHaveCount(0);
+  await expect(opener(page)).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await expect(start(page).getByRole("heading", { name: YOUR_SCHOOLS.title })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(start(page).getByLabel(START.school, { exact: true })).toBeFocused();
+  await page.keyboard.type("Sample School 21");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(form(page).getByRole("heading", { name: "Sample School 21" })).toBeFocused();
+  for (const field of ["total_classrooms", "permanent_classrooms", "teachers"] as const) {
+    await page.keyboard.press("Tab");
+    await expect(box(page, field)).toBeFocused();
+  }
+  await page.keyboard.type("10");
+  await page.keyboard.press("Enter");
+  await expect(result(page, "Sample School 21").getByRole("heading").first()).toBeFocused();
+  // Escape goes back to the school's card, opened here for the first time: on its name.
+  await page.keyboard.press("Escape");
+  await expect(card(page).getByRole("heading", { name: "Sample School 21" })).toBeFocused();
+
+  // The link in the head of the schools not in the list yet.
+  await page.keyboard.press("Escape");
+  const link = page.locator("[data-region=fill-queue]");
+  await link.focus();
+  await page.keyboard.press("Enter");
+  await expect(start(page)).toBeVisible();
+  await page.getByTestId("close-fill").press("Enter");
+  await expect(link).toBeFocused();
+});
+
+test("with storage blocked, the panel still gives a rank and says it is not kept", async ({ page }) => {
+  await page.addInitScript(() => {
+    for (const name of ["localStorage", "sessionStorage"])
+      Object.defineProperty(window, name, {
+        get() {
+          throw new DOMException("blocked", "SecurityError");
+        },
+      });
+  });
+  await page.goto("/screening");
+  await opener(page).click();
+  await expect(page.getByText(RESULT.notKept)).toBeVisible();
+  await complete21(page);
+  await expect(mainRank(page)).toContainText("17th of 18 schools");
+});
+
+test("forced colours keep every button's edge, and nothing in the panel is rounded", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await openStart(page);
+  const edge = (button: Locator) => button.evaluate((el) => parseFloat(getComputedStyle(el).borderTopWidth));
+  for (const button of [opener(page), page.getByRole("button", { name: START.open })])
+    expect(await edge(button)).toBeGreaterThan(0);
+  await complete21(page);
+  expect(await edge(panel(page).getByRole("link", { name: RESULT.send }))).toBeGreaterThan(0);
+  const round = await panel(page).evaluate((root) =>
+    [...root.querySelectorAll<HTMLElement>("*")]
+      .filter((el) => el.tagName !== "INPUT" && parseFloat(getComputedStyle(el).borderTopLeftRadius) > 0)
+      .map((el) => el.className)
+  );
+  expect(round).toEqual([]);
+});
+
+test("a guide, another rule, compare mode and a saved view all work from an open panel", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openStart(page);
+  await complete21(page);
+  // Another rule: the panel stays, and its figure is still the main method's.
+  await page.evaluate(() => window.__screeningWorkspace!.setState({ rule: "additive_u" }));
+  await expect(mapLocator(page)).toHaveAttribute("data-stale", "false");
+  await expect(mainRank(page)).toContainText("17th of 18 schools");
+  await page.evaluate(() => window.__screeningWorkspace!.setState({ mode: "compare" }));
+  await expect(mainRank(page)).toContainText("17th of 18 schools");
+  // A school the guide or a saved view opens is its card, and a step that names none closes the panel.
+  const first = keyOf(MAIN_RULE, "Sample School 08");
+  await page.evaluate(
+    (key) =>
+      window.__screeningWorkspace!.setState({ analyst: false, rule: null, compare: null, school: key }),
+    first
+  );
+  await expect(card(page)).toContainText("Sample School 08");
+  await expect(panel(page)).toHaveCount(0);
+  await opener(page).click();
+  await expect(start(page)).toBeVisible();
+  await page.locator("[data-region=guides-toggle]").click();
+  await page.getByTestId("guide-rail").locator("button[data-guide]").first().click();
+  await expect(panel(page)).toHaveCount(0);
+});
