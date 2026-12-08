@@ -1,0 +1,129 @@
+{
+  "requests": {
+    "study": {
+      "id": "5b8f0c1e-0d5e-4c57-9d1c-3f2f6a1c0001",
+      "kind": "study",
+      "school_id": "PNG-SEC-9001",
+      "input_version": "synthetic-fixture-v1",
+      "details": {
+        "total_classrooms": 8,
+        "permanent_classrooms": 2,
+        "teachers": 12,
+        "teacher_houses": 3,
+        "libraries": 1,
+        "workshops": 0,
+        "practical_skills_buildings": 0,
+        "home_economics_buildings": 0,
+        "computer_labs": 0,
+        "specialized_classrooms": 0,
+        "power_source": "solar",
+        "water_source": "tank",
+        "locality": "remote"
+      },
+      "contributor": {
+        "name": "Anna Example",
+        "email": "anna@example.org",
+        "organisation": "Example Education Office"
+      }
+    },
+    "new": {
+      "id": "5b8f0c1e-0d5e-4c57-9d1c-3f2f6a1c0002",
+      "kind": "new",
+      "school_name": "Example Hill",
+      "province": "North Province",
+      "district": "North One",
+      "input_version": "synthetic-fixture-v1",
+      "details": {
+        "total_classrooms": 8,
+        "permanent_classrooms": 2,
+        "teachers": 12,
+        "teacher_houses": 3,
+        "libraries": 1,
+        "workshops": 0,
+        "practical_skills_buildings": 0,
+        "home_economics_buildings": 0,
+        "computer_labs": 0,
+        "specialized_classrooms": 0,
+        "power_source": "solar",
+        "water_source": "tank",
+        "locality": "remote"
+      },
+      "contributor": {
+        "name": "Anna Example",
+        "email": "anna@example.org",
+        "organisation": "Example Education Office"
+      }
+    }
+  },
+  "answers": {
+    "stored": {
+      "status": 201,
+      "body": {
+        "id": "<id>",
+        "received_at": "2026-12-08T09:30:00Z"
+      }
+    },
+    "invalid": {
+      "status": 422,
+      "body": {
+        "error": {
+          "code": "submission_invalid",
+          "message": "The submission was not accepted.",
+          "details": {
+            "issues": [
+              {
+                "field": "teachers",
+                "problem": "greater_than_equal"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "id_reused": {
+      "status": 409,
+      "body": {
+        "error": {
+          "code": "submission_id_reused",
+          "message": "This id was used for another submission."
+        }
+      }
+    },
+    "in_list": {
+      "status": 409,
+      "body": {
+        "error": {
+          "code": "school_in_list",
+          "message": "The school is in the list now."
+        }
+      }
+    },
+    "version_gone": {
+      "status": 409,
+      "body": {
+        "error": {
+          "code": "input_version_gone",
+          "message": "The study's data has changed."
+        }
+      }
+    },
+    "limit": {
+      "status": 429,
+      "body": {
+        "error": {
+          "code": "submission_limit_reached",
+          "message": "No more submissions are taken for now."
+        }
+      }
+    },
+    "off": {
+      "status": 503,
+      "body": {
+        "error": {
+          "code": "submissions_off",
+          "message": "Submissions are off."
+        }
+      }
+    }
+  }
+}

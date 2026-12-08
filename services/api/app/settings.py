@@ -50,6 +50,15 @@ def _env_flag(name: str, default: bool = False) -> bool:
     return raw_value.strip().lower() in {"1", "true", "yes", "on"}
 
 
+def _env_count(name: str, default: int) -> int:
+    raw_value = (os.getenv(name) or "").strip()
+    if not raw_value:
+        return default
+    if not raw_value.isdigit():
+        raise ValueError(f"{name} must be a whole number of 0 or more.")
+    return int(raw_value)
+
+
 @dataclass(frozen=True)
 class Settings:
     database_url: str | None
@@ -65,6 +74,10 @@ class Settings:
     # Mosaic's query service, read only by the screening loader's --mosaic-release. Never the browser's.
     mosaic_api_url: str | None = None
     mosaic_api_key: str | None = field(default=None, repr=False)
+    # POST /api/v1/submissions. Off until an operator turns it on, and the two caps the database counts.
+    submissions_enabled: bool = False
+    submissions_max_per_email_per_hour: int = 20
+    submissions_max_per_day: int = 300
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -85,6 +98,9 @@ class Settings:
             auth_allowed_emails_raw=os.getenv("AUTH_ALLOWED_EMAILS"),
             mosaic_api_url=os.getenv("MOSAIC_API_URL"),
             mosaic_api_key=os.getenv("MOSAIC_API_KEY"),
+            submissions_enabled=_env_flag("SUBMISSIONS_ENABLED"),
+            submissions_max_per_email_per_hour=_env_count("SUBMISSIONS_MAX_PER_EMAIL_PER_HOUR", 20),
+            submissions_max_per_day=_env_count("SUBMISSIONS_MAX_PER_DAY", 300),
         )
 
     def validate_database(self) -> None:
