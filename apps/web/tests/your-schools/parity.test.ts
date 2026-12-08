@@ -239,6 +239,18 @@ describe("a record's details", () => {
       "permanent_classrooms",
       { state: "check", said: "0" },
     ],
+    [
+      "more permanent classrooms than classrooms",
+      { total_classrooms: 4, permanent_classrooms: 9 },
+      "permanent_classrooms",
+      { state: "check", said: "9" },
+    ],
+    [
+      "every classroom permanent",
+      { total_classrooms: 4, permanent_classrooms: 4 },
+      "permanent_classrooms",
+      { state: "known", value: "4" },
+    ],
     ["no library", { libraries: 0 }, "libraries", { state: "known", value: "0" }],
     ["a negative count", { libraries: -1 }, "libraries", { state: "check", said: "-1" }],
     ["a part of a room", { workshops: 1.5 }, "workshops", { state: "check", said: "1.5" }],

@@ -108,6 +108,10 @@ describe("the form's checks", () => {
 
   it("a new school's name is its own, however another is spelled", () => {
     expect(problems({ name: " \u200b" })).toEqual({ name: "name-missing" });
+    // What cleaning leaves is what is checked, so nothing is saved with an empty name.
+    for (const nothing of ["\u0001", "\ud83c", " \u0007 \ud83c"])
+      for (const field of ["name", "province", "district"] as const)
+        expect(problems({ [field]: nothing })).toEqual({ [field]: `${field}-missing` });
     expect(problems({ name: "sample  school 08 " })).toEqual({ name: "name-in-study" });
     expect(problems({ name: "SAMPLE SCHOOL 21" })).toEqual({ name: "name-in-queue" });
     const saved = example();
@@ -421,7 +425,9 @@ describe("the page's words", () => {
     const { start, kept, form, result, sender, file, mail } = YOUR_SCHOOLS;
     const { details } = example();
     const said: [string, string, boolean][] = [
-      ...[1, 2, 88].map((n): [string, string, boolean] => [`queue ${n}`, start.queue(n), true]),
+      ...(["list", "map", "here"] as const).flatMap((where) =>
+        [1, 88].map((n): [string, string, boolean] => [`queue ${n} ${where}`, start.queue(n, where), true])
+      ),
       ["filled", start.filled("A School"), false],
       ["kept", kept.toast("A School"), true],
       ["kept, no name", kept.toast(" "), true],
@@ -514,6 +520,27 @@ describe("the page's words", () => {
     expect(checkSender(sender).ok).toBe(true);
     return { school, sender };
   };
+
+  it("an email says what the record holds where the reader gave something else, in the record's own words", () => {
+    const record = [...study.queue.values()].find((school) => school.name === "Sample School 22")!;
+    const form: FormSchool = { kind: "study", record, saved: null };
+    const filled = checkDraft(
+      { ...draftFor(form), locality: "remote", teachers: "11" },
+      form,
+      study,
+      [],
+      () => ""
+    );
+    if (!filled.ok) throw new Error("the record does not pass once completed");
+    const lines = ownSchoolMail(filled.school, study, undefined, "8 December 2026", ANNA).body.split("\r\n");
+    expect(lines).toEqual(
+      expect.arrayContaining([
+        "Remoteness: Remote (record: Nowhere)",
+        "Teachers: 11 (record: 10)",
+        "Houses for teachers: 5",
+      ])
+    );
+  });
 
   it("an email that fits its link holds every detail in it", () => {
     const school = example();
