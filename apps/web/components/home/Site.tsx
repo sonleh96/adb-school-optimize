@@ -95,13 +95,14 @@ export function Weights({ titleId }: { titleId?: string }) {
   );
 }
 
-/** The bar under the masthead, as on the US Climate Vulnerability Index's pages: the public pages, then the list. */
+/** The bar under the masthead, as on the US Climate Vulnerability Index's pages: the public pages, then the list. Privacy
+ * is in the footer alone, so that the bar fits from 1180 px. */
 const SITE_LINKS = [
   PUBLIC_PAGES.method,
+  PUBLIC_PAGES.guide,
   { href: TOOL.explore, label: LAYOUT.explore },
   PUBLIC_PAGES.changes,
   PUBLIC_PAGES.about,
-  PUBLIC_PAGES.privacy,
 ] as const;
 
 /**

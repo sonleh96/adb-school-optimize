@@ -1,0 +1,80 @@
+% The technical guide's document, in the house style of the research paper: A4, 25 mm margins, Latin Modern,
+% booktabs tables, bold captions. XeTeX's own Latin Modern is OpenType, so a symbol in the text is not lost.
+\documentclass[11pt,a4paper]{article}
+\usepackage{fontspec}
+\usepackage[margin=25mm]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs,array,longtable,multirow,calc}
+\usepackage[labelfont=bf,font=small,labelsep=colon]{caption}
+\usepackage{enumitem}
+\usepackage{etoolbox}
+\usepackage{needspace}
+\usepackage{multicol}
+\PassOptionsToPackage{hyphens}{url}
+\usepackage{xcolor}
+\usepackage{upquote}
+\usepackage{fvextra}
+\usepackage{footnote}
+\usepackage[hidelinks,unicode,bookmarksnumbered]{hyperref}
+\usepackage{bookmark}
+\urlstyle{same}
+\makesavenoteenv{longtable}
+\definecolor{link}{HTML}{002569}
+\hypersetup{colorlinks=true,allcolors=link,pdftitle={$title$},pdfsubject={$subtitle$},pdfauthor={}}
+\setlist{itemsep=3pt,topsep=4pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt plus 2pt minus 1pt}
+\setlength{\emergencystretch}{3em}
+\setcounter{secnumdepth}{3}
+\setcounter{tocdepth}{2}
+\captionsetup[longtable]{skip=6pt}
+\captionsetup[table]{skip=6pt,position=top}
+\AtBeginEnvironment{longtable}{\small\setlength{\parskip}{0pt}}
+\renewcommand{\arraystretch}{1.1}
+\setlength{\extrarowheight}{1pt}
+\makeatletter
+% pandoc sets this to "none" around a table without a caption, so it takes no number.
+\newcounter{none}
+\def\fps@figure{!htbp}
+\makeatother
+\providecommand{\tightlist}{\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\newcommand{\passthrough}[1]{#1}
+% A picture never wider than the text or taller than most of a page.
+\makeatletter
+\newsavebox\pandoc@box
+\newcommand*\pandocbounded[1]{%
+  \sbox\pandoc@box{#1}%
+  \Gscale@div\@tempa{\dimexpr 0.72\textheight\relax}{\dimexpr\ht\pandoc@box+\dp\pandoc@box\relax}%
+  \Gscale@div\@tempb{\linewidth}{\wd\pandoc@box}%
+  \ifdim\@tempb\p@<\@tempa\p@\let\@tempa\@tempb\fi
+  \ifdim\@tempa\p@<\p@\scalebox{\@tempa}{\usebox\pandoc@box}\else\usebox{\pandoc@box}\fi}
+\makeatother
+% A picture shares its page with text, and gets a page of its own only when it fills it.
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.05}
+\renewcommand{\floatpagefraction}{0.85}
+\graphicspath{{$figures$}}
+% Code wraps at the edge of its box, and a wrapped line starts with a small arrow.
+\DefineVerbatimEnvironment{GuideCode}{Verbatim}{%
+  fontsize=\footnotesize,breaklines,breakanywhere,breaksymbolleft={\tiny\ensuremath{\hookrightarrow}},
+  frame=leftline,framerule=1.2pt,rulecolor=\color{black!25},framesep=8pt,xleftmargin=10pt}
+\begin{document}
+\setlength{\abovedisplayshortskip}{\abovedisplayskip}
+\begin{center}
+  {\LARGE $heading$\par}
+  \vspace{4pt}
+  {\large $subtitle$\par}
+  \vspace{4pt}
+  {$date$\par}
+\end{center}
+
+% The contents in two columns under their heading, so that the text starts on the first page or the second.
+\makeatletter
+{\hypersetup{linkcolor=black}\setlength{\parskip}{0pt}\setlength{\columnsep}{9mm}%
+\section*{\contentsname}\begin{multicols}{2}\small\raggedright\@starttoc{toc}\end{multicols}}
+\makeatother
+$body$
+\end{document}
