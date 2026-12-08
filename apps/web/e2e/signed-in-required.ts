@@ -28,6 +28,9 @@ export const CRAFTED_NEXT = [
   "/%5Cevil.com",
   "/%2F%2Fevil.com",
   "/\t/evil.com",
+  "/.//evil.com",
+  "/screening/..//evil.com",
+  "/%2e%2e//evil.com",
 ];
 
 export interface SignedInRequired {
