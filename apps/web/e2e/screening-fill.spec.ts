@@ -27,13 +27,19 @@
  *     A reader is asked who they are to see a rank, or can send without saying; what they say is kept past the tab, in the
  *     address or after Remove all, or asked again for the next school; the step traps or drops the keyboard
  *                                     -> "asks who is sending...", "who is sending stays..." and "Back, Escape..."
- * 13. The study's list, counts, marks, printout or file change once a reader has schools of their own, or the address or
- *     a saved view carries what they typed                  -> "the study's list, counts..." and "a link and a saved view..."
+ * 13. The study's list, counts, marks, printout or file change once a reader has schools of their own, or the address
+ *     carries what they typed                               -> "the study's list, counts..." and "a link carries..."
  * 14. A keyboard cannot finish the task, or is dropped when the panel opens or closes -> "a keyboard alone..."
  * 15. A browser that blocks storage shows a broken panel, or says the schools are kept -> "with storage blocked..."
  * 16. On a phone the panel scrolls sideways with the longest names; forced colours hide a button; a corner is round
  *                                                           -> "fits a 360 px phone..." and "forced colours..."
- * 17. A guide, the method details or another rule stops working with the panel open -> "a guide, another rule..."
+ * 17. A guide, another rule, compare mode or a saved view stops working with the panel open
+ *                                                           -> "a guide, another rule..." and "a view saved..."
+ * 18. Scripts that are slow or do not arrive leave a blank printout, or an empty place where the panel or its button
+ *     should be, even once the connection is back          -> "with later scripts..." and "with the card's actions..."
+ * 19. Another tab's removal hides what this one is typing   -> "a school one tab removes..."
+ * 20. On a phone the panel points at a map or list that cannot be seen, or Back skips its first view; at 200 percent
+ *     zoom the guides leave the form no room                -> "the first view points..." and "the guides fold..."
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -44,6 +50,7 @@ import { RECORD_CHECK_TO } from "../lib/screening/copy/card-actions";
 import { FILL_LABELS } from "../lib/screening/copy/fill-labels";
 import { LAYOUT } from "../lib/screening/copy/words";
 import { YOUR_SCHOOLS } from "../lib/screening/copy/your-schools";
+import { SHEET } from "../lib/screening/copy/sheet-words";
 import { csvRows } from "../lib/screening/method/top-csv";
 
 import {
@@ -198,11 +205,20 @@ for (const [width, height] of [
             const at = await markAt(page, keyOf(MAIN_RULE, name));
             if (at) expect(at.y < b.y || at.x > b.x + b.width || at.x < b.x, name).toBe(true);
           }
-          // The whole key, opened above the button, stays clear of the actions.
+          // The whole key, opened above the button, stays clear of the actions, the zoom buttons and the hint.
           await page.getByRole("button", { name: LAYOUT.keyMore }).click();
           const key = (await page.locator("[data-slot=legend]").boundingBox())!;
           const actions = (await page.locator("[data-region=actions]").boundingBox())!;
           expect(key.y).toBeGreaterThanOrEqual(actions.y + actions.height);
+          for (const under of [".maplibregl-ctrl-group", "[data-region=slot-hint]"]) {
+            const b = (await page.locator(under).boundingBox())!;
+            const meets =
+              key.x < b.x + b.width &&
+              b.x < key.x + key.width &&
+              key.y < b.y + b.height &&
+              b.y < key.y + key.height;
+            expect(meets, `the open key meets ${under}`).toBe(false);
+          }
           await check("the key open");
           return;
         }
@@ -500,6 +516,34 @@ test.describe("on a phone", () => {
     await expect(page).toHaveURL(/\/the-page-before$/);
   });
 
+  test("the first view points only at what can be seen, and Back keeps its order when List and Map switch", async ({
+    page,
+  }) => {
+    const pane = (name: string) =>
+      page.locator("[data-region=pane-switch]").getByRole("button", { name, exact: true });
+    await page.goto("/screening");
+    await opener(page).tap();
+    await expect(start(page)).toContainText(START.queue(3, "here"));
+    await pane("Map").tap();
+    await expect(start(page)).toContainText(START.queue(3, "map"));
+    await page.goBack();
+    await expect(panel(page)).toHaveCount(0);
+
+    // Opened from the map, then the list chosen over the form: Back is the first view, then the map, then the list.
+    await pane("Map").tap();
+    await opener(page).tap();
+    await choose(page, "Sample School 21");
+    await pane("List").tap();
+    await page.goBack();
+    await expect(start(page)).toBeVisible();
+    await page.goBack();
+    await expect(panel(page)).toHaveCount(0);
+    await expect(pane("Map")).toHaveAttribute("aria-pressed", "true");
+    await page.goBack();
+    await expect(pane("List")).toHaveAttribute("aria-pressed", "true");
+    expect(search(page).replace("?view=queue", "")).toBe("");
+  });
+
   test("fits a 360 px phone at every step, with the longest names", async ({ page, context, problems }) => {
     await page.setViewportSize({ width: 360, height: 740 });
     await useMockDataset(context, "worst-names");
@@ -547,6 +591,23 @@ test.describe("on a phone", () => {
     await expect(page.getByRole("button", { name: RESULT.undo })).toBeVisible();
     await fits("removed");
     problems.length = 0;
+  });
+});
+
+test.describe("at 200 percent zoom on a small laptop, on a first visit", () => {
+  test.use({ viewport: { width: 640, height: 400 }, firstVisit: true });
+  test("the guides fold away while the form is open, and come back after it", async ({ page }) => {
+    await page.goto(`/screening?school=${K21}`);
+    const rail = page.getByTestId("guide-rail");
+    await expect(rail).toBeVisible();
+    await card(page).locator("[data-region=fill-record]").click();
+    await expect(form(page)).toBeVisible();
+    await expect(rail).toHaveCount(0);
+    const room = await form(page).evaluate((el) => el.closest("aside")!.children[1].clientHeight);
+    expect(room).toBeGreaterThanOrEqual(180);
+    await page.getByTestId("close-fill").click();
+    await expect(card(page)).toBeVisible();
+    await expect(rail).toBeVisible();
   });
 });
 
@@ -1084,28 +1145,47 @@ test("Back, Escape and the panel's own link each return from who is sending to t
   await expect.poll(() => new URL(page.url()).searchParams.get("fill")).toBe("open");
 });
 
-/** Everything the study shows and gives away, as text. */
+/** Everything the study shows and gives away: the list, the key, the printout, the marks as drawn and the file. */
 async function studyOnScreen(page: Page) {
+  await openWorkspace(page);
   await expect(page.locator("[data-region=print]")).toHaveCount(2);
-  const marks = [];
-  for (const name of await listNames(page)) marks.push(await markAt(page, keyOf(MAIN_RULE, name)));
+  await settledMark(page, K21);
+  const keys = await page
+    .locator("#screening-list [data-school-key]")
+    .evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset.schoolKey!));
+  const marks: Record<string, unknown> = {};
+  for (const key of keys) marks[key] = await markAt(page, key);
+  // The map's own pixels, so a mark added, moved, recoloured or ringed shows. The panel is closed, and nothing hovers.
+  await page.mouse.move(5, 5);
+  const picture = (await mapLocator(page).screenshot()).toString("base64");
+  await page.getByRole("button", { name: "Download or print the list" }).click();
+  const waiting = page.waitForEvent("download");
+  await page.getByRole("button", { name: SHEET.downloadList }).click();
+  const file = readFileSync(await (await waiting).path(), "utf8");
+  await page.keyboard.press("Escape");
   return {
     rows: await page.locator("#screening-list [data-school-key]").allInnerTexts(),
     count: await listCount(page).textContent(),
     key: await page.locator("[data-slot=legend]").innerText(),
     print: await page.locator("[data-region=print]").evaluateAll((parts) => parts.map((p) => p.textContent)),
-    marks: marks.length,
+    marks,
+    picture,
+    file,
   };
 }
 
-test("the study's list, counts, key and printout are the same once a reader has schools of their own", async ({
+test("the study's list, counts, key, marks, printout and file are the same once a reader has schools of their own", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await openWorkspace(page);
   const before = await studyOnScreen(page);
+  expect(Object.values(before.marks).filter(Boolean).length).toBeGreaterThan(20);
   await opener(page).click();
   await complete21(page);
+  await sendButton(page).click();
+  await typeSender(page);
+  await pressSend(page);
+  await expect(sentNote(page)).toBeVisible();
   await toStart(page);
   await page.getByRole("button", { name: START.add }).click();
   await box(page, "name").fill("Example Hill");
@@ -1114,17 +1194,18 @@ test("the study's list, counts, key and printout are the same once a reader has 
   await fillDetails(page);
   await submit(page);
   await expect(result(page, "Example Hill")).toBeVisible();
-  // With the panel open beside the list, and again on a fresh page.
-  expect((await studyOnScreen(page)).rows).toEqual(before.rows);
-  expect((await studyOnScreen(page)).print).toEqual(before.print);
-  await openWorkspace(page);
+  // Beside the open panel the list and the printout are the same too.
+  expect(await page.locator("#screening-list [data-school-key]").allInnerTexts()).toEqual(before.rows);
+  expect(
+    await page.locator("[data-region=print]").evaluateAll((parts) => parts.map((p) => p.textContent))
+  ).toEqual(before.print);
   expect(await studyOnScreen(page)).toEqual(before);
   // The completed school's own card still says what the study says.
   await queuedRow(page, "Sample School 21").click();
   await expect(card(page).getByTestId("card-place")).toHaveText("Cannot be put in order yet");
 });
 
-test("a link and a saved view carry none of what was typed", async ({ page, browser }) => {
+test("a link carries none of what was typed", async ({ page, browser }) => {
   await openWorkspace(page, `?school=${K22}&fill=open`);
   await expect(form(page).getByRole("heading", { name: "Sample School 22" })).toBeVisible();
   await expect(page.getByText(FORM.check("Nowhere"))).toBeVisible();
@@ -1169,9 +1250,10 @@ test("a keyboard alone completes a school, and each close hands it back to what 
   await page.keyboard.type("10");
   await page.keyboard.press("Enter");
   await expect(result(page, "Sample School 21").getByRole("heading").first()).toBeFocused();
-  // Escape goes back to the school's card, opened here for the first time: on its name.
+  // Escape goes back to the school's card, opened here for the first time: on the button that opens the panel again, or
+  // on the school's name when that button's script is still on its way.
   await page.keyboard.press("Escape");
-  await expect(card(page).getByRole("heading", { name: "Sample School 21" })).toBeFocused();
+  await expect(card(page).locator("h2:focus, [data-region=fill-record]:focus")).toHaveCount(1);
 
   // The link in the head of the schools not in the list yet.
   await page.keyboard.press("Escape");
@@ -1221,7 +1303,7 @@ test("forced colours keep every button's edge, and nothing in the panel is round
   expect(round).toEqual([]);
 });
 
-test("a guide, another rule, compare mode and a saved view all work from an open panel", async ({ page }) => {
+test("a guide, another rule and compare mode work from an open panel", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openStart(page);
   await complete21(page);
@@ -1231,18 +1313,150 @@ test("a guide, another rule, compare mode and a saved view all work from an open
   await expect(mainRank(page)).toContainText("17th of 18 schools");
   await page.evaluate(() => window.__screeningWorkspace!.setState({ mode: "compare" }));
   await expect(mainRank(page)).toContainText("17th of 18 schools");
-  // A school the guide or a saved view opens is its card, and a step that names none closes the panel.
-  const first = keyOf(MAIN_RULE, "Sample School 08");
-  await page.evaluate(
-    (key) =>
-      window.__screeningWorkspace!.setState({ analyst: false, rule: null, compare: null, school: key }),
-    first
-  );
-  await expect(card(page)).toContainText("Sample School 08");
-  await expect(panel(page)).toHaveCount(0);
-  await opener(page).click();
-  await expect(start(page)).toBeVisible();
+  // A guide's step names its own screen, so it closes the panel.
+  await openStart(page);
   await page.locator("[data-region=guides-toggle]").click();
   await page.getByTestId("guide-rail").locator("button[data-guide]").first().click();
   await expect(panel(page)).toHaveCount(0);
+});
+
+test("a view saved with the panel open opens, from the rail, on the school's card with nothing typed", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openWorkspace(page, `?school=${K21}&fill=open`);
+  await box(page, "teachers").fill("41");
+  await page.locator("[data-region=guides-toggle]").click();
+  const views = page.locator("[data-region=saved-views]");
+  await views.getByRole("button", { name: SHEET.saveView }).click();
+  await views.getByRole("textbox").fill("Board meeting");
+  await page.keyboard.press("Enter");
+  const mine = views.locator("button[data-view]").filter({ hasText: "Board meeting" });
+  await expect(mine).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("rise-screening-saved-views-v1"))).not.toMatch(
+    /fill|41/
+  );
+  await mine.click();
+  await expect(page.getByTestId("view-counter")).toBeVisible();
+  await expect(card(page)).toContainText("Sample School 21");
+  await expect(panel(page)).toHaveCount(0);
+  await expect.poll(() => new URL(page.url()).searchParams.has("fill")).toBe(false);
+});
+
+/**
+ * Holds back every script the first load does not name, as a slow connection does (`slow`), or loses the panel's and the
+ * card's, as one that drops does (`dropped`), until `arrive` lets them through.
+ */
+async function holdLaterScripts(page: Page, how: "slow" | "dropped") {
+  const html = await (await page.request.get("/screening")).text();
+  let holding = true;
+  const waiting: (() => void)[] = [];
+  await page.route("**/_next/static/chunks/*.js", async (route) => {
+    const name = new URL(route.request().url()).pathname.split("/").pop()!;
+    if (!holding || html.includes(name)) return route.continue();
+    if (how === "dropped") {
+      // The row with the panel's button, the panel, the card's actions, and the printout if it ever loads later. Not the
+      // map's: without its script the whole screen says it did not load, as it did before there was a panel.
+      const script = await route.fetch();
+      return /guides-toggle|draft-offer|record-wrong|"data-region":"print"/.test(await script.text())
+        ? route.abort()
+        : route.fulfill({ response: script });
+    }
+    await new Promise<void>((resolve) => waiting.push(resolve));
+    return route.continue();
+  });
+  return async () => {
+    holding = false;
+    waiting.forEach((go) => go());
+    // A connection that dropped comes back.
+    await page.context().setOffline(true);
+    await page.context().setOffline(false);
+  };
+}
+
+for (const how of ["slow", "dropped"] as const) {
+  test(`with later scripts ${how}, the whole list prints`, async ({ page, problems }) => {
+    const arrive = await holdLaterScripts(page, how);
+    await page.goto("/screening", { waitUntil: "commit" });
+    await expect(page.locator(`${INCOMPLETE} button`)).toHaveCount(3);
+    const prints = async () => {
+      await page.emulateMedia({ media: "print" });
+      await expect(page.locator("[data-region=print][data-kind=list] tbody tr:visible")).toHaveCount(22);
+      await expect(page.locator("[data-region=print][data-kind=queue] tbody tr:visible")).toHaveCount(3);
+      await page.emulateMedia({ media: "screen" });
+    };
+    await prints();
+    await arrive();
+    await expect(opener(page)).toBeVisible();
+    await prints();
+    problems.length = 0;
+  });
+
+  test(`with later scripts ${how}, a link to the panel shows its frame and a way out, then the form`, async ({
+    page,
+    problems,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const arrive = await holdLaterScripts(page, how);
+    await page.goto(`/screening?school=${K21}&fill=open`, { waitUntil: "commit" });
+    if (how === "slow") await expect(panel(page).getByRole("status")).toHaveText(LAYOUT.loading);
+    else await expect(panel(page).getByRole("button", { name: LAYOUT.retry })).toBeVisible();
+    await page.getByTestId("close-fill").click();
+    await expect(card(page)).toContainText("Sample School 21");
+    await page.goto(`/screening?school=${K21}&fill=open`, { waitUntil: "commit" });
+    await expect(panel(page)).toBeVisible();
+    await arrive();
+    await expect(form(page).getByRole("heading", { name: "Sample School 21" })).toBeVisible();
+    problems.length = 0;
+  });
+
+  test(`with the card's actions ${how}, the button to fill in the details comes with the connection`, async ({
+    page,
+    problems,
+  }) => {
+    const arrive = await holdLaterScripts(page, how);
+    await page.goto(`/screening?school=${K21}`, { waitUntil: "commit" });
+    await expect(card(page)).toContainText("Cannot be put in order yet");
+    await arrive();
+    await card(page).locator("[data-region=fill-record]").click();
+    await expect(form(page)).toBeVisible();
+    problems.length = 0;
+  });
+}
+
+test("a school one tab removes while another is changing it keeps what was typed, and can be saved", async ({
+  page,
+  context,
+}) => {
+  await openStart(page);
+  await page.getByRole("button", { name: START.add }).click();
+  await box(page, "name").fill("Example Hill");
+  await box(page, "province").selectOption("North Province");
+  await box(page, "district").selectOption("North One");
+  await fillDetails(page);
+  await submit(page);
+  await panel(page).getByRole("button", { name: RESULT.edit }).click();
+  await box(page, "teachers").fill("37");
+
+  const other = await context.newPage();
+  await other.goto("/screening?fill=open");
+  await ownRows(other).getByRole("button").first().click();
+  await panel(other).getByRole("button", { name: RESULT.remove, exact: true }).click();
+  await expect(ownRows(other)).toHaveCount(0);
+
+  await expect(box(page, "teachers")).toHaveValue("37");
+  await toStart(page);
+  await panel(page)
+    .getByRole("button", { name: RESULT.forSchool(KEPT.go, "Example Hill") })
+    .click();
+  await panel(page).getByRole("button", { name: KEPT.go }).click();
+  await expect(box(page, "teachers")).toHaveValue("37");
+  await submit(page);
+  await expect(result(page, "Example Hill")).toContainText("5 houses for 37 teachers");
+  // With nothing typed, a school another tab removes leaves the reader at the panel's first view.
+  await other.reload();
+  await ownRows(other).getByRole("button").first().click();
+  await panel(other).getByRole("button", { name: RESULT.remove, exact: true }).click();
+  await expect(start(page)).toBeVisible();
+  await expect(ownRows(page)).toHaveCount(0);
 });
