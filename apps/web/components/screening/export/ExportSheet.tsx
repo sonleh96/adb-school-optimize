@@ -12,7 +12,8 @@ import { fetchTopList, recordText, saveFile, useTopList } from "@/lib/screening/
 import { recordValue } from "@/lib/screening/method/top-csv";
 import type { TopRow } from "@/lib/screening/method/top-list";
 import type { RuleId } from "@/lib/screening/types";
-import { type PlainList, isoDay, listHead, plainCsv } from "@/lib/screening/workspace/plain-list";
+import { isoDay, plainCsv } from "@/lib/screening/workspace/csv";
+import { type PlainList, listHead } from "@/lib/screening/workspace/plain-list";
 import type { TopLength } from "@/lib/screening/workspace/state";
 
 import { RuleSymbol } from "../RuleArea";
