@@ -556,6 +556,8 @@ export const FN_ARGS: Record<string, unknown[][]> = {
   "GUIDE.tasks[2].steps[2].body": [["Birch"]],
   "GUIDE.tasks[3].steps[0].title": [[31], [1], [0]],
   "GUIDE.tasks[3].steps[2].title": [["Rowan High"]],
+  "GUIDE.tasks[5].steps[0].body": [[true], [false]],
+  "GUIDE.tasks[5].steps[1].title": [["Rowan High"]],
   "GUIDE.tasks[4].steps[0].title": [[40], [null]],
   "GUIDE.tasks[4].steps[2].body": [["Larch High School"]],
   "GUIDE.tasks[4].steps[3].tryIt": [["Combined factors, with urgency"]],

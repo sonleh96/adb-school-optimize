@@ -14,6 +14,7 @@ import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState }
 import { createPortal } from "react-dom";
 
 import { type BoundCopy, LAYOUT } from "@/lib/screening/copy";
+import type { LaterCopy } from "@/lib/screening/copy/later";
 import { isStepping, seenCount } from "@/lib/screening/guide/machine";
 import { catalogOf, planOf, rolesOf } from "@/lib/screening/guide/roles";
 
@@ -22,7 +23,6 @@ import { reducedMotion } from "./dom";
 import { useActed, useGuidanceFrame, useKeyboardRef, useLayerStore, useLayers } from "./GuidanceProvider";
 import { LazyLayer } from "./GuidanceBoundary";
 import type { GuideData } from "./types";
-import { useLater } from "./useLater";
 import styles from "./guide.module.css";
 
 // While a layer's code downloads it says what is loading, in the copy system's words.
@@ -119,6 +119,7 @@ export function GuidanceLayer({
   // school's card takes the list region's place, so with a card open Start here takes the band, where it can still be
   // reached (as All guides does from a guide that opened a card). The panel that completes a school has a form to fill
   // in, which a short window has no room for beside the band, so there the guides fold away until it closes.
+  // Guide 6 is about the panel, so its steps stay.
   const { school, fill } = useWorkspaceState();
   const inflow = data.mode === "narrow" && state.rail.kind === "start" && !school;
   const [slot, setSlot] = useState<HTMLElement | null>(null);
@@ -150,7 +151,7 @@ export function GuidanceLayer({
       ) : (
         <ClearOfActions root={root} rail={frame.rail ?? 0} />
       )}
-      {railOpen && !(fill && data.mode === "narrow") && (!inflow || slot)
+      {railOpen && !(fill && data.mode === "narrow" && !frame.filling) && (!inflow || slot)
         ? placed(
             <div
               className={styles.rail}
@@ -267,9 +268,10 @@ export const HINT_TOP = 64;
 
 /** "2 of 5 seen" beside Guides; its words come with the guide copy, loaded once the page has painted. */
 function SeenBadge({ copy, n, of }: { copy: BoundCopy; n: number; of: number }) {
-  const later = useLater(copy);
-  if (later.status !== "ready") return null;
-  return <span className={styles.badge}>{later.copy.GUIDE.seenCount(n, of)}</span>;
+  // Not `useLater`, which the layers load with them: a badge that did not arrive is left out, with nothing to retry.
+  const [later, setLater] = useState<LaterCopy | null>(null);
+  useEffect(() => void copy.later().then(setLater, () => undefined), [copy]);
+  return later ? <span className={styles.badge}>{later.GUIDE.seenCount(n, of)}</span> : null;
 }
 
 /* ------------------------------------------------------------------ Help, and the narrow layout's menu */
@@ -431,8 +433,8 @@ function PopMenu({
 export function useGuidesToggle(narrow: boolean): { shown: boolean; toggle: () => void } {
   const store = useLayerStore();
   const workspace = useWorkspaceStore();
-  const open = useLayers().state.rail.kind !== "off";
-  const folded = useWorkspaceState().fill !== null && narrow;
+  const { railOpen: open, filling } = useGuidanceFrame(0);
+  const folded = useWorkspaceState().fill !== null && narrow && !filling;
   return {
     shown: open && !folded,
     toggle() {

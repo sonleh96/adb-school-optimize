@@ -179,9 +179,9 @@ test.describe("the rail's start at 200 percent zoom", () => {
   }) => {
     await openWorkspace(page, "?");
     const rail = page.locator(RAIL);
-    // Start here is a short card at the head of the list region; Open the guides unfolds the five under it.
+    // Start here is a short card at the head of the list region; Open the guides unfolds the six under it.
     await rail.locator("[data-region=open-guides]").click();
-    await expect(rail.locator("button[data-guide]")).toHaveCount(5);
+    await expect(rail.locator("button[data-guide]")).toHaveCount(6);
     for (const target of [
       ...(await rail.locator("button[data-guide]").all()),
       rail.getByRole("textbox", { name: "Name this view" }),
@@ -220,7 +220,7 @@ for (const size of [
         true
       );
       await rail.locator("[data-region=open-guides]").click();
-      await expect(rail.locator("button[data-guide]")).toHaveCount(5);
+      await expect(rail.locator("button[data-guide]")).toHaveCount(6);
       // Hide and every guide can be read and pressed where they are, once scrolled to.
       const hide = rail.getByRole("button", { name: "Hide the guides" });
       await expectUncovered(hide, "Hide");

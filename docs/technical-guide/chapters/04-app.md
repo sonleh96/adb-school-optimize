@@ -10,7 +10,7 @@ Some of the invented schools have a range of ranks, which no school on the real 
 Go to <https://adb-school-optimize.vercel.app> and choose "Open the list".
 Everything on the site is open to anyone, and there is no account or password.
 
-On a first visit a "Start here" panel offers five short guides that point at parts of the screen.
+On a first visit a "Start here" panel offers short guides that point at parts of the screen.
 Choose "Explore on my own" to close it and "Show guides" to bring it back.
 
 ## Read the list
@@ -63,6 +63,7 @@ Use "Group by" and choose "What to verify" to bring schools with the same gap to
 You can see the rank a school would have if its missing details were known.
 Choose "Add or complete a school", the dark blue button under the map's key, or beside "List" and "Map" on a phone.
 A panel opens where a school's card does, and the list and the map stay as they are.
+For a tour of the panel, choose "Show guides", then "How to add or complete a school".
 
 There are three ways to start.
 

@@ -26,8 +26,8 @@ HERE = Path(__file__).resolve().parent
 APP = HERE.parents[1] / "apps/web"
 TITLE = "Technical guide: school inspection screening for Papua New Guinea"
 SUBTITLE = "Method, data and web app"
-DATE = "8 December 2026"
-EPOCH = "1796688000"  # 8 December 2026, so the same text gives the same file
+DATE = "9 December 2026"
+EPOCH = "1796774400"  # 9 December 2026, so the same text gives the same file
 READER = "markdown+table_attributes-raw_html"
 
 # What the app serves. The PDF sits at the root of public/, at an address the app's proxy opens to everyone.

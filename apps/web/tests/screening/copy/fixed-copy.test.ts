@@ -24,6 +24,7 @@ import { bindCopy, copyFor } from "@/lib/screening/copy";
 import * as later from "@/lib/screening/copy/later";
 import { METHOD, buildMethod } from "@/lib/screening/copy/method";
 import { WORKSPACE_NAV } from "@/lib/screening/copy/workspace-nav";
+import { YOUR_SCHOOLS } from "@/lib/screening/copy/your-schools";
 import { parseWith } from "@/lib/screening/schema";
 import { resultsResponse } from "@/lib/screening/types";
 
@@ -270,7 +271,8 @@ describe("every fixed string follows the writing rules", () => {
             corpus.add(`${where}.title(other)`, text(st.title, "Alder", null), { sentence: false });
         }
         if (st.body !== undefined)
-          corpus.add(`${where}.body`, text(st.body, "Birch", "Alder", "16th", "Hazel", "17th"));
+          for (const line of [text(st.body, "Birch", "Alder", "16th", "Hazel", "17th")].flat())
+            corpus.add(`${where}.body`, line);
         if (st.tryIt !== undefined) corpus.add(`${where}.tryIt`, text(st.tryIt, "Birch and Elm", 2));
       }
     }
@@ -586,8 +588,16 @@ describe("the explainer and the questions", async () => {
     }
   });
 
-  it("holds five guides", () => {
-    expect(later.GUIDE.tasks.map((t) => t.id)).toEqual(["q1", "q2", "q3", "q4", "q5"]);
+  it("holds six guides", () => {
+    expect(later.GUIDE.tasks.map((t) => t.id)).toEqual(["q1", "q2", "q3", "q4", "q5", "q6"]);
+  });
+
+  it("the guide to adding a school quotes the panel's own labels", () => {
+    const steps = later.GUIDE.tasks.find((t) => t.id === "q6")!.steps as readonly { body: unknown }[];
+    const lines = steps.flatMap(({ body }) => (typeof body === "function" ? body(true) : body) as string[]);
+    const quoted = lines.flatMap((line) => [...line.matchAll(/"([^"]+)"/g)].map((m) => m[1]));
+    const { title, start, form, result } = YOUR_SCHOOLS;
+    expect(quoted).toEqual([title, start.add, form.submit, result.send]);
   });
 });
 

@@ -17,7 +17,7 @@
  * same view in any list, and a reader who does not have it gets the link's screen and the start list.
  */
 
-export const GUIDE_IDS = ["q1", "q2", "q3", "q4", "q5"] as const;
+export const GUIDE_IDS = ["q1", "q2", "q3", "q4", "q5", "q6"] as const;
 export type GuideId = (typeof GUIDE_IDS)[number];
 const isGuideId = (value: unknown): value is GuideId =>
   typeof value === "string" && (GUIDE_IDS as readonly string[]).includes(value);

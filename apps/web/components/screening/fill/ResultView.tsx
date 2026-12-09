@@ -52,7 +52,7 @@ export function ResultView({
   onOpenOwn: (school: OwnSchool) => void;
 }) {
   return (
-    <article aria-labelledby="own-school-title" data-school={school.id}>
+    <article aria-labelledby="own-school-title" data-school={school.id} data-region="own-result">
       <p className={css.kind}>{school.kind === "study" ? RESULT.completed : RESULT.added}</p>
       <h2 id="own-school-title" ref={heading} className={css.heading} tabIndex={-1}>
         {school.name}
@@ -90,7 +90,13 @@ export function ResultView({
           {RESULT.edit}
         </button>
         {typeof standing === "string" || (school.sent && !school.sent.changed) ? null : (
-          <button ref={sendButton} type="button" className={css.secondary} onClick={onSend}>
+          <button
+            ref={sendButton}
+            type="button"
+            className={css.secondary}
+            data-region="fill-send"
+            onClick={onSend}
+          >
             {school.sent ? RESULT.sendChanges : RESULT.send}
           </button>
         )}

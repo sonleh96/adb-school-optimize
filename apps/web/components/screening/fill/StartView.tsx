@@ -13,6 +13,15 @@ import css from "./fill.module.css";
 const { start: START, kept: KEPT, result: RESULT } = YOUR_SCHOOLS;
 
 /**
+ * Whether a heading that has just appeared in the panel takes the keyboard: the reader did something in the last
+ * moment, and not in a guide, whose step opened the panel and keeps its own place.
+ */
+export function useTakesFocus(): () => boolean {
+  const acted = useActed();
+  return () => acted() && !document.activeElement?.closest("[data-guidance]");
+}
+
+/**
  * The panel's first view: which school? A mark on the map or a row of the list answers it, and so do the two selects,
  * which a keyboard, a screen reader and a phone's own picker all work. The button opens the form: choosing in a select
  * alone does not, because a keyboard passes through every school on the way. Under it, what the reader has not finished
@@ -54,9 +63,9 @@ export function StartView({
   const [chosen, setChosen] = useState("");
   const [asked, setAsked] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
-  const acted = useActed();
+  const takesFocus = useTakesFocus();
   useEffect(() => {
-    if (acted() && !undoing) heading.current?.focus();
+    if (takesFocus() && !undoing) heading.current?.focus();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- as the view appears, and when a removal is undone.
   }, [undoing]);
   const groups = useMemo(() => {

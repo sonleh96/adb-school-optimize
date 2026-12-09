@@ -1273,7 +1273,11 @@ async function studyOnScreen(page: Page) {
     .locator("#screening-list [data-school-key]")
     .evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset.schoolKey!));
   const marks: Record<string, unknown> = {};
-  for (const key of keys) marks[key] = await markAt(page, key);
+  // To a thousandth of a pixel: framing the map again leaves rounding noise far below that.
+  for (const key of keys) {
+    const at = await markAt(page, key);
+    marks[key] = at && [at.x.toFixed(3), at.y.toFixed(3)];
+  }
   // The map's own pixels, so a mark added, moved, recoloured or ringed shows. The panel is closed, and nothing hovers.
   await page.mouse.move(5, 5);
   const picture = (await mapLocator(page).screenshot()).toString("base64");
