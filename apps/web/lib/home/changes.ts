@@ -66,6 +66,12 @@ export const ENTRIES: readonly ChangeEntry[] = Object.freeze([
   {
     date: "2026-12-09",
     moves: false,
+    title: "Sign in to see any page",
+    text: "Every page of the site, the homepage, the method, this page and the technical guide included, now opens only for people who sign in with a work email that has access. The site is an internal tool of the Asian Development Bank. No score or rank changed.",
+  },
+  {
+    date: "2026-12-09",
+    moves: false,
     title: "Sign in to see the list again",
     text: "The list, the charts of every school and the data behind them are again open only to people who sign in with a work email that has access. From 8 to 9 December anyone could open them. The homepage and the public pages stay open to anyone. No score or rank changed.",
   },

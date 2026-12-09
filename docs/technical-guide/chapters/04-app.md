@@ -8,7 +8,7 @@ Some of the invented schools have a range of ranks, which no school on the real 
 ## Open the site and sign in
 
 Go to <https://adb-school-optimize.vercel.app>.
-Anyone can read the homepage and the other public pages; the list and the charts need a sign-in.
+Every page, the homepage included, needs a sign-in with a work email that has access.
 
 1. Choose "Open the list". The sign-in page opens.
 2. Type your address under "Work email" and choose "Email me a code".
@@ -177,7 +177,7 @@ Your email program opens a message to the research team with the school, the dat
 Add what you know and send it.
 The app itself sends and stores nothing, and the list does not change until the team loads corrected data.
 
-## Read the public pages
+## Read the explanation pages
 
-The footer of every public page links to the others, which need no sign-in and hold no single school's data.
+The footer of the homepage and the other explanation pages links to each of them; they hold no single school's data.
 Check "What changed" when an old printout disagrees with the screen: it lists changes by date and marks each one "Moves the list" or "Same list".

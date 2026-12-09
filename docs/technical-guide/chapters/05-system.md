@@ -14,7 +14,7 @@ A reader can send the research team a school, which goes to a table that no scor
 
 | Part | Where | Responsible for |
 |:-----------------|:---------------------------|:--------------------------------------------------|
-| Web app | `apps/web` | The public pages, sign-in, the list, the map, the charts and the words that explain a rank. It ranks nothing itself, apart from a school the reader enters, which it places among the stored results. |
+| Web app | `apps/web` | The explanation pages, sign-in, the list, the map, the charts and the words that explain a rank. It ranks nothing itself, apart from a school the reader enters, which it places among the stored results. |
 | API | `services/api` | Checking who is asking, then returning stored results, comparisons and files, and storing a school a reader sends. |
 | Scoring package | `packages/school_scoring` | The method: the input contract, the components, the seven rules, the rank ranges and the comparison statistics. It knows nothing about the web or the database. |
 | Loader commands | `services/api/app/ingestion` | Reading the source tables, running the scoring package and storing the inputs and results. People run these by hand. |
@@ -82,8 +82,8 @@ A province or district filter only hides rows; ranks always come from the full s
 
 ## Who can see what
 
-The homepage, this guide and the pages on the method, changes, privacy and the project are public and hold no school's data.
-The list, the charts and every API route that returns school data need sign-in.
+Every page needs sign-in: the list, the charts and every API route that returns school data, and since 9 December 2026 also the homepage, this guide and the pages on the method, changes, privacy and the project, which hold no school's data.
+The site is an internal tool of the Asian Development Bank.
 From 8 to 9 December 2026 they were open to anyone; ADB asked for sign-in back on 9 December.
 
 Access goes by email address.

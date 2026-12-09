@@ -1,12 +1,15 @@
 /**
- * With sign-in required, which addresses a signed-out reader can reach. Failure modes, each with its test:
- *  1. A public page sends a signed-out reader to sign in                  -> "the public pages answer..."
- *  2. Opening the method, guide, what changed, about and privacy pages opens something else too: another page, a route, a path that
- *     starts the same (`/method/x`), an address no page has, or the API    -> "every other page and route..."
- *  3. A public page reads the API or the session while it loads, or shows a school's ID
- *                                                                         -> "the public pages load nothing..."
- *  4. The homepage's footer or the sign-in page loses its way to one of the public pages
- *                                                                         -> "the homepage's footer and the sign-in..."
+ * With sign-in required, which addresses a signed-out reader can reach: since 9 December 2026 the site is an internal
+ * ADB tool, so only what signing in needs. Failure modes, each with its test:
+ *  1. The sign-in page, its callback or a file a browser needs sends a signed-out reader to sign in
+ *                                                                         -> "the sign-in page and..."
+ *  2. Any other page opens without sign-in: the homepage, the method, the guide and its PDF, what changed, about,
+ *     privacy, the tool, a route, a path that starts like a public one, an address no page has, or the API
+ *                                                                         -> "every other page and route..."
+ *  3. The sign-in page reads the API or the session while it loads, or shows a school's ID
+ *                                                                         -> "the sign-in page loads nothing..."
+ *  4. The sign-in page links to a page the reader cannot open yet, which only leads back to it
+ *                                                                         -> "the sign-in page links..."
  *
  * The pages, routes and metadata files come from reading app/ itself, so one added later is held behind sign-in by this file
  * without an edit; only the public list below is written by hand, and it is the list the proxy should hold.
@@ -14,8 +17,7 @@
 import { readdirSync } from "node:fs";
 import path from "node:path";
 
-import { GUIDE, METHOD, PUBLIC_LINKS, PUBLIC_PAGES } from "../lib/home/pages";
-import { SIGN_IN } from "../lib/screening/copy/sign-in";
+import { GUIDE, PUBLIC_LINKS, PUBLIC_PAGES } from "../lib/home/pages";
 
 import { expect, test } from "./screening-helpers";
 import { type SignedInRequired, startSignedInRequired } from "./signed-in-required";
@@ -23,9 +25,11 @@ import { type SignedInRequired, startSignedInRequired } from "./signed-in-requir
 test.describe.configure({ mode: "serial", timeout: 90_000 });
 
 /** The pages anyone may open. */
-const PUBLIC_PAGE_PATHS = ["/", "/method", "/guide", "/changes", "/about", "/privacy", "/sign-in"];
-/** The files anyone may fetch: the health check, the technical guide's PDF, and what a browser reads first. */
-const PUBLIC_FILES = ["/healthz", GUIDE.pdf.href, "/robots.txt", "/manifest.webmanifest", "/icon.svg"];
+const PUBLIC_PAGE_PATHS = ["/sign-in"];
+/** The files anyone may fetch: the health check and what a browser reads first. */
+const PUBLIC_FILES = ["/healthz", "/robots.txt", "/manifest.webmanifest", "/icon.svg"];
+/** The explanation pages, public until 9 December 2026: now behind sign-in like the rest. */
+const EXPLANATION = ["/", ...PUBLIC_LINKS.map((link) => link.href), GUIDE.pdf.href];
 /** Supabase's link back, which answers itself: with no code it sends the reader to sign in with an error, not `next`. */
 const CALLBACK = "/auth/callback";
 /** What a page's script asks for: refused with a 401, not sent to the sign-in page. */
@@ -83,7 +87,9 @@ test.afterAll(() => {
   server = null;
 });
 
-test("the public pages answer a signed-out reader with the page itself", async ({ request }) => {
+test("the sign-in page and the files a browser needs answer a signed-out reader with themselves", async ({
+  request,
+}) => {
   for (const address of [...PUBLIC_PAGE_PATHS, ...PUBLIC_FILES]) {
     const response = await request.get(`${ORIGIN}${address}`, { maxRedirects: 0 });
     expect(response.status(), address).toBe(200);
@@ -92,16 +98,13 @@ test("the public pages answer a signed-out reader with the page itself", async (
   const back = new URL(callback.headers()["location"], ORIGIN);
   expect(back.searchParams.get("error")).toBe("callback");
   expect(back.searchParams.has("next")).toBe(false);
-
-  const method = await request.get(`${ORIGIN}/method`, { maxRedirects: 0 });
-  expect(await method.text()).toContain(METHOD.full.title);
 });
 
 test("every other page and route under app/, and any address no page has, still needs sign-in", async ({
   request,
 }) => {
   const { pages, routes } = appAddresses();
-  // The walk found the app: the tool, the explore page and the public pages are all in it.
+  // The walk found the app: the tool, the explore page and the explanation pages are all in it.
   for (const known of ["/screening", "/explore", ...Object.values(PUBLIC_PAGES).map((p) => p.href)])
     expect(pages, known).toContain(known);
   expect(routes).toContain("/auth/token");
@@ -112,6 +115,7 @@ test("every other page and route under app/, and any address no page has, still 
   // does, one under it, one under the API, and the API's own reads.
   const guarded = [
     ...[...pages, ...routes].filter((address) => !publicAddresses.has(address)),
+    ...EXPLANATION,
     "/nowhere",
     "/methods",
     "/method/x",
@@ -127,12 +131,7 @@ test("every other page and route under app/, and any address no page has, still 
     "/api/v1/nowhere",
   ];
   expect(guarded.length).toBeGreaterThan(10);
-  // A trailing slash is the same page: Next sends it to the address without one, and nowhere else.
-  for (const { href } of PUBLIC_LINKS) {
-    const slash = await request.get(`${ORIGIN}${href}/`, { maxRedirects: 0 });
-    expect(slash.status(), `${href}/`).toBe(308);
-    expect(new URL(slash.headers()["location"], ORIGIN).pathname, `${href}/`).toBe(href);
-  }
+  for (const address of EXPLANATION) expect(publicAddresses.has(address), address).toBe(false);
   for (const address of guarded) {
     const response = await request.get(`${ORIGIN}${address}`, { maxRedirects: 0 });
     if (SCRIPT.test(address)) {
@@ -149,37 +148,23 @@ test("every other page and route under app/, and any address no page has, still 
   expect(sent.status()).toBe(401);
 });
 
-test("the public pages load nothing that needs sign-in, and show no school's ID", async ({ page }) => {
-  for (const { href } of PUBLIC_LINKS) {
-    const asked: string[] = [];
-    const listen = (req: { url(): string }) => asked.push(new URL(req.url()).pathname);
-    page.on("request", listen);
-    const response = await page.goto(`${ORIGIN}${href}`);
-    expect(response?.status(), href).toBe(200);
-    expect(new URL(page.url()).pathname, href).toBe(href);
-    await page.waitForLoadState("networkidle");
-    page.off("request", listen);
-    expect(
-      asked.filter((p) => SCRIPT.test(p) || p.startsWith("/screening") || p.startsWith("/explore")),
-      href
-    ).toEqual([]);
-    expect(await page.content(), href).not.toMatch(/PNG-SEC-/i);
-  }
+test("the sign-in page loads nothing that needs sign-in, and shows no school's ID", async ({ page }) => {
+  const asked: string[] = [];
+  page.on("request", (req) => asked.push(new URL(req.url()).pathname));
+  const response = await page.goto(`${ORIGIN}/sign-in`);
+  expect(response?.status()).toBe(200);
+  await page.waitForLoadState("networkidle");
+  expect(
+    asked.filter((p) => SCRIPT.test(p) || p.startsWith("/screening") || p.startsWith("/explore"))
+  ).toEqual([]);
+  expect(await page.content()).not.toMatch(/PNG-SEC-/i);
 });
 
-test("the homepage's footer and the sign-in page link to every public page", async ({ page }) => {
-  await page.goto(`${ORIGIN}/`);
-  const footer = page.getByRole("contentinfo");
-  for (const link of PUBLIC_LINKS)
-    await expect(footer.getByRole("link", { name: link.label, exact: true })).toHaveAttribute(
-      "href",
-      link.href
-    );
+test("the sign-in page links to no page a signed-out reader cannot open", async ({ page }) => {
   await page.goto(`${ORIGIN}/sign-in`);
-  const more = page.getByRole("navigation", { name: SIGN_IN.moreLabel });
-  for (const link of PUBLIC_LINKS)
-    await expect(more.getByRole("link", { name: link.label, exact: true })).toHaveAttribute(
-      "href",
-      link.href
-    );
+  const hrefs = await page
+    .locator("a[href]")
+    .evaluateAll((links) => links.map((a) => a.getAttribute("href") ?? ""));
+  const internal = hrefs.filter((href) => href.startsWith("/") && !href.startsWith("//"));
+  for (const href of internal) expect(PUBLIC_PAGE_PATHS, href).toContain(new URL(href, ORIGIN).pathname);
 });

@@ -24,8 +24,6 @@ export const SIGN_IN = Object.freeze({
   checking: "Checking the code",
   /** Back to the first step, with the email filled in. */
   restart: "Get a new code or use another email",
-  /** Names the links under the card to the pages anyone can read: the method, about and privacy. */
-  moreLabel: "About this site",
   /** Under the form, when the site cannot send codes yet. */
   unavailable: "Signing in is not available until the site is set up.",
   /** By the `error` the page is opened with. */

@@ -375,7 +375,7 @@ The site's words must say who can see the list, so check them in the release tha
 They are in `apps/web/lib/home/pages.ts` (the method note, "Who can see the list" and the privacy page), `apps/web/lib/home/changes.ts` and `docs/technical-guide/chapters`.
 
 Sign-in keeps `/screening`, `/explore` and every `/api/v1` read behind an allowlisted Supabase session.
-`/`, `/healthz` on the web and `GET /` on the API stay public.
+Since 2026-12-09 every page needs it too, the homepage and the technical guide included; only `/sign-in`, `/auth/callback`, `/healthz` and `robots.txt` on the web and `GET /` on the API stay public.
 The homepage loses its counts, because it reads them from the API without a token (`apps/web/lib/home/counts.ts`).
 [Frontend authentication](authentication.md) explains each setting.
 
