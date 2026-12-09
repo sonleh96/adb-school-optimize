@@ -5,10 +5,18 @@ Labels in quotation marks are the words on screen.
 The pictures show the app running on invented schools with a blank background map, so their counts differ from the real list.
 Some of the invented schools have a range of ranks, which no school on the real list has today.
 
-## Open the site
+## Open the site and sign in
 
-Go to <https://adb-school-optimize.vercel.app> and choose "Open the list".
-Everything on the site is open to anyone, and there is no account or password.
+Go to <https://adb-school-optimize.vercel.app>.
+Anyone can read the homepage and the other public pages; the list and the charts need a sign-in.
+
+1. Choose "Open the list". The sign-in page opens.
+2. Type your address under "Work email" and choose "Email me a code".
+3. Type the code from the email within 15 minutes and choose "Sign in".
+
+There is no password.
+If the page says that your email does not have access yet, ask the project team to add you.
+"Get a new code or use another email" starts again, and "Sign out" is at the top right of the list.
 
 On a first visit a "Start here" panel offers short guides that point at parts of the screen.
 Choose "Explore on my own" to close it and "Show guides" to bring it back.
@@ -121,7 +129,7 @@ Choosing a province moves the map to it.
 ## Look at the charts
 
 "Charts of all schools" is linked above the list.
-The page answers five questions: how schools compare on each part of school need, how stable the list is, what puts a school in the top 20, where the schools are, and which provinces have schools in the top 20.
+The page answers four questions: how schools compare on each part of school need, how stable the list is, what puts a school in the top 20, and where the schools are, with how many of each province's schools are in the top 20.
 Pick a school under "Mark a school" to highlight it in every chart that holds it.
 "Show the numbers" under a chart gives the same information as a table.
 
@@ -145,7 +153,7 @@ For a school in the random-weight test, it also shows how often the school staye
 
 Choose "Download or print the list".
 The panel follows the province, district and name you have chosen, and [](#tbl:app-downloads) says what each choice gives.
-"Copy link" copies an address that opens the same screen, filters included, for anyone who has it.
+"Copy link" copies an address that opens the same screen, filters included; the person who receives it must sign in.
 
 | Choose | You get | What is in it |
 |:-----------------------|:---------------|:-----------------------------------------------|
@@ -155,7 +163,7 @@ The panel follows the province, district and name you have chosen, and [](#tbl:a
 | "Download the saved views" | JSON file | The name and link of each saved view, with the method record of the rules they use. |
 | "Print this school", on its card | One page | The school's rank, main reasons, what its record leaves open, and a link back to its card. |
 
-Table: What each download and printout contains. The files name real schools, and the research file gives their locations, so keep the opening lines with any file you pass on. {#tbl:app-downloads}
+Table: What each download and printout contains. The files name real schools, and the research file gives their locations, so share them with the same care as the list. {#tbl:app-downloads}
 
 For a meeting, choose "Show guides" and find "Saved views for meetings".
 "Save this view" keeps the current screen under a name you type, and "Presentation mode" steps through your views.
@@ -171,5 +179,5 @@ The app itself sends and stores nothing, and the list does not change until the 
 
 ## Read the public pages
 
-The footer of every public page links to the others, which explain the list and hold no single school's data.
+The footer of every public page links to the others, which need no sign-in and hold no single school's data.
 Check "What changed" when an old printout disagrees with the screen: it lists changes by date and marks each one "Moves the list" or "Same list".

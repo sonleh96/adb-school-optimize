@@ -1,8 +1,8 @@
 # RISE-PNG release runbook
 
 This runbook covers local verification, production releases, rollback, and the first-hour performance check for RISE-PNG.
-Production is meant to run with sign-in off: on 2026-12-08 the owner decided that the list, the charts and their data are open to everyone.
-Sign-in was on from 2026-12-01 until that change, and `AUTH_REQUIRED` on Cloud Run and Vercel still switches it.
+Production runs with sign-in on: ADB asked for it on 2026-12-09.
+Sign-in was on from 2026-12-01, off from 2026-12-08 to 2026-12-09, and `AUTH_REQUIRED` on Cloud Run and Vercel switches it.
 [Turn sign-in off](#turn-sign-in-off) and [Turn sign-in on](#turn-sign-in-on) have the steps, and the release steps that apply only with sign-in on say so.
 
 ## Release gates
@@ -361,7 +361,8 @@ An open web in front of an API with sign-in on shows an error to everyone.
    The build reads the homepage's counts from the open API, so they come back with it.
 7. Check the web in a private window: `/screening` and `/explore` load their data, and `/sign-in?next=%2Fexplore` goes to `/explore`.
    Then open `/screening` in a browser that was signed in: the list loads and "Sign out" is gone.
-8. Check that the words match: the privacy page, "Who can see the list" on the about page, the note on the method page, What changed and the technical guide say the list is open.
+8. Check that the words match: the privacy page, "Who can see the list" on the about page, the note on the method page, What changed and the technical guide must say the list is open.
+   Since 2026-12-09 they say sign-in is needed, so change them in the release that turns sign-in off.
 
 The accounts made while sign-in was on stay in Supabase.
 [Frontend authentication](authentication.md#while-sign-in-is-off) says what to do with them.
@@ -370,7 +371,7 @@ To go back, follow [Turn sign-in on](#turn-sign-in-on), web first.
 
 ### Turn sign-in on
 
-The site's words say the list is open to everyone, so change them in the release that turns sign-in on.
+The site's words must say who can see the list, so check them in the release that turns sign-in on; since 2026-12-09 they say sign-in is needed.
 They are in `apps/web/lib/home/pages.ts` (the method note, "Who can see the list" and the privacy page), `apps/web/lib/home/changes.ts` and `docs/technical-guide/chapters`.
 
 Sign-in keeps `/screening`, `/explore` and every `/api/v1` read behind an allowlisted Supabase session.

@@ -15,15 +15,9 @@ import { EXPLORE } from "../lib/screening/copy/explore";
 import { expect, test } from "./screening-helpers";
 
 /** The page's sections, in its order, by the region each marks itself with. */
-const SECTIONS = ["compare", "stability", "drivers", "province", "province-map"];
+const SECTIONS = ["compare", "stability", "drivers", "province"];
 /** Each section's question, by the id a link to it names: fixed words, never a generated id. */
-const IDS = [
-  "explore-compare",
-  "explore-stability",
-  "explore-drivers",
-  "explore-province",
-  "explore-province-map",
-];
+const IDS = ["explore-compare", "explore-stability", "explore-drivers", "explore-province"];
 
 test("lists every question of the page, in its order, and links to each", async ({ page }) => {
   await page.goto("/explore");

@@ -9,7 +9,6 @@ import { readHomeCounts } from "@/lib/home/counts";
 import { HIDE_FAILED_PICTURES } from "@/lib/home/hideFailedPictures";
 import { LAYOUT } from "@/lib/screening/copy/words";
 import orbit from "@/public/images/png-from-orbit.webp";
-import provinces from "@/public/images/png-provinces.svg";
 import toolDesktop from "@/public/images/tool-desktop.webp";
 import toolRows from "@/public/images/tool-phone-rows.webp";
 import toolPhone from "@/public/images/tool-phone.webp";
@@ -308,13 +307,7 @@ export default async function HomePage() {
           </div>
         </section>
 
-        <section
-          id="research"
-          className={`${styles.band} ${styles.paper} ${styles.aboutBand}`}
-          aria-labelledby="home-research"
-        >
-          {/* The country and its 22 provinces, drawn faint behind the study, with no school on it. */}
-          <Picture className={styles.mapBackdrop} src={provinces} alt={DECORATIVE} />
+        <section id="research" className={`${styles.band} ${styles.paper}`} aria-labelledby="home-research">
           <div className={`${styles.wrap} ${styles.aboutGrid}`}>
             <div>
               <p className={styles.eyebrow}>{HOME.research.eyebrow}</p>

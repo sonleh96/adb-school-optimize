@@ -207,8 +207,9 @@ export const HOME = Object.freeze({
   },
 
   // The pictures. The screenshots show the tool running on its test data, whose schools are all made up. The view
-  // from orbit and the province map are not the project's own, so each carries its source's credit, linked to the
-  // source's page, as their licences ask; public/images/CREDITS.md holds the full terms.
+  // from orbit is not the project's own, so it carries its source's credit, linked to the source's page, as its
+  // licence asks; public/images/CREDITS.md holds the full terms. No picture draws a border: ADB asked for none on any
+  // map of the site (9 December 2026).
   images: {
     // The hero's screenshot: the whole tool on a wide screen, the list's first rows on a phone. True of both.
     tool: "The list in RISE-PNG, with each school's main reason.",
@@ -220,10 +221,6 @@ export const HOME = Object.freeze({
       {
         text: "Image: NASA Blue Marble Next Generation, via Wikimedia Commons.",
         href: "https://commons.wikimedia.org/wiki/File:Papua_New_Guinea_BMNG.png",
-      },
-      {
-        text: "Boundaries: World Bank Official Boundaries, CC BY 4.0.",
-        href: "https://datacatalog.worldbank.org/search/dataset/0038272",
       },
     ],
   },

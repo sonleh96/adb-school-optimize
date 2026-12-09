@@ -1,5 +1,5 @@
 /**
- * With sign-in off, as production runs since 8 December 2026, anyone can open the list, the charts and their data.
+ * With sign-in off, as production ran from 8 to 9 December 2026, anyone can open the list, the charts and their data.
  * The shared app server runs that way. Failure modes, each with its test:
  *  1. The list or the charts ask a first-time reader to sign in, or load no data; or the site sets a cookie the
  *     privacy page does not name                                          -> "a first-time reader opens..."

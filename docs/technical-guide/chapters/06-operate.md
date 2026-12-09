@@ -168,8 +168,8 @@ Follow `docs/release-runbook.md`, which has every command; this is its outline.
 1. Wait for every CI check to pass, write down what is live now, and back up the database.
 2. Apply any new files in `infra/sql`, in order.
 3. Deploy the new API copy without traffic.
-4. Run the runbook's checks on the new copy before going further. One of them is that it answers without a sign-in.
-5. Build a web preview against that copy, and open the list, the map, a school and a download.
+4. Run the runbook's access checks on the new copy before going further. The request needs an access token, which the release runbook says how to get.
+5. Build a web preview against that copy, sign in, and open the list, the map, a school and a download.
 6. Move the API traffic, then merge to `main`. Vercel publishes every push to `main`, so the merge is the web release.
 7. Watch errors and response times for the first hour.
 
@@ -183,7 +183,7 @@ Most upkeep is small and regular, and [](#tbl:operate-maintenance) lists it.
 |:-----------------|:---------------------------------------------------------------------------------|
 | Monthly | Run `npm audit --omit=dev` in `apps/web`, update the packages and let CI test them. Refresh the pinned Python packages with the command at the top of `services/api/requirements.lock`, adding `--upgrade`. |
 | Each release | Finish the runbook's clean-up steps. |
-| Staff changes | Change the database password if an operator leaves. With sign-in on, also update the email allowlist on both the web app and the API. |
+| Staff changes | Update the email allowlist on both the web app and the API, and change the database password if an operator leaves. |
 | Turning sign-in on or off | Follow the release runbook, and read `docs/authentication.md` before changing any setting of the sign-in service. |
 | API changes | If an answer changes shape, regenerate the recorded answers with `services/api/scripts/generate_screening_fixtures.py`, which needs a local database. |
 | Always | Keep the school table, the ID file, the saved extracts and the study's output tables backed up together. Without them a version cannot be rebuilt. |
@@ -236,8 +236,8 @@ Such an input gives every school with a value 0.5 and separates none of them, wh
 | Location inputs, for the same year and the same distances | The environment and district tables, or an extract | Analyst |
 | Weights and the main rule | As in the section above | Programme owners |
 | File paths and column names | `SOURCE_FILES` and `load_core_data.py` | Developer |
-| Country name, province map, starting map view and explanatory text | `apps/web/lib`, `apps/web/public/images`, `MapCanvas.tsx` | Developer, with local reviewers |
-| Accounts, web address, and whether to turn sign-in on | Vercel, Cloud Run and Supabase settings | Host organisation |
+| Country name, starting map view and explanatory text | `apps/web/lib`, `apps/web/public/images`, `MapCanvas.tsx` | Developer, with local reviewers |
+| Accounts, web address and email allowlist | Vercel, Cloud Run and Supabase settings | Host organisation |
 
 Table: What a team replaces to use the method in another country. {#tbl:operate-country}
 

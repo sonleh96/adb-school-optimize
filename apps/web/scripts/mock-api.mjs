@@ -181,11 +181,27 @@ async function route(request, response) {
   const url = new URL(request.url ?? "/", `http://127.0.0.1:${port}`);
   if (url.pathname === "/healthz") return json(response, { status: "ok" });
   if (url.pathname === "/api/v1/test/basemap-style.json") {
-    // A tile-less basemap, so the browser tests never depend on CARTO.
+    // A tile-less basemap, so the browser tests never depend on CARTO. Its two lines are named as CARTO's styles name
+    // the national and provincial borders, which the map must never draw (e2e/screening-no-borders.spec.ts).
+    const line = {
+      type: "Feature",
+      properties: {},
+      geometry: {
+        type: "LineString",
+        coordinates: [
+          [141, -2.6],
+          [141, -9.1],
+        ],
+      },
+    };
     return json(response, {
       version: 8,
-      sources: {},
-      layers: [{ id: "background", type: "background", paint: { "background-color": "#ece9e2" } }],
+      sources: { lines: { type: "geojson", data: { type: "FeatureCollection", features: [line] } } },
+      layers: [
+        { id: "background", type: "background", paint: { "background-color": "#ece9e2" } },
+        { id: "boundary_country_inner", type: "line", source: "lines", paint: { "line-color": "#c9c5bb" } },
+        { id: "boundary_state", type: "line", source: "lines", paint: { "line-color": "#c9c5bb" } },
+      ],
     });
   }
   if (url.pathname === "/api/v1/submissions" && request.method === "POST")

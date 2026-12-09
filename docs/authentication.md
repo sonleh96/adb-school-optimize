@@ -1,7 +1,8 @@
 # Frontend authentication
 
-Sign-in is optional, and production is meant to run without it: on 2026-12-08 the owner decided that the list, the charts and their data are open to everyone.
-`AUTH_REQUIRED` turns it on or off, on the web and the API; [the release runbook](release-runbook.md#turn-sign-in-off) has the steps.
+Production runs with sign-in on.
+It was on from 2026-12-01, off from 2026-12-08, and on again from 2026-12-09, when ADB asked for it back.
+`AUTH_REQUIRED` turns it on or off, on the web and the API; [the release runbook](release-runbook.md#turn-sign-in-on) has the steps.
 
 With sign-in on, RISE-PNG signs readers in with a 6-digit code that Supabase emails them, and checks the email allowlist before sending a code and again once the code is checked.
 The browser does not receive the Supabase key.
@@ -17,7 +18,7 @@ Session cookies from before do no harm: the proxy and the API answer without rea
 The app makes no sign-in call to Supabase, so "Allow new users to sign up" can be off.
 Turn it back on before turning sign-in on.
 
-Accounts from 2026-12-01 to 2026-12-08 stay in Supabase until someone deletes them.
+Accounts stay in Supabase until someone deletes them.
 The privacy page says readers can ask for that.
 To do it, delete the user under Authentication, Users in the Supabase dashboard.
 

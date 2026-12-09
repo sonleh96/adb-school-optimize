@@ -432,7 +432,7 @@ export function buildTerms(
     layers: {
       technical: "Map layers",
       label: "Map layers",
-      line: "Choose what the map draws: schools, boundaries and context layers.",
+      line: "Choose which schools the map draws, and whether the first ones carry their numbers.",
       help: "Layers change the picture only. They do not change any score or rank in the list.",
       where: "Layers button on the map bar",
     },

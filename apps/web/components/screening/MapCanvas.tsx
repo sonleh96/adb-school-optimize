@@ -90,6 +90,8 @@ declare global {
     __screeningMapTest?: {
       /** Viewport coordinates of a school's mark, or null when it is not on the map. */
       project: (key: SchoolKey) => { x: number; y: number } | null;
+      /** The ids of the basemap's layers that draw, once its style has loaded. */
+      shownLayers: () => string[] | null;
     };
   }
 }
@@ -135,11 +137,17 @@ function Overlay(props: MapLibreOverlayProps) {
   return null;
 }
 
-/** Quiet the basemap so the marks carry the map: no roads or buildings, soft water, muted place names. */
+/**
+ * Quiet the basemap so the marks carry the map: no roads or buildings, soft water, muted place names. It draws no
+ * border, national or provincial: ADB asked for none on any map of the site (9 December 2026), so every layer of the
+ * style's boundary data goes, whatever its name.
+ */
 function calmBasemap(map: MapLibreMap) {
   const style = map.getStyle();
   const hidden =
-    /^(road|tunnel|bridge|rail|aeroway|building|housenumber|roadname|poi|landuse|landcover|park|boundary_county|boundary_state|waterway|water_shadow|place_hamlet|place_suburbs|place_villages|place_country|place_state|place_continent)/;
+    /^(road|tunnel|bridge|rail|aeroway|building|housenumber|roadname|poi|landuse|landcover|park|boundary|waterway|water_shadow|place_hamlet|place_suburbs|place_villages|place_country|place_state|place_continent)/;
+  const border = (layer: (typeof style.layers)[number]) =>
+    "source-layer" in layer && /^(boundary|boundaries|admin)/.test(layer["source-layer"] ?? "");
   const paint = (
     id: string,
     name: Parameters<MapLibreMap["setPaintProperty"]>[1],
@@ -148,11 +156,10 @@ function calmBasemap(map: MapLibreMap) {
     if (map.getLayer(id)) map.setPaintProperty(id, name, value);
   };
   for (const layer of style.layers) {
-    if (hidden.test(layer.id)) map.setLayoutProperty(layer.id, "visibility", "none");
+    if (hidden.test(layer.id) || border(layer)) map.setLayoutProperty(layer.id, "visibility", "none");
   }
   paint("background", "background-color", LAND_COLOUR);
   paint("water", "fill-color", WATER_COLOUR);
-  for (const id of ["boundary_country_outline", "boundary_country_inner"]) paint(id, "line-color", "#c9c5bb");
   for (const layer of style.layers) {
     if (layer.type !== "symbol") continue;
     if (layer.id.startsWith("watername")) {
@@ -381,6 +388,14 @@ export default function MapCanvas({
         const point = map.project([school.lon, school.lat]);
         const rect = container.getBoundingClientRect();
         return { x: rect.left + point.x, y: rect.top + point.y };
+      },
+      shownLayers: () => {
+        const map = mapRef.current?.getMap();
+        if (!map?.loaded()) return null;
+        return map
+          .getStyle()
+          .layers.filter((layer) => map.getLayoutProperty(layer.id, "visibility") !== "none")
+          .map((layer) => layer.id);
       },
     };
     return () => {

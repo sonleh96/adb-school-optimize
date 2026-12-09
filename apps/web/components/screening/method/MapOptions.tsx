@@ -87,7 +87,6 @@ export function LayersPanel({
   };
   const groups: { title: string; layers: MapLayer[] }[] = [
     { title: method.layers.groups.Schools, layers: ["ranked", "numerals", "range", "queue"] },
-    { title: method.layers.groups.Boundaries, layers: ["provinces", "districts"] },
   ];
   const q = query.trim().toLowerCase();
   const shown = groups
