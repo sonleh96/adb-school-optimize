@@ -2,8 +2,9 @@
  * The words of the public pages beside the homepage: how the list is made, about the tool, and privacy, with the
  * heading of the technical guide, whose text its own build writes (`guide.generated.ts`). They stay
  * open to anyone even when sign-in is on, so none of them holds a school's data: no name, no ID, no point on a map and no score. Counts
- * stand in two places only, the public What changed page (`changes.ts`) and the guide's own text, and only as totals
- * over many schools; the guide's worked example is an invented school. The method page reuses the homepage's summary
+ * stand in three places only, and only as totals over many schools: the public What changed page (`changes.ts`), the
+ * guide's own text, and the method page's leave-one-part-out chart, which counts how many of the first 20 stay
+ * (`omissions.generated.ts`); the guide's worked example is an invented school. The method page reuses the homepage's summary
  * and the tool's own How this works page (`HOW_IT_WORKS` with no counts, so no sentence names a number of schools and
  * the worked example is left out), and the definitions the tool shows beside each input. They pass the same writing
  * guards as the rest of the copy (tests/home/pages.test.ts).
@@ -42,6 +43,8 @@ import { LAYOUT } from "../screening/copy/words";
 import { CHANGES } from "./changes";
 import { HOME, SITE } from "./copy";
 import { GUIDE_FACTS } from "./guide-facts.generated";
+import { omissionWords, type OmissionGroup } from "./omissions";
+import { OMISSIONS } from "./omissions.generated";
 
 const DAY = 24 * 60 * 60;
 /** How long the cookie that carries the address between the two steps lasts, from the code. */
@@ -96,6 +99,14 @@ const FULL = HOW_IT_WORKS.map((section) => ({
   sentences: section.sentences.filter((sentence) => sentence !== SOURCE_LINE),
 }));
 
+/** The words around the leave-one-part-out chart, from its figures. */
+const TESTED = omissionWords(OMISSIONS);
+const testedGroup = (group: OmissionGroup, title: string) => ({
+  group,
+  title,
+  rows: OMISSIONS.rows.filter((row) => row.group === group),
+});
+
 export const METHOD = Object.freeze({
   meta: {
     title: HOME.method.eyebrow,
@@ -129,6 +140,19 @@ export const METHOD = Object.freeze({
     id: "notes",
     title: HOME.method.notesTitle,
     notes: HOME.method.notes,
+  },
+
+  // After the three notes: each part left out in turn, as counts of the first 20 that stay. No school is named.
+  tested: {
+    id: "tested",
+    title: "Leave one part out",
+    statement: TESTED.statement,
+    lead: "To see how much the list rests on each part, the research team left each part out in turn and ranked the schools again. Each row shows how many of the first 20 schools stayed in the first 20.",
+    groups: [testedGroup("need", "Parts of school need"), testedGroup("context", "Other parts")],
+    // Said after each row's count to a screen reader: "Teacher housing: 12 of 20 stay".
+    stay: "stay",
+    countOf: (kept: number, of: number) => `${kept} of ${of}`,
+    note: TESTED.note,
   },
 
   full: {

@@ -11,11 +11,13 @@
  *  3. Text on the deep navy title band is too faint to read        -> "the title band's words ..."
  *  4. The text is not set in Open Sans, or the product's name not in the serif, because a font variable is missing
  *                                                                  -> "the text is set in Open Sans ..."
+ *  5. The method page's leave-one-part-out chart has words fainter than 4.5 to 1, or squares whose outline or fill
+ *     is fainter than 3 to 1, on its panel                          -> "the leave-one-part-out chart ..."
  */
 import type { Page } from "@playwright/test";
 
 import { HOME } from "../lib/home/copy";
-import { PUBLIC_PAGES } from "../lib/home/pages";
+import { METHOD, PUBLIC_PAGES } from "../lib/home/pages";
 import { contrastRatio } from "../lib/screening/contrast";
 import { LAYOUT } from "../lib/screening/copy/words";
 
@@ -242,4 +244,43 @@ test("the text is set in Open Sans and the product's name in the serif, on a pub
   }));
   expect(set.body).toMatch(/Open Sans/);
   expect(set.name).toMatch(/Newsreader/);
+});
+
+test("the leave-one-part-out chart's words read at 4.5 to 1 and its squares show at 3 to 1 on the panel", async ({
+  page,
+}) => {
+  await page.goto(PUBLIC_PAGES.method.href);
+  const rows = page.getByRole("region", { name: METHOD.tested.title }).getByRole("listitem");
+  await expect(rows.first()).toBeVisible();
+  const colours = await rows.evaluateAll((items) => {
+    const panel = getComputedStyle(items[0].closest("ul")!.parentElement!.parentElement!).backgroundColor;
+    return {
+      panel,
+      words: items.flatMap((li) =>
+        [...li.children]
+          .filter((el) => el.getAttribute("aria-hidden") !== "true")
+          .map((el) => getComputedStyle(el).color)
+      ),
+      titles: [...items[0].closest("ul")!.parentElement!.parentElement!.querySelectorAll("h3")].map(
+        (h) => getComputedStyle(h).color
+      ),
+      outlines: items.flatMap((li) =>
+        [...li.querySelectorAll("[aria-hidden=true] > span")].map(
+          (cell) => getComputedStyle(cell).borderTopColor
+        )
+      ),
+      fills: items.flatMap((li) =>
+        [...li.querySelectorAll("[aria-hidden=true] > [data-kept]")].map(
+          (cell) => getComputedStyle(cell).backgroundColor
+        )
+      ),
+    };
+  });
+  expect(colours.words.length).toBeGreaterThan(20);
+  expect(colours.fills.length).toBeGreaterThan(100);
+  const bg = hexOf(colours.panel);
+  for (const fg of new Set([...colours.words, ...colours.titles]))
+    expect(contrastRatio(hexOf(fg), bg), `text ${fg}`).toBeGreaterThanOrEqual(4.5);
+  for (const edge of new Set([...colours.outlines, ...colours.fills]))
+    expect(contrastRatio(hexOf(edge), bg), `square ${edge}`).toBeGreaterThanOrEqual(3);
 });

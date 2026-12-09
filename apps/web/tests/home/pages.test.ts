@@ -6,6 +6,8 @@
  *     quote, a sentence without its full stop                              -> "every string passes..."
  *  2. A page names a school or states a count of schools: the worked example of How this works, which names a real
  *     school when the tool has data, or a sentence built with counts       -> "no page names a school..."
+ *     The method page's leave-one-part-out chart counts how many of the first 20 stay, on purpose; its figures hold
+ *     no school's name (scripts/test_write_method_omissions.py) and tests/home/omissions.test.ts guards its words.
  *  3. A page reads data while it is built or served: a module it imports fetches, or reads the server's settings,
  *     as the homepage's counts do                                          -> "nothing a public page imports..."
  *  4. A page writes words in its source, outside these guards              -> tests/home/page.test.ts
@@ -80,8 +82,11 @@ describe("the public pages' words", () => {
     expect(limits.some((t) => t.startsWith("For example"))).toBe(false);
     for (const [at, text] of ALL) {
       expect(text, at).not.toMatch(/PNG-SEC/i);
-      // A number next to "school" or "record" would be a count: "1,284 schools", "the 16 schools".
-      expect(text, at).not.toMatch(/(?<![\d.])\d[\d,]*(?![\d.,]*\.\d)\s+(?:\w+\s+)?(?:schools?|records?)\b/i);
+      // A number next to "school" or "record" would be a count: "1,284 schools", "the 16 schools". "The first 20
+      // schools" is the cut-off the method page's leave-one-part-out chart counts against, not a count of the data.
+      expect(text, at).not.toMatch(
+        /(?<![\d.])(?<!(?:first|top) )\d[\d,]*(?![\d.,]*\.\d)\s+(?:\w+\s+)?(?:schools?|records?)\b/i
+      );
       // A decimal pair would be a point on a map.
       expect(text, at).not.toMatch(/-?\d{1,3}\.\d{3,}/);
     }

@@ -42,9 +42,13 @@ Table: The weakest inputs and what each does to the primary ranking. {#tbl:weak}
 Air quality deserves the most care.
 When the study replaced its earlier inputs with the 2025 ones, 18 schools entered or left the top 20 or the top 40, and air quality accounted for about 13 of those changes, although it carries only 1/19 of the weight.
 
-Remoteness has the largest effect of any single part we left out.
-Without it, 15 of the top 20 remain and schools move up to 45 places.
-It comes from one recorded category for each school, turned into a number on a scale the team set, so it is worth confirming.
+Leaving out a part of school need moves the list more than leaving out any of the smaller parts.
+Without classrooms, 14 of the top 20 remain, and the whole ranking changes most: the rank correlation falls to 0.784 and schools move up to 62 places.
+Without teacher housing, only 12 remain and schools move up to 63 places, although it adds the least to a typical school's score.
+A few schools have a large housing shortfall, and the part lifts them a long way.
+Without facilities, 17 remain and schools move up to 54 places; without power and water, 18 remain and the largest move is 26 places; without remoteness, 15 remain and the largest move is 45 places.
+Six schools stay in the top 20 whichever part of school need is left out.
+Remoteness comes from one recorded category for each school, turned into a number on a scale the team set, so it is worth confirming.
 
 ## Before acting on the list {#sec-checks}
 

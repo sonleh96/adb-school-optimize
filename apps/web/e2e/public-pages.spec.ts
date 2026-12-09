@@ -72,8 +72,9 @@ test("each entry in the method's contents leads to its section", async ({ page }
   const contents = page.getByRole("navigation", { name: METHOD.contentsLabel });
   const links = contents.getByRole("link");
   const count = await links.count();
-  // What the list can tell, the weights, the three notes, the method in full, its sections, the sources, the contact.
-  expect(count).toBe(METHOD.full.sections.length + 6);
+  // What the list can tell, the weights, the three notes, leave one part out, the method in full, its sections, the
+  // sources, the contact.
+  expect(count).toBe(METHOD.full.sections.length + 7);
   for (let i = 0; i < count; i += 1) {
     const link = links.nth(i);
     const id = (await link.getAttribute("href"))!.slice(1);

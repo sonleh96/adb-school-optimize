@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+"""Write the method page's leave-one-part-out figures from the research team's EXP-23 results.
+
+    python3 scripts/write_method_omissions.py --source <EXP-23 v0.3.0 results folder>
+
+It reads two files from that folder. omission_comparisons.csv gives, for each part left out, how many of the primary
+rule's top 20 stay in the top 20. scenario_school_results.csv gives each school's rank under each scenario, from which
+the script counts the schools that stay in the top 20 whichever part of school need is left out, and checks the first
+file's counts.
+
+It writes apps/web/lib/home/omissions.generated.ts. The method page is public, so the output holds counts only: no
+school's name, district or rank. The script stops and writes nothing when a scenario is missing, a count is outside
+0 to 20, or the two files disagree.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+EXPERIMENT = "EXP-23 v0.3.0"
+TOP = 20
+PRIMARY = "recommended"
+COMPARISONS = "omission_comparisons.csv"
+SCHOOLS = "scenario_school_results.csv"
+OUTPUT = Path(__file__).resolve().parents[1] / "apps/web/lib/home/omissions.generated.ts"
+
+# The chart's rows in order, each with the words the method page already uses for that part (lib/home/copy.ts).
+ROWS = [
+    ("omit_classroom", "need", "Classrooms"),
+    ("omit_teacher_housing", "need", "Teacher housing"),
+    ("omit_facilities", "need", "Facility types"),
+    ("omit_service", "need", "Power and water"),
+    ("omit_locality", "need", "Remoteness"),
+    ("omit_area", "context", "District context"),
+    ("omit_reach", "context", "People within walking distance"),
+    ("omit_aqi", "context", "Air quality"),
+    ("omit_emissions", "context", "Nearby emissions"),
+    ("omit_land", "context", "Land cover"),
+    ("omit_environment", "context", "Air quality, emissions and land cover together"),
+]
+
+
+class SourceError(Exception):
+    """The results cannot give a figure the page can trust."""
+
+
+def read_csv(path: Path) -> list[dict[str, str]]:
+    if not path.is_file():
+        raise SourceError(f"{path} is missing")
+    with path.open(newline="", encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+def kept_counts(comparisons: list[dict[str, str]]) -> dict[str, int]:
+    """Each chart row's top-20 overlap, checked to be a whole number from 0 to 20."""
+    by_id = {row["scenario_id"]: row for row in comparisons}
+    kept = {}
+    for scenario, _, _ in ROWS:
+        if scenario not in by_id:
+            raise SourceError(f"{COMPARISONS} has no row for {scenario}")
+        raw = by_id[scenario].get("top20_overlap", "")
+        try:
+            value = int(raw)
+        except ValueError:
+            raise SourceError(f"{scenario}: top20_overlap {raw!r} is not a whole number") from None
+        if not 0 <= value <= TOP:
+            raise SourceError(f"{scenario}: top20_overlap {value} is outside 0 to {TOP}")
+        kept[scenario] = value
+    return kept
+
+
+def top_sets(schools: list[dict[str, str]]) -> dict[str, set[tuple[str, ...]]]:
+    """The schools in the top 20 under each scenario, keyed by name and place, held in memory only."""
+    tops: dict[str, set[tuple[str, ...]]] = {}
+    seen: dict[str, set[tuple[str, ...]]] = {}
+    for row in schools:
+        if row.get("condition_eligible") != "True":
+            continue
+        scenario = row["scenario_id"]
+        key = (row["School Name"], row["Province"], row["District"], row["Locality"])
+        if key in seen.setdefault(scenario, set()):
+            raise SourceError(f"{SCHOOLS}: two eligible rows share a school under {scenario}")
+        seen[scenario].add(key)
+        rank = row.get("rank_point_complete_cohort", "")
+        if rank and int(rank) <= TOP:
+            tops.setdefault(scenario, set()).add(key)
+    for scenario in [PRIMARY, *(s for s, _, _ in ROWS)]:
+        if len(tops.get(scenario, ())) != TOP:
+            raise SourceError(
+                f"{SCHOOLS}: {scenario} has {len(tops.get(scenario, ()))} schools in the top {TOP}"
+            )
+    return tops
+
+
+def figures(comparisons: list[dict[str, str]], schools: list[dict[str, str]]) -> tuple[list[dict], int]:
+    """The chart's rows and the count that stays under every school need row."""
+    kept = kept_counts(comparisons)
+    tops = top_sets(schools)
+    primary = tops[PRIMARY]
+    for scenario, value in kept.items():
+        recount = len(primary & tops[scenario])
+        if recount != value:
+            raise SourceError(f"{scenario}: {COMPARISONS} says {value} stay, {SCHOOLS} gives {recount}")
+    need = [s for s, group, _ in ROWS if group == "need"]
+    stay = len(primary.intersection(*(tops[s] for s in need)))
+    rows = [{"id": s, "group": g, "label": label, "kept": kept[s], "of": TOP} for s, g, label in ROWS]
+    return rows, stay
+
+
+def render(rows: list[dict], stay: int, hashes: dict[str, str]) -> str:
+    lines = [
+        "// GENERATED by scripts/write_method_omissions.py from the research team's results. Do not edit: run the script",
+        "// again, as its docstring says.",
+        f"// Experiment: {EXPERIMENT}.",
+        *(f"// {name} sha256 {digest}" for name, digest in hashes.items()),
+        'import type { Omissions } from "./omissions";',
+        "",
+        "export const OMISSIONS: Omissions = Object.freeze({",
+        f"  experiment: {json.dumps(EXPERIMENT)},",
+        "  rows: Object.freeze([",
+        *(
+            f"    Object.freeze({{ id: {json.dumps(r['id'])}, group: {json.dumps(r['group'])}, "
+            f"label: {json.dumps(r['label'])}, kept: {r['kept']}, of: {r['of']} }}),"
+            for r in rows
+        ),
+        "  ]),",
+        f"  stayWhateverNeedPartIsLeftOut: {stay},",
+        "} as const);",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("--source", required=True, type=Path, help="the EXP-23 results folder")
+    parser.add_argument("--output", type=Path, default=OUTPUT, help=argparse.SUPPRESS)
+    args = parser.parse_args(argv)
+    try:
+        paths = {name: args.source / name for name in (COMPARISONS, SCHOOLS)}
+        comparisons, schools = read_csv(paths[COMPARISONS]), read_csv(paths[SCHOOLS])
+        rows, stay = figures(comparisons, schools)
+    except SourceError as error:
+        print(f"write_method_omissions: {error}; nothing written", file=sys.stderr)
+        return 1
+    hashes = {name: hashlib.sha256(path.read_bytes()).hexdigest() for name, path in paths.items()}
+    args.output.write_text(render(rows, stay, hashes), encoding="utf-8")
+    print(f"wrote {args.output}: {len(rows)} rows, {stay} stay whichever part of school need is left out")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
