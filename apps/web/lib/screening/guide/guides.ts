@@ -1,5 +1,5 @@
 /**
- * The five guides, step by step: what each step says, the workspace state it sets, and the regions its ring points
+ * The six guides, step by step: what each step says, the workspace state it sets, and the regions its ring points
  * at. Every word is the copy system's (the guide copy, loaded with `later()`, and the bound copy); every school a step
  * names is a teaching school chosen by role (roles.ts), or the school the person selected when the step follows the
  * selection.
@@ -114,6 +114,8 @@ const para = (value: string | Segments, lead?: string): Paragraph => ({
 const row = (key: string) => `[data-school-key="${key.replace(/["\\]/g, "\\$&")}"]`;
 const region = (name: string) => `[data-region="${name}"]`;
 const CARD = [region("inspector-place"), region("inspector-why")];
+/** What the panel shows for a school whose form the reader left, or finished. */
+const IN_PLACE_OF_FORM = [region("draft-offer"), region("own-result"), region("sender")];
 const firstSentences = (value: string, n: number) =>
   value
     .split(/(?<=\.) /)
@@ -159,6 +161,8 @@ export function subjectOf(ctx: GuideContext, guide: GuideId): CopySchool | null 
       return roles.missing;
     case "q5":
       return ctx.example;
+    case "q6":
+      return roles.missing;
   }
 }
 
@@ -176,6 +180,7 @@ export function follows(ctx: GuideContext, guide: GuideId, key: string, school: 
     case "q3.map":
       return school.cohort === "interval";
     case "q4.school":
+    case "q6.fill":
       return school.cohort === "queue";
     default:
       return false;
@@ -432,6 +437,45 @@ export function stepView(
         patch: { rule: PRIMARY_RULE, compare: SENSITIVITY_RULE, rules: true },
         targets: [[region("rule-switch")]],
         scroll: "top",
+      };
+    // Guide 6 shows the panel itself. What the reader has there already comes first: a form they left, a rank or the
+    // step that asks who is sending takes the form's place, so each ring takes in whichever of them shows.
+    case "q6.start":
+      return {
+        ...base,
+        title: staticTitle,
+        body: call<string[]>(sc.body, roles.incomplete.length > 0).map((line) => para(line)),
+        patch: { fill: "open" },
+        targets: [[region("fill-open")], [region("fill-start")]],
+      };
+    case "q6.fill":
+      return {
+        ...base,
+        title: subject ? GUIDE_SEGMENTS.fillTitle(name) : staticTitle,
+        body: call<string[]>(sc.body).map((line) => para(line)),
+        patch: subject ? { view: "queue", school: subject.id, fill: "open" } : { fill: "open" },
+        targets: [[region("school-form"), ...IN_PLACE_OF_FORM]],
+      };
+    case "q6.add":
+      return {
+        ...base,
+        title: staticTitle,
+        body: call<string[]>(sc.body).map((line) => para(line)),
+        patch: { fill: "new" },
+        // The last one is what the panel scrolls to.
+        targets: [[...IN_PLACE_OF_FORM, `${region("school-form")} > section:first-of-type`]],
+        scroll: "target",
+      };
+    case "q6.send":
+      return {
+        ...base,
+        title: staticTitle,
+        body: call<string[]>(sc.body).map((line) => para(line)),
+        patch: { fill: "new" },
+        targets: [
+          [region("draft-offer"), region("sender"), `${region("fill-send")}, ${region("fill-submit")}`],
+        ],
+        scroll: "target",
       };
     default:
       throw new Error(`No guide step ${id}`);

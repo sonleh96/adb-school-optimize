@@ -1,4 +1,5 @@
 /** Guide copy for task-first guidance: titles, "On screen" and "Try it" lines, and the rail's own words. */
+import { FILL_LABELS } from "./fill-labels";
 import { SMALL, capitalise, ordinal, plural } from "./format";
 import { countWord } from "./counts";
 import { IDEAS } from "./ideas";
@@ -25,6 +26,7 @@ const orderBody = (who: Segments, a: Segments, aPlace: string, b: Segments, bPla
 const mapBody = (who: Segments): Segments =>
   seg`The map draws it without the blue used for ranks in the list, so ${who} never looks like it has one rank.`;
 const schoolTitle = (who: Segments): Segments => seg`What ${who} is missing`;
+const fillTitle = (who: Segments): Segments => seg`Fill in the details of ${who}`;
 const rangesBody = (who: Segments): Segments => seg`The example under it follows ${who} under both methods.`;
 
 /** The same lines with each school's name marked, for a screen that sets names apart. `names` are plain names. */
@@ -36,6 +38,7 @@ export const GUIDE_SEGMENTS = Object.freeze({
     orderBody([nameSegment(name)], [nameSegment(a)], aPlace, [nameSegment(b)], bPlace),
   mapBody: (name: string) => mapBody([nameSegment(name)]),
   schoolTitle: (name: string) => schoolTitle([nameSegment(name)]),
+  fillTitle: (name: string) => fillTitle([nameSegment(name)]),
   rangesBody: (name: string) => rangesBody([nameSegment(name)]),
 });
 
@@ -58,7 +61,7 @@ export const GUIDE = Object.freeze({
   hide: "Hide the guides",
   // The compact Start here card on narrow screens: one line on what the guides are, and the control that unfolds them.
   startShort: (n: number) =>
-    `${capitalise(countWord(n))} short ${plural(n, "guide shows", "guides show")} how to read this screen.`,
+    `${capitalise(countWord(n))} short ${plural(n, "guide shows", "guides show")} how to use this screen.`,
   // The compact card's dismiss, worded as a final choice so it is not read as the twin of Open the guides.
   dismissCompact: "No thanks",
   dismissCompactAria: "No thanks, hide the guides",
@@ -264,6 +267,54 @@ export const GUIDE = Object.freeze({
             onScreen: "The line above the list that says how it is ordered",
             tryIt: (label: string) =>
               `Choose "${label}" to see the earlier method, which also counts the urgency rating. "See the full comparison" opens the method details.`,
+          },
+        ],
+      },
+      {
+        // What this guide quotes are the panel's own labels (your-schools.ts); a test holds the two together.
+        id: "q6",
+        title: "How to add or complete a school",
+        sub: "Fill in missing details, or suggest a school from outside the study",
+        steps: [
+          {
+            key: "start",
+            title: "Choose a school, or add a new one",
+            onScreen: "The panel where you choose a school",
+            body: (queue: boolean) => [
+              `"${FILL_LABELS.open}", the dark blue button, opens this panel.`,
+              `${
+                queue ? "If the study has the school but the list does not, choose it here. " : ""
+              }If the study does not have the school, choose "Add a school from outside the study".`,
+            ],
+          },
+          {
+            key: "fill",
+            title: (name: string) => textOf(fillTitle([name])),
+            onScreen: "The form for this school",
+            body: [
+              "The form opens with what the study's record holds. It marks each detail that is missing or needs checking.",
+              "Fill in every box. If you do not know a detail, ask the school first.",
+            ],
+            tryIt: "Select another empty ring on the map. This step follows your choice.",
+          },
+          {
+            key: "add",
+            title: "Add a school from outside the study",
+            onScreen: "The form for a new school",
+            body: [
+              "Give the school's name, province and district. Then fill in its classrooms, teachers, facilities, power, water and remoteness.",
+              "The form does not ask for a point on the map, so the map does not show the school.",
+            ],
+          },
+          {
+            key: "send",
+            title: "See its rank, then send it",
+            onScreen: "The button at the end of the form",
+            body: [
+              '"See the rank" shows the rank the school would have. It stays in your browser unless you send it.',
+              'Under the rank, "Send to the research team" asks for your name, email and organisation, so the team can check the details with you.',
+              "Sending does not change the list or the map. The team checks the details first.",
+            ],
           },
         ],
       },

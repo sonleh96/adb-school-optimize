@@ -18,14 +18,13 @@ import { checkSender, senderStore } from "@/lib/your-schools/sender";
 import { ownSchoolsStore, sameEntry } from "@/lib/your-schools/store";
 import { sendSchool, sendings } from "@/lib/your-schools/submit";
 
-import { useActed } from "../guide/GuidanceProvider";
 import base from "../screening.module.css";
 import { useWorkspaceState, useWorkspaceStore } from "../WorkspaceProvider";
 import { ResultView } from "./ResultView";
 import { SchoolForm } from "./SchoolForm";
 import { SenderStep } from "./SenderStep";
 import { FillFrame } from "./slot";
-import { StartView } from "./StartView";
+import { StartView, useTakesFocus } from "./StartView";
 import css from "./fill.module.css";
 
 const { start: START, kept: KEPT, result: RESULT, sender: SENDER } = YOUR_SCHOOLS;
@@ -306,9 +305,9 @@ function OneSchool({
   };
   // Focus goes to the heading of what has just appeared, but not on a page that opened with the panel.
   const heading = useRef<HTMLHeadingElement>(null);
-  const acted = useActed();
+  const takesFocus = useTakesFocus();
   useEffect(() => {
-    if (acted()) heading.current?.focus();
+    if (takesFocus()) heading.current?.focus();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once for each view that appears.
   }, [view]);
   // The step leaves once the school is sent. A link, or a reload after the school was removed, can ask for it where

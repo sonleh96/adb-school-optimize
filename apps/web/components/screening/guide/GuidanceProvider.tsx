@@ -170,6 +170,8 @@ export interface GuidanceFrame {
   readonly railOpen: boolean;
   /** A guide step is showing: in the narrow layout it takes the map band, whichever of List and Map was chosen. */
   readonly stepping: boolean;
+  /** Guide 6 is showing: its steps explain the panel that completes a school, so a narrow screen shows both. */
+  readonly filling: boolean;
   readonly page: boolean;
   readonly glossary: boolean;
 }
@@ -182,6 +184,7 @@ export function useGuidanceFrame(width: number): GuidanceFrame {
     rail: attached ? railWidth(width, railOpen, state.present && isStepping(state.rail)) : null,
     railOpen,
     stepping: isStepping(state.rail),
+    filling: state.rail.kind === "step" && state.rail.guide === "q6",
     page: state.page !== null,
     glossary: state.gloss.open,
   };

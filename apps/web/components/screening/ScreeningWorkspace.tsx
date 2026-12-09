@@ -834,7 +834,7 @@ function Workspace() {
       data-pane={state.pane}
       // The guide rail holds the narrow layout's band: a step, or Start here while a card covers the list region.
       data-rail-band={
-        guidance.stepping && !state.fill
+        guidance.stepping && (!state.fill || guidance.filling)
           ? "step"
           : guidance.railOpen && state.school && !state.fill
             ? "start"

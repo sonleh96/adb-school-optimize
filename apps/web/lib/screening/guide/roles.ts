@@ -9,7 +9,7 @@
 import type { BoundCopy, CopySchool, InputKey, NeedKey } from "../copy";
 import { PRIMARY_RULE } from "../rule-pair";
 
-import type { Catalog, GuideId } from "./machine";
+import { type Catalog, GUIDE_IDS, type GuideId } from "./machine";
 
 const MAIN = PRIMARY_RULE;
 const NEED_KEYS: readonly NeedKey[] = ["classrooms", "housing", "facilities", "services", "locality"];
@@ -115,10 +115,10 @@ export function planOf(roles: Roles, features: Features): Plan {
   if (roles.incomplete.length > 0) plan.q4 = ["list", ...(features.grouping ? ["group"] : []), "school"];
   if (features.urgencyRule && roles.complete.length > 0)
     plan.q5 = ["agree", "why", ...(roles.ranges.length > 0 ? ["ranges"] : []), "use"];
+  // A school can be added to any list; one to complete needs a record to verify.
+  plan.q6 = ["start", ...(roles.incomplete.length > 0 ? ["fill"] : []), "add", "send"];
   return plan;
 }
 
 export const catalogOf = (plan: Plan): Catalog =>
-  (["q1", "q2", "q3", "q4", "q5"] as const).flatMap((id) =>
-    plan[id] ? [{ id, steps: plan[id]!.length }] : []
-  );
+  GUIDE_IDS.flatMap((id) => (plan[id] ? [{ id, steps: plan[id]!.length }] : []));

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The guide rail: "What do you want to find out?", five guides that drive the live screen, and Presentation mode.
+ * The guide rail: "What do you want to find out?", six guides that drive the live screen, and Presentation mode.
  * It loads with the guide copy when the rail first opens, so the list and the card ship without it.
  *
  * Each step sets the workspace through its controller when the rail lands on it (`apply` in the layer state), then
@@ -31,6 +31,7 @@ import type { Plan, Roles } from "@/lib/screening/guide/roles";
 import { useScreeningCompare } from "@/lib/screening/hooks";
 import { PRIMARY_RULE, SENSITIVITY_RULE, isRulePair } from "@/lib/screening/rule-pair";
 import { exampleSchool } from "@/lib/screening/workspace/teaching";
+import { draftsStore } from "@/lib/your-schools/drafts";
 
 import { Sentence } from "../Sentence";
 import { MAIN_PAIR } from "../useScreeningData";
@@ -329,6 +330,9 @@ function Stepper({
     setLanded(state.apply.seq);
     setKept(who ? { ...keep, [rail.guide]: who.id } : keep);
     const step = stepView(ctx, rail.guide, key, who);
+    // A step that opens the form for a new school opens an empty one, unless the reader is already at one.
+    const { fill: at, school: on } = ws.getState();
+    if (step.patch.fill === "new" && (on || !at || at === "open")) draftsStore().showAdded(null);
     ws.setState({ ...BASE, ...step.patch });
     scrolling.current.forEach((stop) => stop());
     scrolling.current = [];
@@ -352,6 +356,8 @@ function Stepper({
     landed === state.apply.seq &&
     STEP_KEYS.some((k) => {
       if (k === "school" && subject && current.school === subject.id) return false;
+      // Asking who is sending is part of the panel a step shows, and guide 6 leads there.
+      if (k === "fill" && expected.fill && current.fill === "send") return false;
       return (expected as Record<string, unknown>)[k] !== current[k];
     });
 
@@ -431,7 +437,11 @@ function Stepper({
               <button
                 type="button"
                 className={styles.link}
-                onClick={() => store.dispatch({ type: "allGuides" })}
+                onClick={() => {
+                  // On a narrow screen the open panel would fold the list of guides away.
+                  if (data.mode === "narrow" && wsState.fill) ws.setState({ school: null, fill: null });
+                  store.dispatch({ type: "allGuides" });
+                }}
               >
                 {GUIDE.allGuides}
               </button>

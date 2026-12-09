@@ -68,7 +68,7 @@ describe("teaching schools", () => {
 });
 
 describe("the guides on offer", () => {
-  it("offers all five when the data has every kind of school", () => {
+  it("offers all six when the data has every kind of school", () => {
     const roles = rolesOf([first, second, earlyRange, recordedZero], copy)!;
     expect(catalogOf(planOf(roles, FEATURES))).toEqual([
       { id: "q1", steps: 3 },
@@ -76,13 +76,16 @@ describe("the guides on offer", () => {
       { id: "q3", steps: 3 },
       { id: "q4", steps: 3 },
       { id: "q5", steps: 4 },
+      { id: "q6", steps: 4 },
     ]);
   });
 
   it("hides the range and incomplete-record guides on data with one complete school", () => {
     const plan = planOf(rolesOf([first], copy)!, FEATURES);
-    expect(catalogOf(plan).map((g) => g.id)).toEqual(["q1", "q2", "q5"]);
+    expect(catalogOf(plan).map((g) => g.id)).toEqual(["q1", "q2", "q5", "q6"]);
     expect(plan.q5).toEqual(["agree", "why", "use"]);
+    // With no record to verify there is none to fill in, and a school can still be added.
+    expect(plan.q6).toEqual(["start", "add", "send"]);
   });
 
   it("drops the grouping step until the screen can group incomplete records", () => {
@@ -95,6 +98,7 @@ describe("the guides on offer", () => {
     expect(planOf(roles, { export: true, grouping: true, urgencyRule: false })).toEqual({
       q1: ["first", "rule", "map", "download"],
       q2: ["why", "need", "adds"],
+      q6: ["start", "add", "send"],
     });
   });
 });

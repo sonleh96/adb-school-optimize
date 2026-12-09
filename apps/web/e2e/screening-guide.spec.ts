@@ -26,14 +26,20 @@
  *                                                                                      -> "the school need step ..."
  * 16. The range step names a figure the range schools do not lack, such as air quality alone
  *                                                                                      -> "the range step names ..."
+ * 17. Guide 6 takes the keyboard from Next as the panel opens, replaces what the reader entered with an empty form, or
+ *     says the screen moved on when they go on to Send                                 -> "guide 6 stays with ..."
+ * 18. On a phone the open panel folds guide 6 away, leaves no room for the form, or All guides shows nothing
+ *                                                                                      -> "guide 6 shows beside ..."
  */
 import type { Page } from "@playwright/test";
 
 import {
+  MAIN_RULE,
   ORDERED,
   expect,
   helpButton,
   helpItem,
+  keyOf,
   markAt,
   settledMark,
   openWorkspace,
@@ -68,7 +74,7 @@ async function ringed(page: Page) {
 test("a first visit opens the rail at its start, with the guides the data can teach", async ({ page }) => {
   await ready(page);
   await expect(rail(page).getByRole("heading", { name: "What do you want to find out?" })).toBeVisible();
-  await expect(rail(page).locator("button[data-guide]")).toHaveCount(5);
+  await expect(rail(page).locator("button[data-guide]")).toHaveCount(6);
   await expect(rail(page).getByRole("button", { name: /How this works/ })).toBeVisible();
   // The rail's place comes out of the map, not out of the list: the column starts at the rail's edge.
   const railBox = (await rail(page).boundingBox())!;
@@ -151,7 +157,7 @@ for (const [kind, script] of [
     await expect(rail(page)).toHaveCount(0);
     // Nothing remembers it, but the screen goes on working: Help still brings the guides back.
     await (await helpItem(page, "Guides")).click();
-    await expect(rail(page).locator("button[data-guide]")).toHaveCount(5);
+    await expect(rail(page).locator("button[data-guide]")).toHaveCount(6);
   });
 }
 
@@ -188,7 +194,7 @@ test("a returning visitor starts with the rail closed and sees what they have se
   await ready(page);
   await expect(rail(page)).toHaveCount(0);
   const guides = await helpItem(page, /^Guides/);
-  await expect(guides).toContainText("2 of 5 seen");
+  await expect(guides).toContainText("2 of 6 seen");
   await guides.click();
   await expect(rail(page).getByText("Guides", { exact: true })).toBeVisible();
   const rows = rail(page).locator("button[data-guide]");
@@ -263,6 +269,10 @@ const SCRIPT: { guide: string; step: number; state: Record<string, unknown>; sho
     state: { rule: "additive_no_u", compare: "additive_u" },
     shows: "[data-region=rule-switch]",
   },
+  { guide: "q6", step: 1, state: { fill: "open", school: null }, shows: "[data-region=fill-start]" },
+  { guide: "q6", step: 2, state: { fill: "open", view: "queue" }, shows: "[data-region=school-form]" },
+  { guide: "q6", step: 3, state: { fill: "new", school: null }, shows: "#own-name" },
+  { guide: "q6", step: 4, state: { fill: "new", school: null }, shows: "[data-region=fill-submit]" },
 ];
 
 test("every step sets its screen, rings what it points at and says nothing has moved on, through Next to the end", async ({
@@ -286,7 +296,7 @@ test("every step sets its screen, rings what it points at and says nothing has m
   await rail(page).getByRole("button", { name: "Finish", exact: true }).click();
   await expect(rail(page)).toHaveCount(0);
   const memory = await page.evaluate((key) => JSON.parse(window.localStorage.getItem(key)!), MEMORY);
-  expect(memory.done).toEqual(["q1", "q2", "q3", "q4", "q5"]);
+  expect(memory.done).toEqual(["q1", "q2", "q3", "q4", "q5", "q6"]);
 });
 
 test("opening a guide moves focus to its step, and closing the rail hands focus to Help, which holds Guides", async ({
@@ -493,9 +503,9 @@ test("on data with one school the rail offers the guides it can teach and they r
 }) => {
   await useMockDataset(context, "one");
   await page.goto("/screening");
-  await expect(rail(page).locator("button[data-guide]")).toHaveCount(3);
+  await expect(rail(page).locator("button[data-guide]")).toHaveCount(4);
   await expect(rail(page).locator("button[data-guide=q3], button[data-guide=q4]")).toHaveCount(0);
-  for (const guide of ["q1", "q2", "q5"]) {
+  for (const guide of ["q1", "q2", "q5", "q6"]) {
     await page.goto(`/screening?guide=${guide}&gstep=1`);
     await expect(stepTitle(page)).toBeVisible();
     await expect(page.getByTestId("guide-drift")).toHaveCount(0);
@@ -513,6 +523,7 @@ test("worst-case names stay inside the rail and read as names", async ({ page, c
     "?guide=q2&gstep=1",
     "?guide=q3&gstep=2",
     "?guide=q4&gstep=3",
+    "?guide=q6&gstep=2",
   ]) {
     await page.goto(`/screening${link}`);
     await expect(rail(page).locator("aside")).toBeVisible();
@@ -715,3 +726,82 @@ test("the range step names the figures the range schools lack", async ({ page })
   );
   await expect(body).not.toContainText("an air-pollution index");
 });
+
+/** The panel's form, with what the rank needs, for a school from outside the study. */
+async function fillNewSchool(page: Page) {
+  await page.locator("#own-name").fill("Example Secondary School");
+  for (const place of ["province", "district"])
+    await page.locator(`#own-${place}`).selectOption({ index: 1 });
+  for (const count of await page.locator("[data-region=school-form] input[inputmode=numeric]").all())
+    await count.fill("1");
+  for (const group of await page.locator("[data-region=school-form] [role=radiogroup]").all())
+    await group.getByRole("radio").first().check();
+}
+const nextStep = (page: Page) => rail(page).getByRole("button", { name: "Next", exact: true });
+
+test("guide 6 stays with a reader who adds a school as it goes, up to who is sending", async ({ page }) => {
+  await ready(page, "?guide=q6&gstep=1");
+  await expect(page.locator("[data-region=fill-start]")).toBeVisible();
+  // The form that each step opens leaves the keyboard on Next.
+  await nextStep(page).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("[data-region=school-form]")).toBeVisible();
+  await expect(nextStep(page)).toBeFocused();
+  const title = (await stepTitle(page).textContent())!;
+  // The step follows another record to verify, chosen on the map.
+  const other = ["Sample School 21", "Sample School 22"].find((name) => !title.includes(name))!;
+  const mark = await settledMark(page, keyOf(MAIN_RULE, other));
+  await page.mouse.click(mark.x, mark.y);
+  await expect(stepTitle(page)).toContainText(other);
+  await expect(page.locator("#own-form-title")).toHaveText(other);
+  await expect(page.getByTestId("guide-drift")).toHaveCount(0);
+
+  await nextStep(page).click();
+  await fillNewSchool(page);
+  await nextStep(page).click();
+  await expect(page.locator("#own-name")).toHaveValue("Example Secondary School");
+  await expect(page.locator("[data-region=fill-submit]")).toBeInViewport();
+  await ringed(page);
+  await page.locator("[data-region=fill-submit]").click();
+  await expect(page.locator("[data-region=own-result]")).toContainText("Example Secondary School");
+  // Back and Next keep the school just entered on screen, with the ring round Send to the research team.
+  await rail(page).getByRole("button", { name: "Back", exact: true }).click();
+  await nextStep(page).click();
+  await expect(page.locator("[data-region=own-result]")).toContainText("Example Secondary School");
+  await expect(page.locator("[data-region=fill-send]")).toBeInViewport();
+  await ringed(page);
+  await page.locator("[data-region=fill-send]").click();
+  await expect(page.locator("[data-region=sender]")).toBeVisible();
+  await ringed(page);
+  await expect(page.getByTestId("guide-drift")).toHaveCount(0);
+  // Finish puts the guide away and leaves the reader where they are.
+  await rail(page).getByRole("button", { name: "Finish", exact: true }).click();
+  await expect(rail(page)).toHaveCount(0);
+  await expect(page.locator("[data-region=sender]")).toBeVisible();
+});
+
+for (const [width, height] of [
+  [360, 740],
+  [640, 400],
+])
+  test.describe(`at ${width} by ${height}`, () => {
+    test.use({ viewport: { width, height } });
+    test("guide 6 shows beside the panel, and All guides closes the panel to show the guides", async ({
+      page,
+    }) => {
+      await ready(page, "?guide=q6&gstep=1");
+      for (const shown of ["fill-start", "school-form", "school-form", "fill-submit"]) {
+        await expect(page.locator(`[data-region=${shown}]`)).toBeInViewport();
+        await expect(stepTitle(page)).toBeVisible();
+        await ringed(page);
+        const band = (await rail(page).boundingBox())!;
+        const panel = (await page.locator("[data-slot=fill-panel]").boundingBox())!;
+        expect(panel.y).toBeGreaterThanOrEqual(band.y + band.height - 1);
+        expect(panel.height).toBeGreaterThan(150);
+        if (shown !== "fill-submit") await nextStep(page).click();
+      }
+      await rail(page).getByRole("button", { name: "All guides" }).click();
+      await expect(page.locator("[data-slot=fill-panel]")).toHaveCount(0);
+      await expect(rail(page).locator("[data-region=open-guides]")).toBeVisible();
+    });
+  });

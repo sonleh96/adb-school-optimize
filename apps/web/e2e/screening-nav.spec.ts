@@ -80,7 +80,7 @@ test.describe("on a first visit", () => {
   test("the guides button hides the guides on a phone, and brings them back", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openWorkspace(page);
-    const start = page.getByText(GUIDE.startShort(5));
+    const start = page.getByText(GUIDE.startShort(6));
     await expect(start).toBeVisible();
     await nav(page).getByRole("button", { name: WORKSPACE_NAV.hideGuides, exact: true }).click();
     await expect(start).toBeHidden();

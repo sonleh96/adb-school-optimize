@@ -8,13 +8,13 @@
  *  3. A school chosen in one view is lost in the other                 -> "a school chosen in the list..." and "...on the map..."
  *  4. A guide step, from a link or from Start here, has no band to show in while the list alone shows, or the band
  *     stays after the guide                                            -> "a guide step takes the band..."
- *  5. Start here takes the screen: it is not folded to one line, Open the guides does not unfold the five, or Hide is
+ *  5. Start here takes the screen: it is not folded to one line, Open the guides does not unfold the guides, or Hide is
  *     not remembered after a reload, or Help, then Guides does not bring it back
  *                                                                      -> "Start here is a short card..."
  *  6. The numbered circles have no entry in the key, or the phone shows no line saying what the tool is for
  *                                                                      -> "the key names the numbered circles..."
  *  7. Help, then Guides opens Start here off screen when the list has been scrolled  -> "Help, then Guides brings..."
- *  8. The card counts five guides where the data can teach fewer      -> "the card counts the guides it unfolds"
+ *  8. The card counts six guides where the data can teach fewer      -> "the card counts the guides it unfolds"
  *  9. Map, key and zoom controls hidden under Start here in the band can still take focus
  *                                                                      -> "with a school open, Start here in the band..."
  * 10. In the Map view the keyboard crosses the whole list before it reaches the key
@@ -241,7 +241,7 @@ test.describe("Start here on a phone", () => {
     await open.click();
     await expect(open).toHaveText("Open the guides");
     await expect(open).toHaveAttribute("aria-expanded", "true");
-    await expect(start.locator("[data-guide]")).toHaveCount(5);
+    await expect(start.locator("[data-guide]")).toHaveCount(6);
 
     await dismiss.click();
     await expect(rail(page)).toHaveCount(0);
@@ -336,7 +336,7 @@ test.describe("the card's count on a dataset that teaches fewer guides", () => {
       "Three short guides show",
       "Four short guides show",
     ];
-    await expect(start.locator("h2")).toHaveText(`${words[count]} how to read this screen.`);
+    await expect(start.locator("h2")).toHaveText(`${words[count]} how to use this screen.`);
   });
 });
 

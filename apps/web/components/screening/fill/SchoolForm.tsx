@@ -355,7 +355,7 @@ export function SchoolForm({
       )}
       {group(FORM.groups.locality, choice("locality"), FORM.hints.locality)}
       <div className={css.submit}>
-        <button type="submit" className={css.primary}>
+        <button type="submit" className={css.primary} data-region="fill-submit">
           {FORM.submit}
         </button>
       </div>
