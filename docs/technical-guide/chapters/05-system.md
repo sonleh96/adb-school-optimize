@@ -82,7 +82,7 @@ A province or district filter only hides rows; ranks always come from the full s
 
 ## Who can see what
 
-Every page needs sign-in: the list, the charts and every API route that returns school data, and since 9 December 2026 also the homepage, this guide and the pages on the method, changes, privacy and the project, which hold no school's data.
+Every page needs sign-in: the list, the charts and every API route that returns school data, and since 9 December 2026 also the homepage, this guide and the pages on the method, privacy and the project, which hold no school's data.
 The site is an internal tool of the Asian Development Bank.
 From 8 to 9 December 2026 they were open to anyone; ADB asked for sign-in back on 9 December.
 

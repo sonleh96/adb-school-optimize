@@ -53,7 +53,7 @@ export const ASKED = Object.freeze({
       question: "Why did a school move?",
       answer: [
         "A school's rank can change when the records are updated or when the method changes.",
-        "A downloaded or printed list names its method, its date and its data version in its first lines, so compare those with the screen.",
+        "A downloaded or printed list names its method and its data version in its first lines, so compare those with the screen.",
       ],
     },
   ]),

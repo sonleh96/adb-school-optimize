@@ -218,14 +218,16 @@ const PROJECT_NOTICE = {
 
 /**
  * The about page. "The project" and "How ADB prepares it" rest on ADB's public pages alone, as read on 9 December
- * 2026, and say nothing those pages do not:
- *  - the name, the former name, the status (Proposed, no approval date), the executing agency and SDG 4: the project
- *    data sheet of 59216-001 (adb.org/projects/59216-001/main);
+ * 2026, and say nothing those pages do not, except the last paragraph of "The project", which restates the tool's own
+ * caveat (`STRINGS.caveatPlain`) about the project's schools:
+ *  - the name, the former name, the status (Proposed, no approval date), the executing agency and SDG targets 4.1,
+ *    4.5 and 4.7: the project data sheet of 59216-001 (adb.org/projects/59216-001/main);
  *  - the aim, the 1-6-6 structure and its strain, and the classrooms, WASH facilities and science laboratories in
  *    about 50 selected secondary schools in five places, with the implementing agency: the notice above, whose
  *    "Northern Provinces" is Northern Province. The 50 is ADB's plan for the project, not a count of the study's data;
- *  - TA 6805-REG, approved 13 October 2021, its five countries, and its sharing between them: the data sheet of
- *    55050-001 (adb.org/projects/55050-001/main), whose consultant notices name RISE-PNG roles under it.
+ *  - TA 6805-REG, approved 13 October 2021, its five countries, and why ADB prepares their projects together: the
+ *    data sheet of 55050-001 (adb.org/projects/55050-001/main). That the project's specialists are hired under it:
+ *    the same page's consultant notices, such as "Education and Skills Development Specialist – RISE-PNG Project".
  * The amounts of money are left out on purpose: the two pages list several that disagree, the project's among them.
  */
 export const ABOUT = Object.freeze({
@@ -249,7 +251,7 @@ export const ABOUT = Object.freeze({
         "RISE-PNG takes its name from Reforming Inclusive Secondary Education in Papua New Guinea, a project that ADB is preparing with the country's National Department of Education. The project was first called the Education Access and Quality Improvement Project.",
         "It aims to widen access to secondary education and to raise its quality. Papua New Guinea is moving its schools to a 1-6-6 structure, which adds to the demand for Grades 7 to 12 and strains classrooms, teachers and teaching materials.",
         "ADB's notice of 5 October 2026 describes one part of the plan: new classrooms, water and sanitation facilities and science laboratories in about 50 selected secondary schools. They are in East Sepik, Northern, West New Britain and Western Highlands provinces and the National Capital District.",
-        "ADB ties the project to the United Nations goal of quality education for all, Sustainable Development Goal 4.",
+        "ADB ties the project to three targets of the United Nations goal on education, Sustainable Development Goal 4.",
         "As of December 2026, ADB lists the project as proposed and not yet approved, so these plans can still change.",
         "This list does not choose the project's schools. It suggests which schools to look at first, and a high rank does not mean that a school will get a new building.",
       ],
@@ -258,8 +260,8 @@ export const ABOUT = Object.freeze({
       id: "preparing",
       title: "How ADB prepares it",
       paragraphs: [
-        "ADB prepares the project through a technical assistance, TA 6805-REG, Preparing Pacific Education Sector Projects, which ADB approved on 13 October 2021.",
-        "The same technical assistance helps prepare education projects in Kiribati, the Marshall Islands, Solomon Islands and Vanuatu, so that the countries can share resources and what they learn.",
+        "ADB hires the specialists who prepare the project under a technical assistance, TA 6805-REG, Preparing Pacific Education Sector Projects, which ADB approved on 13 October 2021.",
+        "The same technical assistance prepares education projects in Kiribati, the Marshall Islands, Solomon Islands and Vanuatu. ADB says that preparing them together improves their design and helps the countries share resources and knowledge.",
       ],
     },
     {
