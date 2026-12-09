@@ -160,7 +160,6 @@ Walking reach, emissions, night lights and land cover put schools in almost the 
 ## Licences and credits
 
 Anyone who republishes the location inputs, or figures made from them, should carry the credits in [](#tbl:data-licences).
-The app's province maps carry one more: "Boundaries: World Bank Official Boundaries, CC BY 4.0."
 
 | Source | Licence | Credit |
 |:---------------------|:--------------|:-------------------------------------------------------|
@@ -178,4 +177,4 @@ Table: Licences and credits of the public sources, as read in November 2026. {#t
 Three points need care before the data are used elsewhere.
 OpenStreetMap's licence has a share-alike condition: a database derived from it that is made public must be offered under the same licence.
 The night-light and land-cover data were read through Google Earth Engine under its noncommercial terms, so a commercial use needs its own access.
-None of the licences above covers the school records. The app shows them to anyone, but ask the project team before republishing them.
+The school records are not public; ask the project team before sharing them.

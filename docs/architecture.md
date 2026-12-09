@@ -2,7 +2,7 @@
 
 ## Goal
 
-A decision-support application, open to anyone, to screen secondary schools in Papua New Guinea.
+A decision-support application to screen secondary schools in Papua New Guinea, for readers who sign in with an allowlisted work email.
 It shows a ranked list and a map, explains why a school sits where it does, and compares rules.
 The API also serves exports of the list.
 The application reads results that were computed and stored when a set of inputs was loaded.

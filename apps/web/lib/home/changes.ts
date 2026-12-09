@@ -17,6 +17,9 @@
  *  - 8 December 2026, add or complete a school: the panel on the map screen, which works in the browser and changes no
  *    stored result (components/screening/fill, lib/your-schools). What a reader sends goes to a table of its own
  *    (infra/sql/012_school_submissions.sql).
+ *  - 9 December 2026, sign-in again and no borders: ADB's request of that day; `AUTH_REQUIRED` on for the API and the
+ *    web (docs/release-runbook.md, "Turn sign-in on"), and no border on any map (components/screening/MapCanvas.tsx's
+ *    `calmBasemap`; the explore page's province map and the homepage's drawing of the provinces removed).
  *  - 4 December 2026, the reload: the release record of 4 December. The 2025 data was loaded again as
  *    `paper-2026-12-04` at 01:34Z, from the same body (same input SHA-256 3cbab4db…), with the top-20 test results of
  *    EXP-21 and EXP-22 v0.2.0, and made the default; its 1,484 results equal the 1 December version's row for row.
@@ -61,6 +64,18 @@ const SCHOOLS_2026_12 = 212;
 /** Newest first. A new entry goes at the top. */
 export const ENTRIES: readonly ChangeEntry[] = Object.freeze([
   {
+    date: "2026-12-09",
+    moves: false,
+    title: "Sign in to see the list again",
+    text: "The list, the charts of every school and the data behind them are again open only to people who sign in with a work email that has access. From 8 to 9 December anyone could open them. The homepage and the public pages stay open to anyone. No score or rank changed.",
+  },
+  {
+    date: "2026-12-09",
+    moves: false,
+    title: "No borders on the maps",
+    text: "The maps no longer draw national or provincial borders. The charts page no longer has its map of the provinces; the chart of schools by province above it still gives each province's count in the top 20. No score or rank changed.",
+  },
+  {
     date: "2026-12-08",
     moves: false,
     title: "Add or complete a school",
@@ -69,8 +84,8 @@ export const ENTRIES: readonly ChangeEntry[] = Object.freeze([
   {
     date: "2026-12-08",
     moves: false,
-    title: "The list is open to everyone",
-    text: "Anyone can now open the list, the charts and the data behind them, with no sign-in. From 1 to 8 December they needed a work email that had access. No score or rank changed.",
+    title: "Open to everyone, until 9 December",
+    text: "From this day to 9 December, anyone could open the list, the charts and the data behind them, with no sign-in. From 1 to 8 December they needed a work email that had access. No score or rank changed.",
   },
   {
     date: "2026-12-04",

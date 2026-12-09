@@ -8,13 +8,18 @@
  * the worked example is left out), and the definitions the tool shows beside each input. They pass the same writing
  * guards as the rest of the copy (tests/home/pages.test.ts).
  *
- * The privacy page states what the code does with sign-in off, as production runs since 8 December 2026. Turning
- * sign-in on again makes the note on the method page, "Who can see the list" and this page wrong, so
- * docs/release-runbook.md, "Turn sign-in on", starts with them. Each statement and where the code does it:
- *  - no sign-in, and nothing asks for a name or an address: proxy.ts with `AUTH_REQUIRED` off, and the API's
- *    `require_authenticated_user`;
- *  - `rise-sign-in` is the one cookie, set for every visitor with no expiry: proxy.ts, lib/signInOff.ts, and
- *    e2e/open-access.spec.ts, which reads the browser's cookies;
+ * The privacy page states what the code does with sign-in on, as production runs again since 9 December 2026 (it was
+ * off from 8 to 9 December). Turning sign-in off makes the note on the method page, "Who can see the list" and this
+ * page wrong, so docs/release-runbook.md, "Turn sign-in off", ends with them. Each statement and where the code does it:
+ *  - the email goes to Supabase, which emails a code: app/sign-in/actions.ts (`signInWithOtp`);
+ *  - a first sign-in creates a Supabase account: docs/authentication.md, "Sign-ups stay on while sign-in is on";
+ *  - the address waits in a cookie for 15 minutes that only /sign-in reads: app/sign-in/code.ts, actions.ts;
+ *  - asking for a code sets Supabase's PKCE code-verifier cookie, and the session's cookies last up to 400 days, and
+ *    Sign out removes them: @supabase/ssr's DEFAULT_COOKIE_OPTIONS and app/auth/sign-out/route.ts;
+ *  - codes go out through a custom SMTP sender: docs/authentication.md, "Custom SMTP is required";
+ *  - school data needs an allowed email, checked on every read: proxy.ts, lib/auth.ts, the API's
+ *    `require_authenticated_user`; adb.org is the domain docs/release-runbook.md sets;
+ *  - `rise-sign-in` only when sign-in is off: proxy.ts, lib/signInOff.ts;
  *  - saved views, guide progress and a reader's own schools stay in the browser: lib/screening/views/store.ts,
  *    lib/screening/guide/machine.ts, lib/your-schools/store.ts, and what is typed but not saved, in lib/your-schools/drafts.ts; who is sending, for the tab alone, in lib/your-schools/sender.ts;
  *  - a school leaves the browser only by the reader's own Send (lib/your-schools/submit.ts), download or email
@@ -23,17 +28,11 @@
  *  - no analytics, and the map's background from CARTO: package.json, next.config.mjs's content policy;
  *  - Vercel serves the pages and Cloud Run the API: docs/release-runbook.md;
  *  - the API logs the path, status and timing of a request, not who sent it: services/api/app/main.py.
- * And of the sign-in that ran from 1 to 8 December 2026:
- *  - asking for a code sent the address to Supabase, which made the account then, before the code was used:
- *    app/sign-in/actions.ts (`signInWithOtp`) and docs/authentication.md, "Sign-ups stay on while sign-in is on";
- *  - codes went out through a custom SMTP sender: docs/authentication.md, "Custom SMTP is required";
- *  - the session's cookies, and the PKCE code-verifier cookie that asking for a code sets, last up to 400 days:
- *    @supabase/ssr's DEFAULT_COOKIE_OPTIONS. The cookie that carried the address lasted 15 minutes, so none is left;
- *  - the site no longer uses them: with sign-in off, proxy.ts and /auth/token answer before reading any of them.
  */
 // Relative imports, as the homepage's copy uses, so the browser tests can read the same words.
 import { DEFAULT_COOKIE_OPTIONS } from "@supabase/ssr";
 
+import { CODE_STEP_SECONDS } from "../../app/sign-in/code";
 import { SIGN_IN_OFF_COOKIE } from "../signInOff";
 import { DATA_SOURCES, SOURCE_LINE } from "../screening/copy/definitions";
 import { HOW_IT_WORKS } from "../screening/copy/explainer";
@@ -45,7 +44,9 @@ import { HOME, SITE } from "./copy";
 import { GUIDE_FACTS } from "./guide-facts.generated";
 
 const DAY = 24 * 60 * 60;
-/** How long the cookies of a sign-in last, from the library that set them. */
+/** How long the cookie that carries the address between the two steps lasts, from the code. */
+const CODE_STEP_MINUTES = CODE_STEP_SECONDS / 60;
+/** How long the cookies of a sign-in last, from the library that sets them. */
 const SESSION_DAYS = Math.round((DEFAULT_COOKIE_OPTIONS.maxAge ?? 0) / DAY);
 
 /**
@@ -104,7 +105,8 @@ export const METHOD = Object.freeze({
   title: HOME.method.eyebrow,
   lead: HOME.method.lead,
   // Said once near the top: the page explains, the tool shows the schools.
-  listNote: "This page holds no school's data. The list itself is open to everyone, with no sign-in.",
+  listNote:
+    "This page holds no school's data. To see the list itself, sign in with a work email that has access.",
   contentsLabel: "On this page",
 
   scope: {
@@ -212,7 +214,8 @@ export const ABOUT = Object.freeze({
       id: "access",
       title: "Who can see the list",
       paragraphs: [
-        "Everyone. The list, the charts of every school and the data behind them are open, with no sign-in.",
+        "The list, the charts of every school and the data behind them are open only to people who sign in with a work email that has access.",
+        "The homepage, this page, the method, the technical guide, What changed and the privacy page are open to anyone, and hold no school's data.",
       ],
     },
   ] satisfies readonly PageSection[],
@@ -229,22 +232,34 @@ export const PRIVACY = Object.freeze({
   lead: "What this site keeps about you, who can see the school data, and how to ask for your details to be removed.",
   sections: [
     {
+      id: "sign-in",
+      title: "When you sign in",
+      paragraphs: [
+        "To see the list, you sign in with your work email address. The site sends that address to Supabase, the sign-in service it uses. Supabase emails you a code through an email sending service, which also handles your address.",
+        "The first time you sign in, Supabase creates an account that holds your email address, so that you can sign in again later. Supabase also records when you sign in.",
+        `Between asking for the code and typing it in, the site keeps your address in a cookie for up to ${CODE_STEP_MINUTES} minutes. Only the sign-in page reads it.`,
+        `Asking for a code also sets a cookie with a random value that Supabase uses to check the sign-in. It holds nothing about you, and it can stay for up to ${SESSION_DAYS} days.`,
+        `Once you are signed in, Supabase keeps your session in cookies in your browser. They can stay for up to ${SESSION_DAYS} days. Sign out ends the session and removes these cookies. If your session has already ended, clearing this site's cookies in your browser removes them.`,
+      ],
+    },
+    {
       id: "access",
       title: "Who can see the school data",
       paragraphs: [
-        "Everyone. The list, the charts of every school and the data behind them are open, with no sign-in.",
-        "The site asks who you are only if you send the research team a school, as below. Nothing else on it asks for your name or your email address.",
+        "Only people who sign in with an allowed email address can see the list, the charts of every school or the data behind them. Today that means addresses at adb.org.",
+        "The site checks the address before it sends a code, and again each time the tool reads school data.",
+        "The homepage, the method, the technical guide, About RISE-PNG, What changed and this page are open to anyone, and hold no school's data.",
       ],
     },
     {
       id: "browser",
       title: "What stays in your browser",
       paragraphs: [
-        `The site sets one cookie, named ${SIGN_IN_OFF_COOKIE}, for every visitor. It tells the pages that no sign-in is needed. It holds nothing about you, and browsers normally remove it when you close them.`,
         "The tool keeps three things in your browser's own storage: the views you save, each with the name you give it and the list settings it opens; which guides you have seen and how far you got; and any school you add or complete, with the details you enter. It sends a school to the research team only when you choose Send, and the rest never. Anyone who uses the same browser on the same computer can see them.",
         "While you fill in a school, the tool also keeps what you have typed until you save it, discard it or close the tab.",
         "If you send a school, the tool asks for your name, email address and organisation. It remembers them until you close the tab or remove your schools, so that you can send another.",
         "Clearing your browser's data for this site removes all of these.",
+        `A copy of the site that runs without sign-in, such as a test copy, sets a cookie named ${SIGN_IN_OFF_COOKIE} to say so. It holds nothing about you.`,
       ],
     },
     {
@@ -252,7 +267,7 @@ export const PRIVACY = Object.freeze({
       title: "If you send the research team a school",
       paragraphs: [
         "When you choose Send, the site stores the school's details, your name, your email address and your organisation, the time, and which version of the study's data you were looking at. It does not store your IP address or anything about your browser with them.",
-        "The research team uses them to check the details with you. The site does not check who you are. Sending a school does not change the list.",
+        "The research team uses them to check the details with you. The site does not check the name and email address you type against your sign-in. Sending a school does not change the list.",
         "Supabase, the database service the site uses, stores these for the research team. No page of the site shows what you sent.",
         `${SUBMISSIONS_KEPT} You can ask at any time to see what you sent or to have it deleted: write to one of the people below. After a deletion, a backup of the database can still hold a copy for a time.`,
         "Removing a school from your browser does not delete what you already sent.",
@@ -265,17 +280,8 @@ export const PRIVACY = Object.freeze({
       paragraphs: [
         "The site has no advertising and no analytics or tracking scripts.",
         "The map in the tool loads its background map from CARTO, at basemaps.cartocdn.com. As with any website, CARTO's servers see your browser's IP address when they send it.",
-        "The services that run the site keep their own records of each request, as web hosts do: Vercel for the pages, and Google Cloud Run for the school data service. These records can include your browser's IP address and which page or data each request named.",
-        "The school data service's own log line for each request says which data was read, whether the read worked and how long it took. It does not record who asked.",
-      ],
-    },
-    {
-      id: "sign-in",
-      title: "If you signed in between 1 and 8 December 2026",
-      paragraphs: [
-        "In that week the list needed a sign-in with a work email address. If you asked for a sign-in code, the site sent your address to Supabase, the sign-in service it used. Supabase emailed the code through an email sending service, which also handled your address.",
-        "Supabase made an account that holds your email address and when you signed in. Turning sign-in off did not delete it. You can ask for it to be removed, as below.",
-        `Your browser may still hold cookies from that sign-in, for up to ${SESSION_DAYS} days. The site no longer uses them. Clearing this site's cookies in your browser removes them.`,
+        "The services that run the site keep their own records of each request, as web hosts do: Vercel for the pages, Google Cloud Run for the school data service, and Supabase for sign-in. These records can include your browser's IP address and which page or data each request named.",
+        "The school data service's own log line for each request says which data was read, whether the read worked and how long it took. It does not record your email address.",
       ],
     },
   ] satisfies readonly PageSection[],

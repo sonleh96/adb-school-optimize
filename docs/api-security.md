@@ -2,8 +2,8 @@
 
 ## Who may read
 
-The API's data is public by the owner's decision of 2026-12-08.
-Production is meant to run with `AUTH_REQUIRED` unset, and then every `/api/v1` route answers anyone, school names, locations and inputs included.
+Production runs with `AUTH_REQUIRED=true`, as ADB asked on 2026-12-09.
+With `AUTH_REQUIRED` unset, as from 2026-12-08 to 2026-12-09, every `/api/v1` route answers anyone, school names, locations and inputs included.
 Every route but one accepts only GET and writes nothing.
 The one is `POST /api/v1/submissions`, described below.
 The database stays closed to everyone but the API (see `security-baseline.md`).

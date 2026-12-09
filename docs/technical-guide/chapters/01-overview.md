@@ -3,7 +3,7 @@
 The tool helps education planners in Papua New Guinea decide which existing secondary schools to inspect first.
 It works only from records that have already been gathered, and it shows the reasons behind every place in the list.
 It is called RISE-PNG, and it is at <https://adb-school-optimize.vercel.app>.
-Anyone can open the list, the charts and their data, with no sign-in.
+Anyone can read its public pages, and people who sign in with a work email that has access can open the list itself.
 
 This is a research tool.
 The research team is still reviewing the paper behind it, and neither the list nor this guide is a decision or a policy of the Asian Development Bank (ADB).

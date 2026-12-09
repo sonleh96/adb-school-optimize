@@ -54,7 +54,7 @@ const ALL = [
 describe("the public pages' words", () => {
   it("every string passes the workspace's writing rules", () => {
     const corpus = new Corpus();
-    // The privacy page talks about the sign-in code of 1 to 8 December by its name, the one word of the banned list it needs: the list
+    // The privacy page talks about the sign-in code by its name, the one word of the banned list it needs: the list
     // bars "code" because a scale the study set is not a code. Every other banned word stays barred there.
     const codeBan = BANNED.find((b) => b.pattern.test("code"));
     expect(codeBan).toBeDefined();

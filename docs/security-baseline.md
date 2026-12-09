@@ -29,11 +29,11 @@ The screening routes serve only GET requests and read stored runs.
 One endpoint writes: `POST /api/v1/submissions` adds a row to `school_submissions`, which holds personal details.
 It is off unless `SUBMISSIONS_ENABLED=true`, and [the API security boundary](api-security.md#what-anyone-may-write) lists its limits.
 
-The data the API serves is public by the owner's decision of 2026-12-08, so production is meant to run without sign-in.
+Production runs with sign-in on, as ADB asked on 2026-12-09; it was off from 2026-12-08 to 2026-12-09.
 
 With `AUTH_REQUIRED=true`, every `/api/v1` route checks the Supabase JWT and the email allowlist.
 
-Opening the API changes none of the database controls above.
+Turning sign-in on or off changes none of the database controls above.
 
 ## Operational rules
 

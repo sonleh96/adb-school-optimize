@@ -16,11 +16,9 @@ Set these runtime variables or secrets:
 - `DATABASE_URL`, from the Secret Manager secret `rise-png-database-url`
 - `CORS_ORIGINS` with the exact Vercel production origin and any approved preview origins
 
-Production is meant to run with sign-in off, by the owner's decision of 2026-12-08: `AUTH_REQUIRED` is unset and anyone can read the API.
-[Turn sign-in off](../../docs/release-runbook.md#turn-sign-in-off) has the steps.
-
-To turn sign-in on, follow [Turn sign-in on](../../docs/release-runbook.md#turn-sign-in-on), which switches the web first.
-The API also needs:
+Production runs with sign-in on, as ADB asked on 2026-12-09.
+[Turn sign-in on](../../docs/release-runbook.md#turn-sign-in-on) has the steps, and switches the web first; [Turn sign-in off](../../docs/release-runbook.md#turn-sign-in-off) goes the other way.
+With sign-in on, the API needs:
 
 - `AUTH_REQUIRED=true`
 - `SUPABASE_URL` (production sets it already)
