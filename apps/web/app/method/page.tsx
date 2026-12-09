@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { Definitions, PublicPage, Section } from "@/components/home/PublicPage";
+import { Omissions } from "@/components/home/Omissions";
 import { People, Unbroken, Weights } from "@/components/home/Site";
 import { HOME } from "@/lib/home/copy";
 import { METHOD, PUBLIC_PAGES } from "@/lib/home/pages";
@@ -17,7 +18,7 @@ export const metadata: Metadata = {
   description: METHOD.meta.description,
 };
 
-const { scope, weights, notes, full, district, smaller, sources } = METHOD;
+const { scope, weights, notes, tested, full, district, smaller, sources } = METHOD;
 const CONTACT = "contact";
 
 export default function MethodPage() {
@@ -34,6 +35,7 @@ export default function MethodPage() {
           scope,
           weights,
           notes,
+          tested,
           full,
           ...full.sections,
           sources,
@@ -75,6 +77,13 @@ export default function MethodPage() {
             </li>
           ))}
         </ol>
+      </Section>
+
+      <Section id={tested.id} title={tested.title}>
+        <p className={styles.statement}>{tested.statement}</p>
+        <p className={styles.text}>{tested.lead}</p>
+        <Omissions />
+        <p className={styles.text}>{tested.note}</p>
       </Section>
 
       <Section id={full.id} title={full.title} paragraphs={[full.lead]}>

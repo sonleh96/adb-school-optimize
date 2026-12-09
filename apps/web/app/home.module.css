@@ -808,6 +808,84 @@
   line-height: 1.5;
   color: var(--ink-2);
 }
+/*
+ * The method page's leave-one-part-out chart, in a panel like the weights. Each row is the part's name, 20 squares
+ * (filled: stayed in the first 20; outlined: did not) and the count. Where the panel is wide enough the three sit on
+ * one line; narrower, the name and count share the top line and the squares take the full width under them, so the
+ * squares stay large enough to count on a 320 px phone.
+ */
+.keptPanel {
+  container-type: inline-size;
+}
+.keptGroup + .keptGroup {
+  margin-top: 32px;
+}
+.keptList {
+  margin-top: 10px;
+}
+.keptRow {
+  display: grid;
+  grid-template-areas:
+    "label count"
+    "cells cells";
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px 16px;
+  padding-block: 12px;
+  border-top: 1px solid var(--hair);
+}
+.keptRow:last-child {
+  border-bottom: 1px solid var(--hair);
+}
+@container (min-width: 560px) {
+  .keptRow {
+    grid-template-areas: "label cells count";
+    grid-template-columns: 13rem minmax(0, 1fr) auto;
+    column-gap: 24px;
+    align-items: center;
+  }
+}
+.keptLabel {
+  grid-area: label;
+  font-size: 16px;
+  line-height: 1.35;
+}
+.keptCells {
+  grid-area: cells;
+  display: grid;
+  grid-template-columns: repeat(20, minmax(0, 1fr));
+  gap: 2px;
+}
+@container (min-width: 560px) {
+  .keptCells {
+    gap: 3px;
+  }
+}
+.keptCell {
+  aspect-ratio: 1;
+  border: 1.5px solid var(--navy);
+  background: var(--panel);
+}
+.keptCell[data-kept] {
+  background: var(--navy);
+}
+.keptCount {
+  grid-area: count;
+  font-size: 15.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: right;
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* Darkhorse's numbered list: a small number, a title and a line, each under a navy rule. */
 .notes {
   margin-top: 32px;
