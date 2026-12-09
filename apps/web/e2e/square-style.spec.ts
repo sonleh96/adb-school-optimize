@@ -149,7 +149,6 @@ for (const href of [...Object.values(PUBLIC_PAGES).map((p) => p.href), "/explore
       PUBLIC_PAGES.method.href,
       PUBLIC_PAGES.guide.href,
       "/explore",
-      PUBLIC_PAGES.changes.href,
       PUBLIC_PAGES.about.href,
       "/screening",
     ]);

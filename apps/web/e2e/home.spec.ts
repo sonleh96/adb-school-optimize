@@ -214,7 +214,7 @@ test("the study section and the footer each give both contacts as mail links tha
     }
 });
 
-test("the study section and About link to ADB's pages for the RISE-PNG project and TA 6805-REG", async ({
+test("the study section and About's project section link to ADB's pages for the RISE-PNG project and TA 6805-REG", async ({
   page,
 }) => {
   // ADB's own pages, written out here rather than read from the copy, so a wrong address in the copy shows.
@@ -230,7 +230,7 @@ test("the study section and About link to ADB's pages for the RISE-PNG project a
   ];
   for (const [where, area] of [
     ["/", (p: Page) => p.getByRole("region", { name: HOME.research.title })],
-    ["/about", (p: Page) => p.locator("section#who")],
+    ["/about", (p: Page) => p.locator("section#project")],
   ] as const) {
     await page.goto(where);
     for (const { name, href } of PAGES) {
@@ -239,6 +239,15 @@ test("the study section and About link to ADB's pages for the RISE-PNG project a
       await expect(link).toHaveAttribute("href", href);
     }
   }
+  // About's project section cites ADB's notice of the project's plan, which its sentences rest on.
+  const notice = page
+    .locator("section#project")
+    .getByRole("link", { name: /Early Market Engagement Notice/ });
+  await expect(notice).toBeVisible();
+  await expect(notice).toHaveAttribute(
+    "href",
+    "https://www.adb.org/sites/default/files/tenders/png-59216-001-revised.pdf"
+  );
 });
 
 // Failure mode: search engines are allowed onto any page of the site, which is an internal ADB tool.

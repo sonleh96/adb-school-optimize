@@ -3,8 +3,8 @@
  *  1. The questions are missing from Help, or come after its choices                  -> "Help opens on ..."
  *  2. More than one answer shows, or none does, when Help opens                        -> "Help opens on ..."
  *  3. Opening a second answer leaves the first open, so Help grows into a long page   -> "one answer shows ..."
- *  4. An answer's way on goes nowhere: How this works, the records to verify, the public page of changes
- *                                                                                     -> "each way on ..."
+ *  4. An answer's way on goes nowhere (How this works, the records to verify), or an answer points to a page the
+ *     site no longer has                                                              -> "each way on ..."
  *  5. On a phone the section pushes Help past the window or past its right edge        -> "on a phone ..."
  *  6. The keyboard cannot reach a question, or Help's own choices, past the section   -> "the keyboard ..."
  *  7. On a short window Help runs off the bottom, so its last choices cannot be reached -> "on a short window ..."
@@ -96,12 +96,11 @@ test("each way on goes where its answer says", async ({ page }) => {
   await expect(page).toHaveURL(/[?&]view=queue/);
   await expect.poll(() => atPanelTop(page, "[data-region=queue-head]")).toBe(true);
 
+  // "Why did a school move?" answers in words: the What changed page it once linked to is gone.
   await openHelp(page);
   await questions(page).nth(3).click();
-  await expect(section(page).getByRole("link", { name: go("moved").label })).toHaveAttribute(
-    "href",
-    "/changes"
-  );
+  await expect(section(page)).toContainText(ASKED.questions[3].answer.join(" "));
+  await expect(section(page).getByRole("link")).toHaveCount(0);
 });
 
 test("on a phone, Help with the questions fits the window, and every question and choice can be pressed", async ({

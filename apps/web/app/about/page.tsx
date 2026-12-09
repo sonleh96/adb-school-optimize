@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { PublicPage, Section } from "@/components/home/PublicPage";
-import { People, ProjectLinks } from "@/components/home/Site";
+import { People } from "@/components/home/Site";
 import { ABOUT, PUBLIC_PAGES } from "@/lib/home/pages";
 
 import styles from "../pages.module.css";
@@ -35,7 +35,15 @@ export default function AboutPage() {
               ))}
             </ul>
           ) : null}
-          {section.id === "who" ? <ProjectLinks className={styles.projects} /> : null}
+          {section.id === "project" ? (
+            <ul className={styles.projects}>
+              {ABOUT.sources.map((link) => (
+                <li key={link.href}>
+                  <a href={link.href}>{link.label}</a>
+                </li>
+              ))}
+            </ul>
+          ) : null}
         </Section>
       ))}
       <Section id={CONTACT} title={ABOUT.contactTitle}>

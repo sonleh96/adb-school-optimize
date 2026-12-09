@@ -6,12 +6,11 @@
  *  3. On a wide screen the reading column shrinks to the width of the contents box, so a page without contents
  *     reads as a narrow strip                                              -> "on a wide screen the text gets..."
  *  4. The method page's contents lead nowhere                             -> "each entry in the method's contents..."
- *  5. What changed shows its entries out of order, with the wrong mark, or loses the coverage table or the line on
- *     printed lists, or the footer has no way to it                       -> "what changed shows each entry..."
+ *  5. The What changed page, removed on 9 December 2026, is still linked from the bar or the footer, or still
+ *     answers at its old address                                           -> "no page links to what changed..."
  * With sign-in required, e2e/auth-gate.spec.ts checks that a signed-out reader is sent to sign in first.
  */
 import { HOME } from "../lib/home/copy";
-import { CHANGES, longDate } from "../lib/home/changes";
 import { METHOD, PUBLIC_LINKS, PUBLIC_PAGES } from "../lib/home/pages";
 
 import { expect, test } from "./screening-helpers";
@@ -82,32 +81,18 @@ test("each entry in the method's contents leads to its section", async ({ page }
   }
 });
 
-test("what changed shows each entry newest first, with its date, its mark and the coverage of a release", async ({
-  page,
-}) => {
-  await page.goto("/");
-  await page.getByRole("contentinfo").getByRole("link", { name: PUBLIC_PAGES.changes.label }).click();
-  await expect(page).toHaveURL(/\/changes$/);
-  await expect(page.getByRole("heading", { level: 1, name: CHANGES.title })).toBeVisible();
-  await expect(page.getByText(CHANGES.note)).toBeVisible();
-
-  const items = page.getByRole("list", { name: CHANGES.listLabel }).getByRole("listitem");
-  await expect(items).toHaveCount(CHANGES.entries.length);
-  for (const [i, entry] of CHANGES.entries.entries()) {
-    const item = items.nth(i);
-    await expect(item.getByRole("heading", { level: 2 })).toHaveText(entry.title);
-    await expect(item.locator("time")).toHaveAttribute("datetime", entry.date);
-    await expect(item.locator("time")).toHaveText(longDate(entry.date));
-    await expect(item.getByText(entry.moves ? CHANGES.moves : CHANGES.same, { exact: true })).toBeVisible();
-    const table = item.getByRole("table");
-    if (!entry.coverage) {
-      await expect(table).toHaveCount(0);
-      continue;
-    }
-    await expect(table.locator("caption")).toHaveText(entry.coverage.title);
-    const rows = table.locator("tbody tr");
-    await expect(rows).toHaveCount(entry.coverage.rows.length);
-    for (const [r, row] of entry.coverage.rows.entries())
-      await expect(rows.nth(r)).toHaveText(`${row.input}${CHANGES.countOf(row.count, entry.coverage.total)}`);
+test("no page links to what changed, and its old address finds nothing", async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const href of ["/", ...PUBLIC_LINKS.map((link) => link.href)]) {
+    await page.goto(href);
+    // The footer lists every public page, so the test can see a link it would find.
+    await expect(
+      page.getByRole("contentinfo").getByRole("link", { name: PUBLIC_PAGES.about.label })
+    ).toBeVisible();
+    await expect(page.locator('a[href="/changes"]'), href).toHaveCount(0);
+    // The old link's own words. The tool's What changed panel, which stays, is named in the guide's text and pictures.
+    await expect(page.getByRole("link", { name: "What changed", exact: true }), href).toHaveCount(0);
   }
+  // A request, not a visit: the page fixture fails a test on any 404 a page loads.
+  expect((await request.get("/changes")).status()).toBe(404);
 });

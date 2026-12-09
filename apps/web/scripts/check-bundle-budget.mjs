@@ -27,7 +27,6 @@ const routes = {
   // The public method, technical guide, what changed, about and privacy pages are server markup like the homepage, so they share its budget.
   "/method": { file: `${dist}/server/app/method.html`, budgetBytes: 138 * 1024 },
   "/guide": { file: `${dist}/server/app/guide.html`, budgetBytes: 138 * 1024 },
-  "/changes": { file: `${dist}/server/app/changes.html`, budgetBytes: 138 * 1024 },
   "/about": { file: `${dist}/server/app/about.html`, budgetBytes: 138 * 1024 },
   "/privacy": { file: `${dist}/server/app/privacy.html`, budgetBytes: 138 * 1024 },
 };
