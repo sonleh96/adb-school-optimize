@@ -54,7 +54,7 @@ The web app deploys to production from `main`: Vercel builds every push to `main
    Migrations are additive, apart from drops of objects nothing reads, so the live API keeps working on the new schema.
    When the release loads a screening input version, load it after the migrations with `load_screening_inputs`, and only once the API that serves production reads the stored default.
    A load into a database that already holds a version never changes the default it stores; `set_default_input_version` moves the default as its own step, and [Mosaic as the source of the scoring inputs](mosaic-input.md) says when.
-   But an API built before `009_default_input_version.sql` (any image built before the merge of #68, `5eb8081b5`) ignores the stored default and serves the newest version, so a load under it switches every reader's list at once.
+   But an API built before `009_default_input_version.sql` (any image built before the merge of #68, `36697c5b3`) ignores the stored default and serves the newest version, so a load under it switches every reader's list at once.
    With such an API serving, deploy the new API and move traffic to it (steps 4 to 9) first, then load.
    On 2026-12-01 the Mosaic version was loaded under the 17 November API, and readers got Mosaic's list by default for five minutes until the new API took the traffic.
    A switch started while a new version is loading waits for that load to commit, because both take the same lock.

@@ -7,7 +7,7 @@
  * The page is public, so it holds no school's data: no name, no ID, no figure of any one school. The coverage counts
  * are totals over every school. Where each entry and count comes from:
  *  - 17 November 2026, the revised method: the production release of that day (release record of 17 November, the
- *    API at 5044dff7 serving `additive_no_u`, the revised paper's main rule, as its default).
+ *    API at ab3c4240 serving `additive_no_u`, the revised paper's main rule, as its default).
  *  - 1 December 2026, sign-in: the release record of 1 December, "Sign-in switch-over"; PR #72.
  *  - 1 December 2026, six inputs from 2025 sources: the same record, "M6 step 2", the default moved at 10:09Z.
  *  - 1 December 2026, research files: the same record, "API deploy for #78", live at 11:10Z.
@@ -20,7 +20,7 @@
  *  - 4 December 2026, the reload: the release record of 4 December. The 2025 data was loaded again as
  *    `paper-2026-12-04` at 01:34Z, from the same body (same input SHA-256 3cbab4db…), with the top-20 test results of
  *    EXP-21 and EXP-22 v0.2.0, and made the default; its 1,484 results equal the 1 December version's row for row.
- *  - 4 December 2026, research files: PR #89 (commit 381bac531), which took the release back out of the method record,
+ *  - 4 December 2026, research files: PR #89 (commit 7f6003550), which took the release back out of the method record,
  *    live on the API at 04:03Z.
  *  - The coverage counts: the API's own loader (`parse_dataset`) run over the dataset body production loaded on
  *    1 December and again on 4 December (SHA-256 be054cd9…c16f), counting the schools whose value is not missing.
