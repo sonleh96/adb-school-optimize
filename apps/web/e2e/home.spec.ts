@@ -19,7 +19,7 @@
  *     counts go                                                            -> "made while its API..."
  * 10. A contact link is missing, goes to the wrong address, or hides the address behind other words
  *                                                                          -> "the study section and the footer..."
- * 11. Search engines index the tool's many view addresses, or are kept off the homepage
+ * 11. Search engines may index a page of the site, which is an internal ADB tool
  *                                                                          -> "robots.txt..."
  * 12. A picture does not load (a wrong path, a failed resize) at a wide screen or on a phone
  *                                                                          -> "every picture..."
@@ -241,17 +241,13 @@ test("the study section and About link to ADB's pages for the RISE-PNG project a
   }
 });
 
-// Failure mode: search engines are given no rules, so the tool's many view addresses get indexed, or the homepage
-// itself is shut out.
-test("robots.txt lets search engines read the homepage and keeps the tool's views and the explore page out", async ({
-  request,
-}) => {
+// Failure mode: search engines are allowed onto any page of the site, which is an internal ADB tool.
+test("robots.txt keeps search engines off every page", async ({ request }) => {
   const response = await request.get("/robots.txt");
   expect(response.status()).toBe(200);
   const rules = await response.text();
-  expect(rules).toMatch(/^Allow: \/$/m);
-  for (const path of ["/screening", "/explore", "/sign-in", "/auth/", "/api/"])
-    expect(rules).toContain(`Disallow: ${path}`);
+  expect(rules).toMatch(/^Disallow: \/$/m);
+  expect(rules).not.toMatch(/^Allow:/m);
 });
 
 /** Scrolls the page to its foot a screen at a time, so every lazy picture comes near the screen and loads. */

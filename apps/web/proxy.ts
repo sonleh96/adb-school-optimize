@@ -5,24 +5,11 @@ import { getAuthConfig, isAllowedEmail, safeNextPath, shouldEnforceAuth } from "
 import { toolAddressFor } from "@/lib/home/toolLink";
 import { SIGN_IN_OFF_COOKIE, SIGN_IN_OFF_VALUE } from "@/lib/signInOff";
 
-// The homepage explains the project to anyone, so it stays public when sign-in is required, and so do the method,
-// what changed, about and privacy pages, which are built from the copy alone and hold no school's data, and the
-// technical guide with its PDF, whose examples are invented schools. The tool does not, and
-// neither does the explore page, which charts the same schools. A search engine reads robots.txt before anything
-// else, so it is public too. e2e/auth-gate.spec.ts holds every other page and route behind sign-in.
-const PUBLIC_PATHS = new Set([
-  "/",
-  "/method",
-  "/guide",
-  "/technical-guide.pdf",
-  "/changes",
-  "/about",
-  "/privacy",
-  "/robots.txt",
-  "/sign-in",
-  "/auth/callback",
-  "/healthz",
-]);
+// With sign-in required every page needs it, the homepage, the method, the guide and its PDF included: since
+// 9 December 2026 the site is an internal ADB tool. Only what signing in itself needs stays public: the sign-in page,
+// Supabase's link back, the health check, and robots.txt, which tells a search engine to index nothing.
+// e2e/auth-gate.spec.ts holds every other page and route behind sign-in.
+const PUBLIC_PATHS = new Set(["/robots.txt", "/sign-in", "/auth/callback", "/healthz"]);
 
 // Where signing in happens. With sign-in off nobody needs either, so an old bookmark or an emailed link goes on to the
 // page it was for.

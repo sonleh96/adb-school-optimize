@@ -6,7 +6,7 @@ The Next.js frontend, hosted on Vercel.
 A link to `/` whose query carries a view, from before the homepage, goes on to `/screening` with its query, so it opens that view.
 `/healthz` answers health checks.
 Every page is open to anyone unless `AUTH_REQUIRED=true`.
-Then `/sign-in` and `/auth/*` sign readers in with a code Supabase emails, and only the homepage and the other pages without school data stay public ([docs/authentication.md](../../docs/authentication.md)).
+Then `/sign-in` and `/auth/*` sign readers in with a code Supabase emails, and every page needs it except the sign-in page itself, its callback, `/healthz` and `robots.txt` ([docs/authentication.md](../../docs/authentication.md)).
 
 The frontend calls the FastAPI service for all data and scoring.
 It does not implement the screening rules itself.

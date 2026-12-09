@@ -68,14 +68,17 @@ test("with sign-in required, nothing says sign-in is off, and a cookie that did 
   }
 });
 
-// Failure modes: the homepage, which explains the project to anyone, sends a signed-out person to sign in; or making
-// it public opens the tool too, so an old link to the tool at `/` skips sign-in.
-test("with sign-in required, the homepage is public, and an old link to the tool still meets sign-in", async ({
+// Failure modes: since 9 December 2026 the site is an internal ADB tool, so the homepage opens for a signed-out person
+// instead of sending them to sign in; or an old link to the tool at `/` skips sign-in.
+test("with sign-in required, the homepage and an old link to the tool both meet sign-in", async ({
   request,
 }) => {
   const home = await request.get(`${ORIGIN}/`, { maxRedirects: 0 });
-  expect(home.status()).toBe(200);
-  expect(await home.text()).toContain(HOME.method.title);
+  expect(home.status()).toBe(307);
+  const back = new URL(home.headers()["location"], ORIGIN);
+  expect(back.pathname).toBe("/sign-in");
+  expect(back.searchParams.get("next")).toBe("/");
+  expect(await home.text()).not.toContain(HOME.method.title);
 
   const old = await request.get(`${ORIGIN}/?rule=additive_u`, { maxRedirects: 0 });
   expect(old.status()).toBe(307);
@@ -89,27 +92,19 @@ test("with sign-in required, the homepage is public, and an old link to the tool
   expect(to.searchParams.get("next")).toBe("/screening?rule=additive_u");
 });
 
-// Failure mode: the homepage is public but its pictures are not, so a signed-out reader sees broken pictures: the
-// proxy sends each picture, or each of its resized copies, to the sign-in page. A <source> offers a phone's copies.
-test("with sign-in required, every picture the homepage offers is public", async ({ page, request }) => {
-  await page.goto(`${ORIGIN}/`);
-  const addresses = await page
-    .locator("img, source")
-    .evaluateAll((elements: Element[]) => [
-      ...new Set(
-        elements.flatMap((el) => [
-          el.getAttribute("src") ?? "",
-          ...(el.getAttribute("srcset") ?? "").split(",").map((entry) => entry.trim().split(" ")[0]),
-        ])
-      ),
-    ]);
-  const pictures = addresses.filter((address) => address && !address.startsWith("data:"));
-  expect(pictures.length).toBeGreaterThan(8);
-  for (const address of pictures) {
-    const response = await request.get(new URL(address, ORIGIN).href, { maxRedirects: 0 });
-    expect(response.status(), address).toBe(200);
-    expect(response.headers()["content-type"], address).toMatch(/^image\//);
+// Failure modes: the homepage's pictures open for a signed-out person; or the sign-in page offers a picture the proxy
+// then refuses, so it shows broken. Next's image optimizer reads its resized copies from disk, past the proxy, so those
+// stay reachable; every picture shows the tool on invented schools, never a real one.
+test("with sign-in required, the homepage's pictures need sign-in, and the sign-in page shows none", async ({
+  page,
+  request,
+}) => {
+  for (const picture of ["/images/tool-desktop.webp", "/images/png-from-orbit.webp"]) {
+    const response = await request.get(`${ORIGIN}${picture}`, { maxRedirects: 0 });
+    expect(response.status(), picture).toBe(307);
   }
+  await page.goto(`${ORIGIN}/sign-in`);
+  expect(await page.locator("img, source").count()).toBe(0);
 });
 
 test("with sign-in required, the workspace and the explore page still send a signed-out person to sign in", async ({

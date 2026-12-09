@@ -8,7 +8,7 @@
  *  4. The method page's contents lead nowhere                             -> "each entry in the method's contents..."
  *  5. What changed shows its entries out of order, with the wrong mark, or loses the coverage table or the line on
  *     printed lists, or the footer has no way to it                       -> "what changed shows each entry..."
- * With sign-in required, e2e/auth-gate.spec.ts checks that a signed-out reader reaches them.
+ * With sign-in required, e2e/auth-gate.spec.ts checks that a signed-out reader is sent to sign in first.
  */
 import { HOME } from "../lib/home/copy";
 import { CHANGES, longDate } from "../lib/home/changes";

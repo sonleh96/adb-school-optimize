@@ -215,7 +215,7 @@ export const ABOUT = Object.freeze({
       title: "Who can see the list",
       paragraphs: [
         "The list, the charts of every school and the data behind them are open only to people who sign in with a work email that has access.",
-        "The homepage, this page, the method, the technical guide, What changed and the privacy page are open to anyone, and hold no school's data.",
+        "Since 9 December 2026 the whole site, this page included, needs the same sign-in, because it is an internal tool of the Asian Development Bank.",
       ],
     },
   ] satisfies readonly PageSection[],
@@ -248,7 +248,7 @@ export const PRIVACY = Object.freeze({
       paragraphs: [
         "Only people who sign in with an allowed email address can see the list, the charts of every school or the data behind them. Today that means addresses at adb.org.",
         "The site checks the address before it sends a code, and again each time the tool reads school data.",
-        "The homepage, the method, the technical guide, About RISE-PNG, What changed and this page are open to anyone, and hold no school's data.",
+        "The homepage, the method, the technical guide, About RISE-PNG, What changed and this page need the same sign-in.",
       ],
     },
     {
