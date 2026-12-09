@@ -3,8 +3,8 @@
 /**
  * "Questions people ask", the first section of Help's list: the objections an official raises in a meeting, each a
  * question that opens to a short answer. One answer shows at a time, and the first shows each time Help opens, so
- * Help's own choices stay in reach below it. An answer's way on (How this works, the schools not in the list yet, the
- * public page of changes) closes Help as any choice does.
+ * Help's own choices stay in reach below it. An answer's way on (How this works, the schools not in the list yet)
+ * closes Help as any choice does.
  */
 import { ChevronRight } from "lucide-react";
 import { useId, useState } from "react";
@@ -48,11 +48,7 @@ export default function Questions({ act, queue }: { act: Act; queue?: number }) 
             {shown ? (
               <div id={answer} className={styles.answer}>
                 <p>{item.answer.join(" ")}</p>
-                {go?.kind === "link" ? (
-                  <a className={styles.link} href={go.href}>
-                    {go.label}
-                  </a>
-                ) : go ? (
+                {go ? (
                   <button
                     type="button"
                     className={styles.link}

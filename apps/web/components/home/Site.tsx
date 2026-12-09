@@ -101,7 +101,6 @@ const SITE_LINKS = [
   PUBLIC_PAGES.method,
   PUBLIC_PAGES.guide,
   { href: TOOL.explore, label: LAYOUT.explore },
-  PUBLIC_PAGES.changes,
   PUBLIC_PAGES.about,
 ] as const;
 

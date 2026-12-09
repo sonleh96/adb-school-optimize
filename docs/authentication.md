@@ -41,7 +41,7 @@ Set the following server-side variables:
 Do not expose the Supabase service-role key or use it for sign-in.
 
 Application routes redirect unauthenticated users to `/sign-in`.
-`/`, `/method`, `/guide`, `/technical-guide.pdf`, `/changes`, `/about`, `/privacy`, `/sign-in`, `/auth/callback`, `/healthz`, `/robots.txt`, the manifest, the root icons and static Next.js assets remain public.
+`/`, `/method`, `/guide`, `/technical-guide.pdf`, `/about`, `/privacy`, `/sign-in`, `/auth/callback`, `/healthz`, `/robots.txt`, the manifest, the root icons and static Next.js assets remain public.
 A request from a page's script, to `/auth/token`, `/auth/user` or `/api/v1/*` on this origin, gets a 401 with the API's error body instead of a redirect.
 A redirect would hand the script the sign-in page's HTML, and the workspace would report a broken answer instead of an ended session.
 

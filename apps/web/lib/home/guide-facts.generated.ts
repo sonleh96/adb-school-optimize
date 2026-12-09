@@ -4,8 +4,8 @@ import type { GuideFacts } from "./guide";
 
 export const GUIDE_FACTS: GuideFacts = {
   "date": "9 December 2026",
-  "pages": 29,
-  "bytes": 1062806,
+  "pages": 30,
+  "bytes": 1063377,
   "equations": 15,
   "maths": 106
 };

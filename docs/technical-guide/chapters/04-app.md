@@ -180,4 +180,5 @@ The app itself sends and stores nothing, and the list does not change until the 
 ## Read the explanation pages
 
 The footer of the homepage and the other explanation pages links to each of them; they hold no single school's data.
-Check "What changed" when an old printout disagrees with the screen: it lists changes by date and marks each one "Moves the list" or "Same list".
+"About RISE-PNG" says what the ADB project behind the tool is and links to ADB's own pages for it.
+When an old printout disagrees with the screen, compare the method and the data version in its first lines with those on the screen.

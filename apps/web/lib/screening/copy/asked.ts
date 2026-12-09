@@ -3,16 +3,15 @@
  * in three sentences or fewer that point to one place in the tool. Every answer restates what the app already says
  * elsewhere (the caveat, the records to verify, the public method page) and claims nothing more.
  *
- * Two answers point to places parallel work adds: "Is this record wrong?" on the school card, and the public page of
- * changes at `/changes`.
+ * One answer points to "Is this record wrong?" on the school card. "Why did a school move?" points to the first lines
+ * of a download or a printout, which name the method, the date and the data version (docs/technical-guide, Table 13),
+ * and has no way on of its own.
  */
 import { STRINGS } from "./strings";
 
 /** Where an answer sends the reader, beyond its words. */
 export type AskedGo =
-  | { readonly kind: "how"; readonly label: string }
-  | { readonly kind: "queue"; readonly label: string }
-  | { readonly kind: "link"; readonly label: string; readonly href: string };
+  { readonly kind: "how"; readonly label: string } | { readonly kind: "queue"; readonly label: string };
 
 export interface Asked {
   readonly id: string;
@@ -54,9 +53,8 @@ export const ASKED = Object.freeze({
       question: "Why did a school move?",
       answer: [
         "A school's rank can change when the records are updated or when the method changes.",
-        "Each change is listed by date on a public page.",
+        "A downloaded or printed list names its method and its data version in its first lines, so compare those with the screen.",
       ],
-      go: { kind: "link", label: "See what changed, by date", href: "/changes" },
     },
   ]),
 });

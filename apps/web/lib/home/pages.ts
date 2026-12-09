@@ -2,9 +2,8 @@
  * The words of the public pages beside the homepage: how the list is made, about the tool, and privacy, with the
  * heading of the technical guide, whose text its own build writes (`guide.generated.ts`). They stay
  * open to anyone even when sign-in is on, so none of them holds a school's data: no name, no ID, no point on a map and no score. Counts
- * stand in three places only, and only as totals over many schools: the public What changed page (`changes.ts`), the
- * guide's own text, and the method page's leave-one-part-out chart, which counts how many of the first 20 stay
- * (`omissions.generated.ts`); the guide's worked example is an invented school. The method page reuses the homepage's summary
+ * stand in two places only, and only as totals over many schools: the guide's own text, and the method page's
+ * leave-one-part-out chart, which counts how many of the first 20 stay (`omissions.generated.ts`); the guide's worked example is an invented school. The method page reuses the homepage's summary
  * and the tool's own How this works page (`HOW_IT_WORKS` with no counts, so no sentence names a number of schools and
  * the worked example is left out), and the definitions the tool shows beside each input. They pass the same writing
  * guards as the rest of the copy (tests/home/pages.test.ts).
@@ -40,7 +39,6 @@ import { HOW_IT_WORKS } from "../screening/copy/explainer";
 import { TERMS } from "../screening/copy/terms";
 import { LAYOUT } from "../screening/copy/words";
 
-import { CHANGES } from "./changes";
 import { HOME, SITE } from "./copy";
 import { GUIDE_FACTS } from "./guide-facts.generated";
 import { omissionWords, type OmissionGroup } from "./omissions";
@@ -63,7 +61,6 @@ const SUBMISSIONS_KEPT =
 export const PUBLIC_PAGES = Object.freeze({
   method: { href: "/method", label: HOME.method.eyebrow },
   guide: { href: "/guide", label: "Technical guide" },
-  changes: { href: "/changes", label: CHANGES.title },
   about: { href: "/about", label: `About ${LAYOUT.productName}` },
   privacy: { href: "/privacy", label: "Privacy" },
 });
@@ -72,7 +69,6 @@ export const PUBLIC_PAGES = Object.freeze({
 export const PUBLIC_LINKS = [
   PUBLIC_PAGES.method,
   PUBLIC_PAGES.guide,
-  PUBLIC_PAGES.changes,
   PUBLIC_PAGES.about,
   PUBLIC_PAGES.privacy,
 ] as const;
@@ -210,6 +206,30 @@ export const GUIDE = Object.freeze({
   },
 });
 
+/**
+ * ADB's public notice of 5 October 2026 for the project, the one public page that says what the project will build.
+ * The project's tender link, adb.org/node/1181301, leads to this file.
+ */
+const PROJECT_NOTICE = {
+  label:
+    "Reforming Inclusive Secondary Education in Papua New Guinea: Early Market Engagement Notice (ADB, 5 October 2026)",
+  href: "https://www.adb.org/sites/default/files/tenders/png-59216-001-revised.pdf",
+};
+
+/**
+ * The about page. "The project" and "How ADB prepares it" rest on ADB's public pages alone, as read on 9 December
+ * 2026, and say nothing those pages do not, except the last paragraph of "The project", which restates the tool's own
+ * caveat (`STRINGS.caveatPlain`) about the project's schools:
+ *  - the name, the former name, the status (Proposed, no approval date), the executing agency and SDG targets 4.1,
+ *    4.5 and 4.7: the project data sheet of 59216-001 (adb.org/projects/59216-001/main);
+ *  - the aim, the 1-6-6 structure and its strain, and the classrooms, WASH facilities and science laboratories in
+ *    about 50 selected secondary schools in five places, with the implementing agency: the notice above, whose
+ *    "Northern Provinces" is Northern Province. The 50 is ADB's plan for the project, not a count of the study's data;
+ *  - TA 6805-REG, approved 13 October 2021, its five countries, and why ADB prepares their projects together: the
+ *    data sheet of 55050-001 (adb.org/projects/55050-001/main). That the project's specialists are hired under it:
+ *    the same page's consultant notices, such as "Education and Skills Development Specialist – RISE-PNG Project".
+ * The amounts of money are left out on purpose: the two pages list several that disagree, the project's among them.
+ */
 export const ABOUT = Object.freeze({
   meta: {
     title: PUBLIC_PAGES.about.label,
@@ -223,6 +243,26 @@ export const ABOUT = Object.freeze({
       id: "what",
       title: "What it is",
       paragraphs: [HOME.hero.lead, `${HOME.scope.title} ${HOME.scope.lead}`],
+    },
+    {
+      id: "project",
+      title: "The project",
+      paragraphs: [
+        "RISE-PNG takes its name from Reforming Inclusive Secondary Education in Papua New Guinea, a project that ADB is preparing with the country's National Department of Education. The project was first called the Education Access and Quality Improvement Project.",
+        "It aims to widen access to secondary education and to raise its quality. Papua New Guinea is moving its schools to a 1-6-6 structure, which adds to the demand for Grades 7 to 12 and strains classrooms, teachers and teaching materials.",
+        "ADB's notice of 5 October 2026 describes one part of the plan: new classrooms, water and sanitation facilities and science laboratories in about 50 selected secondary schools. They are in East Sepik, Northern, West New Britain and Western Highlands provinces and the National Capital District.",
+        "ADB ties the project to three targets of the United Nations goal on education, Sustainable Development Goal 4.",
+        "As of December 2026, ADB lists the project as proposed and not yet approved, so these plans can still change.",
+        "This list does not choose the project's schools. It suggests which schools to look at first, and a high rank does not mean that a school will get a new building.",
+      ],
+    },
+    {
+      id: "preparing",
+      title: "How ADB prepares it",
+      paragraphs: [
+        "ADB hires the specialists who prepare the project under a technical assistance, TA 6805-REG, Preparing Pacific Education Sector Projects, which ADB approved on 13 October 2021.",
+        "The same technical assistance prepares education projects in Kiribati, the Marshall Islands, Solomon Islands and Vanuatu. ADB says that preparing them together improves their design and helps the countries share resources and knowledge.",
+      ],
     },
     {
       id: "who",
@@ -243,6 +283,8 @@ export const ABOUT = Object.freeze({
       ],
     },
   ] satisfies readonly PageSection[],
+  /** ADB's own pages, under "The project": the two the homepage links, then the notice the section cites. */
+  sources: [...HOME.projects.links, PROJECT_NOTICE],
   contactTitle: HOME.contact.title,
 });
 
@@ -272,7 +314,7 @@ export const PRIVACY = Object.freeze({
       paragraphs: [
         "Only people who sign in with an allowed email address can see the list, the charts of every school or the data behind them. Today that means addresses at adb.org.",
         "The site checks the address before it sends a code, and again each time the tool reads school data.",
-        "The homepage, the method, the technical guide, About RISE-PNG, What changed and this page need the same sign-in.",
+        "The homepage, the method, the technical guide, About RISE-PNG and this page need the same sign-in.",
       ],
     },
     {

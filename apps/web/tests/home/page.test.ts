@@ -18,7 +18,7 @@ describe("the homepage", () => {
     const files = [
       path.resolve(__dirname, "../../app/page.tsx"),
       // The public pages beside it, which tests/home/pages.test.ts guards in the same way.
-      ...["method", "guide", "changes", "about", "privacy"].map((page) =>
+      ...["method", "guide", "about", "privacy"].map((page) =>
         path.resolve(__dirname, `../../app/${page}/page.tsx`)
       ),
       ...readdirSync(COMPONENTS)

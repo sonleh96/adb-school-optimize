@@ -361,7 +361,7 @@ An open web in front of an API with sign-in on shows an error to everyone.
    The build reads the homepage's counts from the open API, so they come back with it.
 7. Check the web in a private window: `/screening` and `/explore` load their data, and `/sign-in?next=%2Fexplore` goes to `/explore`.
    Then open `/screening` in a browser that was signed in: the list loads and "Sign out" is gone.
-8. Check that the words match: the privacy page, "Who can see the list" on the about page, the note on the method page, What changed and the technical guide must say the list is open.
+8. Check that the words match: the privacy page, "Who can see the list" on the about page, the note on the method page and the technical guide must say the list is open.
    Since 2026-12-09 they say sign-in is needed, so change them in the release that turns sign-in off.
 
 The accounts made while sign-in was on stay in Supabase.
@@ -372,7 +372,7 @@ To go back, follow [Turn sign-in on](#turn-sign-in-on), web first.
 ### Turn sign-in on
 
 The site's words must say who can see the list, so check them in the release that turns sign-in on; since 2026-12-09 they say sign-in is needed.
-They are in `apps/web/lib/home/pages.ts` (the method note, "Who can see the list" and the privacy page), `apps/web/lib/home/changes.ts` and `docs/technical-guide/chapters`.
+They are in `apps/web/lib/home/pages.ts` (the method note, "Who can see the list" and the privacy page) and `docs/technical-guide/chapters`.
 
 Sign-in keeps `/screening`, `/explore` and every `/api/v1` read behind an allowlisted Supabase session.
 Since 2026-12-09 every page needs it too, the homepage and the technical guide included; only `/sign-in`, `/auth/callback`, `/healthz` and `robots.txt` on the web and `GET /` on the API stay public.

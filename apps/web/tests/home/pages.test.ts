@@ -12,7 +12,6 @@
  *     as the homepage's counts do                                          -> "nothing a public page imports..."
  *  4. A page writes words in its source, outside these guards              -> tests/home/page.test.ts
  * The technical guide's own text is technical, so only its heading is here; e2e/guide.spec.ts reads the page.
- * The what changed page states totals of schools on purpose, so tests/home/changes.test.ts guards its words.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -27,7 +26,7 @@ import { HOW_IT_WORKS } from "@/lib/screening/copy/explainer";
 import { Corpus, textProblems } from "../screening/copy/helpers";
 
 const ROOT = path.resolve(__dirname, "../..");
-const PAGES = ["method", "guide", "changes", "about", "privacy"].map((page) => `app/${page}/page.tsx`);
+const PAGES = ["method", "guide", "about", "privacy"].map((page) => `app/${page}/page.tsx`);
 
 /** Every string a page's copy holds, with its path. Keys that hold addresses or ids are not words. */
 function strings(value: unknown, at: string): [string, string][] {
