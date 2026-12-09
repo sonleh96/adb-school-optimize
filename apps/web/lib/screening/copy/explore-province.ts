@@ -1,15 +1,15 @@
 /**
  * The words of the explore page's province section: where the schools of the list come from, how the top 20 sits in
- * each province's bar, and why the records not in the list yet wait. Which provinces hold the top 20 is the province
- * map's answer, the next section's (explore-province-map.ts), so this section does not say it again. Each count comes from the data the page binds
- * (`lib/explore/province.ts`), never from here.
+ * each province's bar, and why the records not in the list yet wait. The page has no map of the provinces: ADB asked
+ * for no border on any map of the site (9 December 2026), and a map of provinces is drawn from their borders. Each
+ * count comes from the data the page binds (`lib/explore/province.ts`), never from here.
  *
  * The records not in the list yet are records to verify before they can be put in order, never incomplete records:
  * some give every detail and record 0 classrooms in total.
  *
  * Nothing in the entry `./index` imports this file, so the workspace does not carry it.
  */
-import { completePhrase, oneRange, rangePhrase } from "./counts";
+import { completePhrase, countWord, oneRange, rangePhrase } from "./counts";
 import { capitalise, formatCount, joinList, plural } from "./format";
 import type { CopyRuleId } from "./model";
 import { ruleReads } from "./rules";
@@ -71,15 +71,28 @@ export const EXPLORE_PROVINCE = Object.freeze({
       ? "Only one school has a single rank, so it is the only one in the top 20."
       : `Only ${formatCount(complete)} schools have a single rank, so all of them are in the top 20.`;
   },
-  /**
-   * How the schools that show a range are counted. Null when no school shows a range. How many of them could reach
-   * the top 20 is the province map's note (`EXPLORE_MAP.ranges`), so the page says it once.
-   */
+  /** How the schools that show a range are counted. Null when no school shows a range. */
   ranges: (range: number): string | null => {
     if (range === 0) return null;
     const c = { range };
     const one = oneRange(c);
     return `${capitalise(rangePhrase(c))} ${one ? "has" : "have"} no single rank, so the chart counts ${one ? "it" : "them"} with the other schools in the list.`;
+  },
+  /**
+   * How many of the `range` schools that show a range could also be in the top 20, after `ranges` has named them.
+   * Null when none could.
+   */
+  reach: (count: number, range: number): string | null => {
+    if (count === 0) return null;
+    const who =
+      count < range
+        ? `${capitalise(countWord(count))} of them`
+        : range === 1
+          ? "It"
+          : range === 2
+            ? "Both"
+            : "All of them";
+    return `${who} could also be in the top 20, depending on figures missing from ${range === 1 ? "its record" : "their records"}.`;
   },
   /**
    * The records not in the list yet, by the first reason that holds, with the rule that counts each record once.

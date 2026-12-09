@@ -278,8 +278,8 @@ const shownPictures = (page: Page) =>
 // One visit per size, each in a fresh browser as a reader's own would be: a browser that has just shown the wide
 // screen's larger copy of the hero picture uses it again and leaves the phone's preloaded copy unused.
 for (const [width, height, shown] of [
-  [1440, 900, 4],
-  [390, 844, 3],
+  [1440, 900, 3],
+  [390, 844, 2],
 ]) {
   test(`every picture the page shows loads, ${width} px wide`, async ({ page }) => {
     await page.setViewportSize({ width, height });
@@ -295,13 +295,10 @@ for (const [width, height, shown] of [
 const PICTURE = {
   phone: /tool-phone\./,
   rows: /tool-phone-rows\./,
-  map: /png-provinces\./,
   desktop: /tool-desktop\./,
 };
 
-test("a phone fetches the pictures it shows as the reader nears them, and never the ones it hides", async ({
-  page,
-}) => {
+test("a phone fetches the pictures it shows, and never the ones it hides", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const fetched: string[] = [];
   page.on("request", (request) => {
@@ -310,11 +307,7 @@ test("a phone fetches the pictures it shows as the reader nears them, and never 
   await page.goto("/", { waitUntil: "networkidle" });
   // The hero's rows load with the page; the wide screen's screenshot never does.
   expect(fetched.some((url) => PICTURE.rows.test(url))).toBe(true);
-  // The map lies thousands of pixels down the page: it waits until the reader comes near it.
-  expect(fetched.some((url) => PICTURE.map.test(url))).toBe(false);
-
   await scrollThrough(page);
-  expect(fetched.some((url) => PICTURE.map.test(url))).toBe(true);
   // A phone shows the example row without the phone picture, and the rows without the whole tool.
   expect(fetched.some((url) => PICTURE.phone.test(url))).toBe(false);
   expect(fetched.some((url) => PICTURE.desktop.test(url))).toBe(false);
@@ -328,7 +321,7 @@ test("the screenshots are described, and the pictures that only decorate are not
   await expect(page.getByRole("figure", { name: HOME.images.caption })).toBeVisible();
   await expect(page.getByRole("img", { name: HOME.images.tool })).toBeVisible();
   await expect(page.getByRole("img", { name: HOME.images.phone })).toBeVisible();
-  // The view from orbit, the province map and the notes' drawings are decoration: a screen reader meets only the
+  // The view from orbit and the notes' drawings are decoration: a screen reader meets only the
   // two screenshots in the main content.
   await expect(page.getByRole("main").getByRole("img")).toHaveCount(2);
 });

@@ -1029,33 +1029,9 @@
 }
 
 /*
- * About the study: the paper in a few lines, beside where it stands on Darkhorse's near-black panel, over the map of
- * the country's provinces (World Bank boundaries, CC BY 4.0), faint, as Darkhorse lays drawn shapes behind its
- * words. The land is a light navy and the borders white, so the words over it keep their contrast.
+ * About the study: the paper in a few lines, beside where it stands on Darkhorse's near-black panel. No map lies
+ * behind it: ADB asked for no border on any map of the site (9 December 2026).
  */
-.aboutBand {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-}
-.mapBackdrop {
-  position: absolute;
-  right: -2%;
-  bottom: -14%;
-  z-index: -1;
-  width: min(900px, 62%);
-  height: auto;
-  opacity: 0.8;
-}
-/* A narrow screen shows the country's mainland under the contacts, at the foot of the band. */
-@media (max-width: 959px) {
-  .mapBackdrop {
-    right: -6%;
-    bottom: -8%;
-    width: 128%;
-    opacity: 0.6;
-  }
-}
 .aboutGrid {
   display: grid;
   gap: 32px;
@@ -1272,7 +1248,6 @@
   .backdrop,
   .navy::before,
   .phone,
-  .mapBackdrop,
   .credits {
     display: none;
   }

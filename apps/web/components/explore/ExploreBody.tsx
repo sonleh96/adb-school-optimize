@@ -15,7 +15,6 @@ import { type PickerGroup, SchoolPicker } from "./SchoolPicker";
 import styles from "./explore.module.css";
 import { Drivers } from "./sections/Drivers";
 import { Province } from "./sections/Province";
-import { ProvinceMap } from "./sections/ProvinceMap";
 import { Stability } from "./sections/Stability";
 
 /** The school the address marks. This chunk only ever runs in the browser, so the address is there to read. */
@@ -187,7 +186,6 @@ export function ExploreBody({
         rule={bound.rule}
         marked={school && { id: school.id, name: view.names.get(school.id)! }}
       />
-      <ProvinceMap rows={results.rows} marked={school} names={view.names} />
     </>
   );
 }
