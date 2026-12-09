@@ -2857,7 +2857,7 @@ li:has(> .row[aria-pressed="true"]) + li > .row::before {
   }
   /* The blocks above the list are set closer too, so on a 1440 by 900 laptop at 200 percent zoom (720 by 450) the
      first school and its reason still show on a first visit, with Start here open. */
-  .root[data-pane] {
+  .root[data-pane]:not([data-rail-band]) {
     --switch-h: 38px;
   }
   .root[data-pane] .paneSwitch {

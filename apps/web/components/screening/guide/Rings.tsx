@@ -8,7 +8,8 @@ import { reducedMotion, scrollParent, shows } from "./dom";
 import styles from "./guide.module.css";
 
 /** The floating panels a ring stays inside. */
-const PANEL = '[data-slot="column"], [data-slot="school-card"], [data-slot="legend"]';
+const PANEL =
+  '[data-slot="column"], [data-slot="school-card"], [data-slot="fill-panel"], [data-slot="legend"]';
 
 function measure(
   root: HTMLElement,
