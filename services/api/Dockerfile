@@ -1,5 +1,4 @@
-# python:3.11-slim (3.11.15-slim-trixie, multi-arch index digest, resolved 2026-08-09)
-FROM python:3.11-slim@sha256:90744cff8f32887f075c47d747a173ff333e9e98801667af93c357fa9f5e28ff
+FROM python:3.11.18-slim-trixie@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -14,7 +13,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY packages/school_scoring /app/packages/school_scoring
 COPY services/api /app/services/api
 
-RUN pip install --upgrade pip && \
+RUN python --version && \
+    pip install --upgrade pip && \
     pip install -e /app/packages/school_scoring && \
     pip install --no-deps -e /app/services/api && \
     pip install -r /app/services/api/requirements.lock && \
