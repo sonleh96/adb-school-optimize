@@ -60,8 +60,19 @@ The web app deploys to production from `main`: Vercel builds every push to `main
    A switch started while a new version is loading waits for that load to commit, because both take the same lock.
    A database whose versions predate `009_default_input_version.sql` gets its newest version marked as the default when the file is applied, so readers keep the list they had.
 4. Build the API image from the release commit and tag it `<yyyymmdd>-<short sha>`.
-5. Deploy it with no traffic under a release tag: `gcloud run deploy rise-png-api --project adb-sr --region asia-southeast1 --image <image> --no-traffic --tag rel-<yyyymmdd>`.
-   Add `--remove-env-vars AUTH_REQUIRED,AUTH_ALLOWED_EMAIL_DOMAINS` to every deploy while sign-in is off, and `--update-env-vars AUTH_REQUIRED=true,AUTH_ALLOWED_EMAIL_DOMAINS=adb.org` while it is on.
+5. Deploy the image under a temporary tag with no production traffic.
+   Set `IMAGE` to the full image reference by digest and `RELEASE_DATE` to the eight-digit release date.
+
+   ```bash
+   gcloud run deploy rise-png-api --project adb-sr --region asia-southeast1 \
+     --image "${IMAGE:?}" --no-traffic --tag "rel-${RELEASE_DATE:?}" \
+     --service-account rise-png-api-runtime@adb-sr.iam.gserviceaccount.com \
+     --update-env-vars AUTH_REQUIRED=true,AUTH_ALLOWED_EMAIL_DOMAINS=adb.org
+   ```
+
+   The runtime account needs Secret Manager Secret Accessor on `rise-png-database-url` only.
+   Keep build and deployment permissions on separate accounts.
+   If sign-in is deliberately off, replace the last flag with `--remove-env-vars AUTH_REQUIRED,AUTH_ALLOWED_EMAIL_DOMAINS`.
    A new revision copies the service's template, not the serving revision, and a rehearsal or a rollback may have left the template the other way.
    On 2026-12-01 a release revision came up with the wrong setting for that reason.
    `gcloud run services describe rise-png-api --project adb-sr --region asia-southeast1` prints the tag's URL.
@@ -318,9 +329,12 @@ If the database's crosswalk hashes differently in any way, even by a change of c
 9. Release first the side that works with the other's old version.
    That is usually the API, because its changes are additive; if neither side does, announce a short break.
    Move all traffic to the new revision: `gcloud run services update-traffic rise-png-api --project adb-sr --region asia-southeast1 --to-tags rel-<yyyymmdd>=100`.
-   Then list the tags with `gcloud run services describe rise-png-api --project adb-sr --region asia-southeast1 --format='yaml(status.traffic)'`, and remove the tags the release no longer needs: `--remove-tags <tag>`.
-   While sign-in is on, that includes every tag on a revision that runs with sign-in off.
-   An old release's tag keeps its revision reachable at its own address; on 2026-12-01 `rel-20261117` still served data anonymously after sign-in was turned on.
+   List tags with `gcloud run services describe rise-png-api --project adb-sr --region asia-southeast1 --format='yaml(status.traffic)'`.
+   Remove all obsolete tags, including the temporary release tag after verification, with `gcloud run services update-traffic rise-png-api --project adb-sr --region asia-southeast1 --remove-tags <tag>,<tag>`.
+   While sign-in is on, remove every tag on a revision that runs with sign-in off.
+   Check the traffic list again and confirm that retired URLs return 404.
+   A tagged revision stays reachable even at zero percent traffic.
+   On 2026-12-01 `rel-20261117` still served data anonymously after sign-in was turned on.
 10. Merge the release branch into `main` with a merge commit.
    Vercel builds the merge with the Production variables and moves the production domain to it.
 11. Check production: `/screening` and `/explore` load their data, in a private window with no sign-in while sign-in is off, every `/api/v1` call returns 200, and `check_exp21.py` passes against the production API.
@@ -483,9 +497,10 @@ Roll back at more than twice the baseline error rate, more than a 50 percent p95
 ## Rollback
 
 Frontend rollback target is the previously recorded healthy Vercel deployment.
-API rollback target is the previously recorded healthy Cloud Run revision and image digest.
+Choose a healthy Cloud Run revision that retains the patched Python runtime and the dedicated service account.
+If the previous revision lacks either, rebuild its application code with the patched base image and deploy it under the dedicated account before moving traffic.
 
-1. Restore 100 percent API traffic to the previous healthy Cloud Run revision: `gcloud run services update-traffic rise-png-api --project adb-sr --region asia-southeast1 --to-revisions <revision>=100`.
+1. Route all traffic to the revision selected above with `gcloud run services update-traffic rise-png-api --project adb-sr --region asia-southeast1 --to-revisions <revision>=100`.
    If any tagged revision takes school submissions, follow [Stop submissions, or roll back](#stop-submissions-or-roll-back) too: its tag keeps it open.
 2. Roll the web back to the previous healthy Vercel deployment: `vercel rollback <deployment id>`.
    After a rollback, a push to `main` no longer moves the production domain; `vercel promote <deployment id>` of the fixed deployment turns that back on.
